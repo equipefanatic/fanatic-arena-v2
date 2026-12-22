@@ -798,3 +798,21 @@
 .group-link__label { font-size: 10.5px; color: var(--c-gray); text-transform: uppercase; letter-spacing: .08em; font-family: var(--f-alt); font-weight: 600; }
 .group-link__arrow { color: var(--c-gray); display: inline-flex; flex: none; }
 .group-link__arrow .ico { width: 13px; height: 13px; }
+
+/* Cronômetro de disponibilidade dos bônus diários */
+.bonus-card__cooldown {
+  display: flex; flex-direction: column; gap: 6px; margin: 10px 0 8px;
+  padding: 8px 10px; border-radius: 10px;
+  border: 1px solid rgba(213, 165, 38, .22);
+  background: rgba(213, 165, 38, .05);
+}
+.bonus-card__cooldown-lbl {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-family: var(--f-alt); font-size: 9.5px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--c-gold-light);
+}
+.bonus-card__cooldown-lbl .ico { width: 12px; height: 12px; }
+.bonus-card__cooldown .countdown { justify-content: space-between; gap: 4px; }
+.bonus-card__cooldown .countdown__cell { flex: 1; min-width: 0; padding: 4px 2px; }
+.bonus-card__cooldown .countdown__value { font-size: 13px; }
+.bonus-card__cooldown .countdown__label { font-size: 7.5px; letter-spacing: .02em; }

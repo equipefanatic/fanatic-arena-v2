@@ -1335,11 +1335,18 @@
   /* ==========================================================================
      LAYOUT COMPARTILHADO — SIDEBAR ESQUERDA
      ========================================================================== */
+  function nextDailyResetTs() {
+    var d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).getTime();
+  }
+
   function renderLeft() {
     var u = getUser();
     var logged = isLoggedIn();
     var claimedToday = U.isSameDay(S.lastBonusDate, Date.now());
     var claimedSpinToday = U.isSameDay(S.lastSpinBonusDate, Date.now());
+    var nextReset = nextDailyResetTs();
+    var resetCountdown = U.countdown(nextReset, { sm: true, label: 'Próximo resgate disponível' }).replace('data-deadline="', 'data-zero="0" data-deadline="');
     var bonus = H.bonusAmount(S);
     var bonusDay = Math.min(7, claimedToday ? S.bonusStreak : S.bonusStreak + 1);
     var pips = '';
@@ -1392,7 +1399,8 @@
             '<div class="bonus-card__streak" aria-hidden="true">' + pips + '</div>' +
             '<p class="bonus-card__hint">' + (claimedToday ? 'Bônus de hoje já resgatado. Volte amanhã para manter a sequência.' : 'Resgate seu bônus diário e mantenha a sequência de ' + S.bonusStreak + ' dias.') + '</p>' +
             (claimedToday
-              ? '<button class="btn btn--secondary btn--sm btn--block" type="button" disabled>' + icon('check') + 'Resgatado hoje</button>'
+              ? '<div class="bonus-card__cooldown"><span class="bonus-card__cooldown-lbl">' + icon('clock') + 'Próximo bônus em</span>' + resetCountdown + '</div>' +
+                '<button class="btn btn--secondary btn--sm btn--block" type="button" disabled>' + icon('check') + 'Resgatado hoje</button>'
               : '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="claim-bonus">' + icon('gift') + 'Resgatar bônus</button>') +
           '</section>' +
 
@@ -1404,7 +1412,8 @@
             '<div class="bonus-card__value"><strong>+1</strong><span>GIRO</span></div>' +
             '<p class="bonus-card__hint">' + (claimedSpinToday ? 'Giro de hoje já resgatado. Volte amanhã para ganhar outro.' : 'Resgate 1 giro bônus por dia para usar na Roleta de FG.') + '</p>' +
             (claimedSpinToday
-              ? '<button class="btn btn--secondary btn--sm btn--block" type="button" disabled>' + icon('check') + 'Resgatado hoje</button>'
+              ? '<div class="bonus-card__cooldown"><span class="bonus-card__cooldown-lbl">' + icon('clock') + 'Próximo giro em</span>' + resetCountdown + '</div>' +
+                '<button class="btn btn--secondary btn--sm btn--block" type="button" disabled>' + icon('check') + 'Resgatado hoje</button>'
               : '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="claim-spin-bonus">' + icon('wheel') + 'Resgatar 1 giro</button>') +
           '</section>' +
 
