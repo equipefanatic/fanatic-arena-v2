@@ -202,6 +202,290 @@
     '</div>';
   }
 
+  /* ==========================================================================
+     ONBOARDING, DESTAQUES, MISSÕES, FEED E EVENTOS (HOME)
+     ========================================================================== */
+  function dayKey(ts) {
+    var d = new Date(ts || Date.now());
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function weekKey(ts) {
+    var d = new Date(ts || Date.now());
+    var dow = (d.getDay() + 6) % 7; // segunda = 0
+    var mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - dow);
+    return dayKey(mon.getTime());
+  }
+  function sessionNick(S) {
+    return (S && S.session && S.session.nick) || (D.user && D.user.nick) || '';
+  }
+  function memberInfo(nick) {
+    return (D.members || []).filter(function (m) { return m.nick === nick; })[0] || null;
+  }
+
+  function onboardingSteps(S) {
+    var nick = sessionNick(S);
+    var prints = S.matchPrints || [];
+    var mine = prints.filter(function (m) { return m && (m.owner || '') === nick; });
+    var approvedMine = prints.filter(function (m) {
+      if (!m || m.status !== 'approved') return false;
+      if ((m.owner || '') === nick) return true;
+      return (m.awards || []).some(function (a) { return a && a.nick === nick; });
+    });
+    return [
+      { id: 'bonus', label: 'Resgate seu bônus diário', hint: 'Volte todos os dias para aumentar a sequência.', done: U.isSameDay(S.lastBonusDate, Date.now()), cta: 'claim-bonus' },
+      { id: 'print', label: 'Envie seu primeiro print', hint: 'Mande o placar da partida pela Temporada.', done: mine.length > 0, href: '#/temporada' },
+      { id: 'approved', label: 'Tenha uma partida aprovada', hint: 'Assim que o print for validado, seus pontos entram no ranking.', done: approvedMine.length > 0, href: '#/temporada' },
+      { id: 'spin', label: 'Resgate o bônus diário de giro', hint: 'Um giro grátis por dia na Roleta de FG.', done: U.isSameDay(S.lastSpinBonusDate, Date.now()), cta: 'claim-spin-bonus' }
+    ];
+  }
+
+  function onboardingCard(S) {
+    if (!(S.session && S.session.nick)) return '';
+    var ob = S.onboarding || {};
+    if (ob.dismissed) return '';
+    var steps = onboardingSteps(S);
+    var done = steps.filter(function (s) { return s.done; }).length;
+    var pct = Math.round((done / steps.length) * 100);
+    return '<article class="card onboarding-card anim-in" style="--i:1">' +
+      '<div class="onboarding-card__head">' +
+        '<div>' +
+          '<span class="eyebrow eyebrow--gold">' + icon('flame') + 'Comece por aqui</span>' +
+          '<h3 class="onboarding-card__title">' + (done >= steps.length ? 'Tudo pronto! Você está na arena.' : 'Seus primeiros passos na FANATIC') + '</h3>' +
+          '<p class="onboarding-card__text">' + (done >= steps.length ? 'Você completou o guia inicial. Agora é só disputar partidas e subir no ranking.' : 'Complete os passos abaixo para começar com o pé direito na temporada.') + '</p>' +
+        '</div>' +
+        '<button class="icon-btn" type="button" data-action="onboarding-dismiss" aria-label="Fechar guia de primeiros passos" title="Fechar">' + icon('x') + '</button>' +
+      '</div>' +
+      '<div class="onboarding-progress">' + U.progress(pct, { sm: true, label: 'Progresso do guia' }) + '<span class="onboarding-progress__txt">' + done + ' de ' + steps.length + ' concluído' + (done === 1 ? '' : 's') + '</span></div>' +
+      '<div class="onboarding-steps">' + steps.map(function (s, i) {
+        return '<div class="onboarding-step' + (s.done ? ' is-done' : '') + '">' +
+          '<span class="onboarding-step__mark">' + (s.done ? icon('check') : (i + 1)) + '</span>' +
+          '<span class="onboarding-step__body"><strong>' + esc(s.label) + '</strong><small>' + esc(s.hint) + '</small></span>' +
+          (s.done ? U.badge('Feito', 'online', 'check') : (s.cta
+            ? '<button class="btn btn--primary btn--sm" type="button" data-action="' + s.cta + '">Resgatar</button>'
+            : (s.href ? '<a class="btn btn--secondary btn--sm" href="' + s.href + '">Abrir</a>' : ''))) +
+        '</div>';
+      }).join('') + '</div>' +
+      '<div class="onboarding-actions">' +
+        '<a class="btn btn--primary btn--sm" href="#/temporada">' + icon('upload') + 'Enviar print</a>' +
+        '<button class="btn btn--secondary btn--sm" type="button" data-action="open-onboarding-tour">' + icon('info') + 'Como funciona</button>' +
+      '</div>' +
+    '</article>';
+  }
+
+  var MISSION_REWARDS = { bonus: 2, print: 3, approved: 5, wins: 10, maps: 8, prints: 12 };
+
+  function missionBoard(S) {
+    var now = Date.now();
+    var dk = dayKey(now), wk = weekKey(now);
+    var nick = sessionNick(S);
+    var prints = S.matchPrints || [];
+    var submittedToday = 0, approvedToday = 0, weeklyWins = 0, weeklyMaps = {}, weeklyPrints = 0;
+    prints.forEach(function (m) {
+      if (!m) return;
+      var at = m.approvedAt || m.at || 0;
+      var mineOwner = (m.owner || '') === nick;
+      var f = (m.analysis && m.analysis.fields) || {};
+      var award = (m.awards || []).filter(function (a) { return a && a.nick === nick; })[0];
+      if (mineOwner && m.status !== 'processing' && dayKey(m.at || now) === dk) submittedToday++;
+      if (m.status === 'approved') {
+        if (dayKey(at) === dk && (award || mineOwner)) approvedToday++;
+        if (weekKey(at) === wk && (award || mineOwner)) {
+          if (award && f.result === 'win') weeklyWins++;
+          if (f.map) weeklyMaps[f.map] = true;
+        }
+      }
+      if (mineOwner && m.status !== 'processing' && weekKey(m.at || now) === wk) weeklyPrints++;
+    });
+    var ms = S.missions || {};
+    var dailyClaimed = (ms.daily && ms.daily.day === dk && Array.isArray(ms.daily.claimed)) ? ms.daily.claimed : [];
+    var weeklyClaimed = (ms.weekly && ms.weekly.week === wk && Array.isArray(ms.weekly.claimed)) ? ms.weekly.claimed : [];
+
+    function item(id, label, hint, progress, target, claimed) {
+      progress = Math.min(target, progress);
+      return { id: id, label: label, hint: hint, progress: progress, target: target, reward: MISSION_REWARDS[id] || 0, claimed: !!claimed, reached: progress >= target };
+    }
+    return {
+      day: dk, week: wk,
+      daily: [
+        item('bonus', 'Resgate o bônus diário', 'Bônus diário disponível na barra lateral', U.isSameDay(S.lastBonusDate, now) ? 1 : 0, 1, dailyClaimed.indexOf('bonus') !== -1),
+        item('print', 'Envie 1 print hoje', 'Envie o placar de uma partida', submittedToday, 1, dailyClaimed.indexOf('print') !== -1),
+        item('approved', 'Tenha 1 partida aprovada hoje', 'Aguardando leitura/aprovação do print', approvedToday, 1, dailyClaimed.indexOf('approved') !== -1)
+      ],
+      weekly: [
+        item('wins', 'Vença 2 partidas na semana', 'Partidas aprovadas com vitória', weeklyWins, 2, weeklyClaimed.indexOf('wins') !== -1),
+        item('maps', 'Jogue em 2 mapas diferentes', 'Mapas distintos em partidas aprovadas', Object.keys(weeklyMaps).length, 2, weeklyClaimed.indexOf('maps') !== -1),
+        item('prints', 'Envie 3 prints na semana', 'Envios feitos por você', weeklyPrints, 3, weeklyClaimed.indexOf('prints') !== -1)
+      ]
+    };
+  }
+
+  function missionCard(S) {
+    if (!(S.session && S.session.nick)) return '';
+    var board = missionBoard(S);
+    function row(m) {
+      var pct = Math.round((m.progress / m.target) * 100);
+      var btn = '';
+      if (m.claimed) btn = U.badge('Resgatada', 'online', 'check');
+      else if (m.reached) btn = '<button class="btn btn--gold btn--sm" type="button" data-action="claim-mission" data-id="' + m.id + '" data-scope="' + (board.daily.indexOf(m) !== -1 ? 'daily' : 'weekly') + '">' + icon('gift') + 'Resgatar +' + U.fmt(m.reward) + ' FG</button>';
+      else btn = '<span class="mission-row__reward">+' + U.fmt(m.reward) + ' FG</span>';
+      return '<div class="mission-row' + (m.claimed ? ' is-claimed' : (m.reached ? ' is-ready' : '')) + '">' +
+        '<div class="mission-row__main">' +
+          '<div class="mission-row__title">' + esc(m.label) + '</div>' +
+          '<div class="mission-row__hint">' + esc(m.hint) + '</div>' +
+          '<div class="mission-row__bar">' + U.progress(pct, { sm: true, label: m.label }) + '<span>' + m.progress + '/' + m.target + '</span></div>' +
+        '</div>' +
+        '<div class="mission-row__end">' + btn + '</div>' +
+      '</div>';
+    }
+    return '<article class="card mission-card anim-in" style="--i:6">' +
+      cardHead('Missões', 'target', { right: U.badge('Renova todo dia e toda semana', 'muted') }) +
+      '<div class="mission-group"><div class="mission-group__title">' + icon('clock') + 'Diárias</div>' + board.daily.map(row).join('') + '</div>' +
+      '<div class="mission-group"><div class="mission-group__title">' + icon('calendar') + 'Semanais</div>' + board.weekly.map(row).join('') + '</div>' +
+    '</article>';
+  }
+
+  function weeklyHighlights(S) {
+    var from = Date.now() - 7 * 86400000;
+    var by = {}, maps = {}, count = 0;
+    (S.matchPrints || []).forEach(function (m) {
+      if (!m || m.status !== 'approved') return;
+      var at = m.approvedAt || m.at || 0;
+      if (at < from) return;
+      var f = (m.analysis && m.analysis.fields) || {};
+      if (!f.map) return;
+      count++;
+      var win = f.result === 'win';
+      var mo = maps[f.map] || (maps[f.map] = { map: f.map, matches: 0, wins: 0 });
+      mo.matches++; if (win) mo.wins++;
+      (m.awards || []).forEach(function (a) {
+        if (!a || !a.nick) return;
+        var o = by[a.nick] || (by[a.nick] = { nick: a.nick, points: 0, wins: 0, fg: 0 });
+        o.points += Number(a.pts) || 0; if (win) o.wins++; o.fg += Number(a.fg) || 0;
+      });
+    });
+    var topPlayer = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return (b.points - a.points) || (b.wins - a.wins); })[0] || null;
+    var mapList = Object.keys(maps).map(function (k) { return maps[k]; });
+    var topMap = mapList.slice().sort(function (a, b) { return (b.matches - a.matches) || (b.wins - a.wins); })[0] || null;
+    var bestMap = mapList.slice().filter(function (x) { return x.matches > 0; }).sort(function (a, b) { return ((b.wins / b.matches) - (a.wins / a.matches)) || (b.wins - a.wins) || (b.matches - a.matches); })[0] || null;
+    var rm = (S.adminData && S.adminData.rankMove) || {};
+    var prev = rm.prev || {}, seen = rm.seen || {};
+    var topRise = Object.keys(seen).map(function (n) { return { nick: n, from: prev[n], to: seen[n] }; })
+      .filter(function (x) { return x.from != null && x.to != null && x.from > x.to; })
+      .map(function (x) { return { nick: x.nick, delta: x.from - x.to, to: x.to }; })
+      .sort(function (a, b) { return b.delta - a.delta; })[0] || null;
+    return { count: count, topPlayer: topPlayer, topRise: topRise, topMap: topMap, bestMap: bestMap };
+  }
+
+  function highlightsCard(S) {
+    var hl = weeklyHighlights(S);
+    function tile(iconName, label, value, sub, attrs, tone) {
+      var inner = '<span class="hl-tile__icon' + (tone ? ' hl-tile__icon--' + tone : '') + '">' + icon(iconName) + '</span>' +
+        '<span class="hl-tile__body"><span class="hl-tile__label">' + esc(label) + '</span><strong class="hl-tile__value">' + esc(value) + '</strong>' + (sub ? '<span class="hl-tile__sub">' + esc(sub) + '</span>' : '') + '</span>';
+      return attrs
+        ? '<button class="hl-tile" type="button" ' + attrs + '>' + inner + '</button>'
+        : '<div class="hl-tile">' + inner + '</div>';
+    }
+    var tiles = '';
+    if (hl.topPlayer) {
+      var m = memberInfo(hl.topPlayer.nick);
+      tiles += tile('crown', 'Jogador da semana', hl.topPlayer.nick, U.fmt(hl.topPlayer.points) + ' pts • ' + hl.topPlayer.wins + ' vitória' + (hl.topPlayer.wins === 1 ? '' : 's'), 'data-action="open-member" data-nick="' + esc(hl.topPlayer.nick) + '"', 'gold');
+    } else {
+      tiles += tile('crown', 'Jogador da semana', '—', 'Sem partidas nos últimos 7 dias', '', 'gold');
+    }
+    if (hl.topRise) {
+      tiles += tile('trending-up', 'Maior subida', hl.topRise.nick, '#' + hl.topRise.to + ' • +' + hl.topRise.delta + ' posição' + (hl.topRise.delta === 1 ? '' : 'ões'), 'data-action="open-member" data-nick="' + esc(hl.topRise.nick) + '"', 'neon');
+    } else {
+      tiles += tile('trending-up', 'Maior subida', '—', 'Aguardando mudanças no ranking', '', 'neon');
+    }
+    if (hl.topMap) {
+      tiles += tile('map-pin', 'Mapa mais jogado', hl.topMap.map, hl.topMap.matches + ' partida' + (hl.topMap.matches === 1 ? '' : 's') + ' • ' + hl.topMap.wins + ' vitória' + (hl.topMap.wins === 1 ? '' : 's'), 'data-action="open-map" data-map="' + esc(hl.topMap.map) + '"', 'neon');
+    } else {
+      tiles += tile('map-pin', 'Mapa mais jogado', '—', 'Sem partidas nos últimos 7 dias', '', 'neon');
+    }
+    if (hl.bestMap) {
+      var wr = Math.round((hl.bestMap.wins / hl.bestMap.matches) * 100);
+      tiles += tile('target', 'Melhor aproveitamento', hl.bestMap.map, wr + '% de vitórias em ' + hl.bestMap.matches + ' partida' + (hl.bestMap.matches === 1 ? '' : 's'), 'data-action="open-map" data-map="' + esc(hl.bestMap.map) + '"', 'gold');
+    } else {
+      tiles += tile('target', 'Melhor aproveitamento', '—', 'Sem partidas nos últimos 7 dias', '', 'gold');
+    }
+    return '<article class="card highlights-card anim-in" style="--i:2">' +
+      cardHead('Destaques da Semana', 'trending-up', { right: U.badge('Últimos 7 dias', 'muted') }) +
+      '<div class="hl-grid">' + tiles + '</div>' +
+    '</article>';
+  }
+
+  function activityFeed(S) {
+    var items = [];
+    var rm = (S.adminData && S.adminData.rankMove) || {};
+    var prev = rm.prev || {}, seen = rm.seen || {};
+    Object.keys(seen).forEach(function (n) {
+      if (prev[n] != null && seen[n] != null && prev[n] > seen[n]) {
+        items.push({ type: 'rank', at: Date.now() - 5000, nick: n, to: seen[n], delta: prev[n] - seen[n] });
+      }
+    });
+    (S.matchPrints || []).filter(function (m) { return m && m.status === 'approved'; })
+      .sort(function (a, b) { return (b.approvedAt || b.at || 0) - (a.approvedAt || a.at || 0); })
+      .slice(0, 4).forEach(function (m) { items.push({ type: 'match', at: m.approvedAt || m.at || 0, m: m }); });
+    items = items.sort(function (a, b) { return b.at - a.at; }).slice(0, 6);
+    if (!items.length) {
+      return '<div class="empty">' + icon('scan') + '<strong>Nada por aqui ainda</strong><span>Quando uma partida for aprovada ou alguém subir no ranking, a movimentação aparece aqui.</span><a class="btn btn--primary btn--sm" style="margin-top:8px" href="#/temporada">' + icon('upload') + 'Enviar print</a></div>';
+    }
+    return '<div class="feed-list">' + items.map(function (it) {
+      if (it.type === 'rank') {
+        return '<button class="feed-item feed-item--gold" type="button" data-action="open-member" data-nick="' + esc(it.nick) + '">' +
+          '<span class="feed-item__icon">' + icon('trending-up') + '</span>' +
+          '<span class="feed-item__body"><span class="feed-item__title">' + esc(it.nick) + ' subiu para o #' + it.to + '</span><span class="feed-item__meta">+' + it.delta + ' posição' + (it.delta === 1 ? '' : 'ões') + ' no ranking • agora</span></span>' +
+          '<span class="feed-item__arrow">' + icon('chevron-right') + '</span>' +
+        '</button>';
+      }
+      var m = it.m, f = (m.analysis && m.analysis.fields) || {};
+      var isWin = f.result === 'win', isLoss = f.result === 'loss';
+      var score = (f.scoreFanatic != null && f.scoreEnemy != null) ? (f.scoreFanatic + ' × ' + f.scoreEnemy) : '—';
+      var top = (m.awards && m.awards[0] && m.awards[0].nick) || '';
+      var nAwards = (m.awards || []).length;
+      return '<div class="feed-item">' +
+        '<span class="feed-item__icon ' + (isWin ? 'is-win' : (isLoss ? 'is-loss' : '')) + '">' + icon(isWin ? 'trophy' : (isLoss ? 'x-circle' : 'scan')) + '</span>' +
+        '<span class="feed-item__body"><span class="feed-item__title">' + esc(f.map || 'Partida') + ' <em>' + esc(score) + '</em> — ' + (isWin ? 'Vitória' : (isLoss ? 'Derrota' : 'Partida')) + ' aprovada</span>' +
+          '<span class="feed-item__meta">' + U.timeAgo(it.at) + (nAwards ? ' • ' + nAwards + ' jogador' + (nAwards > 1 ? 'es' : '') + ' pontuaram' : '') + (top ? ' • destaque ' + esc(top) : '') + '</span></span>' +
+        (m.thumb ? '<button class="icon-btn" type="button" data-action="view-print-image" data-id="' + esc(m.id) + '" aria-label="Ver print" title="Ver print">' + icon('image') + '</button>' : '') +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  function homeEvents(S) {
+    var logged = !!(S.session && S.session.nick);
+    var now = Date.now();
+    var list = [];
+    if (logged && !U.isSameDay(S.lastBonusDate, now)) {
+      list.push({ icon: 'gift', tone: 'gold', title: 'Bônus diário disponível', text: '+' + U.fmt(bonusAmount(S)) + ' FG esperando por você', action: 'claim-bonus', cta: 'Resgatar' });
+    }
+    if (logged && !U.isSameDay(S.lastSpinBonusDate, now)) {
+      list.push({ icon: 'wheel', tone: 'gold', title: 'Bônus diário de giro', text: 'Resgate 1 giro grátis na Roleta', action: 'claim-spin-bonus', cta: 'Resgatar' });
+    }
+    var bingo = S.bingo || {};
+    if (bingo.status === 'open' || bingo.status === 'running') {
+      list.push({ icon: 'bingo', tone: bingo.status === 'running' ? 'neon' : 'gold', title: bingo.status === 'running' ? 'Bingo em andamento' : 'Bingo aberto', text: (bingo.edition && bingo.edition.name) || 'Bingo FANATIC', href: '#/bingo', cta: 'Participar' });
+    }
+    var activeDraw = (D.draws || []).filter(function (dr) { return !dr.closed && (S.deadlines['draw-' + dr.id] || 0) > now; })[0];
+    if (activeDraw) {
+      list.push({ icon: 'ticket', tone: 'neon', title: 'Sorteio ativo', text: activeDraw.title || activeDraw.name || 'Sorteio FANATIC', href: '#/sorteios', cta: 'Ver sorteio' });
+    }
+    if (logged && (Number(S.bonusSpins) || 0) > 0) {
+      list.push({ icon: 'wheel', tone: 'gold', title: 'Você tem ' + U.fmt(S.bonusSpins) + ' giro' + (Number(S.bonusSpins) === 1 ? '' : 's'), text: 'Use na Roleta de FG', href: '#/roleta', cta: 'Girar' });
+    }
+    if (!list.length) return '';
+    return '<section class="event-strip anim-in" style="--i:1" aria-label="Eventos ativos">' +
+      list.slice(0, 4).map(function (ev) {
+        var inner = '<span class="event-chip__icon event-chip__icon--' + ev.tone + '">' + icon(ev.icon) + '</span>' +
+          '<span class="event-chip__body"><strong>' + esc(ev.title) + '</strong><small>' + esc(ev.text) + '</small></span>' +
+          '<span class="event-chip__cta">' + esc(ev.cta) + icon('chevron-right') + '</span>';
+        return ev.href
+          ? '<a class="event-chip" href="' + ev.href + '">' + inner + '</a>'
+          : '<button class="event-chip" type="button" data-action="' + ev.action + '">' + inner + '</button>';
+      }).join('') +
+    '</section>';
+  }
+
   function viewHome(S) {
     var pct = seasonPercent(S);
     var top3 = D.ranking.slice(0, 3);
@@ -295,36 +579,17 @@
         U.rankingTable(D.ranking, { limit: 6, compact: true }) +
       '</article>';
 
-    var recentList = (S.matchPrints || []).filter(function (m) { return m && m.status === 'approved'; })
-      .sort(function (a, b) { return (b.approvedAt || b.at || 0) - (a.approvedAt || a.at || 0); })
-      .slice(0, 4);
-    var recentCard =
-      '<article class="card anim-in" style="--i:6">' +
-        cardHead('Últimas partidas aprovadas', 'history', { link: { label: 'Ver temporada', href: '#/temporada' } }) +
-        (recentList.length
-          ? '<div class="home-recent">' + recentList.map(function (m) {
-              var f = (m.analysis && m.analysis.fields) || {};
-              var isWin = f.result === 'win';
-              var isLoss = f.result === 'loss';
-              var score = (f.scoreFanatic != null && f.scoreEnemy != null) ? (f.scoreFanatic + ' × ' + f.scoreEnemy) : '—';
-              var top = (m.awards && m.awards[0] && m.awards[0].nick) || '';
-              return '<div class="home-recent__row">' +
-                '<span class="home-recent__dot ' + (isWin ? 'is-win' : (isLoss ? 'is-loss' : '')) + '"></span>' +
-                '<div class="home-recent__main">' +
-                  '<div class="home-recent__title">' + esc(f.map || 'Partida') + ' <span class="home-recent__score">' + esc(score) + '</span></div>' +
-                  '<div class="home-recent__meta">' + U.timeAgo(m.approvedAt || m.at) + (m.owner ? ' • por ' + esc(m.owner) : '') + (top ? ' • destaque ' + esc(top) : '') + '</div>' +
-                '</div>' +
-                '<span class="mh-result ' + (isWin ? 'is-win' : (isLoss ? 'is-loss' : '')) + '">' + (isWin ? 'Vitória' : (isLoss ? 'Derrota' : 'Partida')) + '</span>' +
-                (m.thumb ? '<button class="icon-btn" type="button" data-action="view-print-image" data-id="' + esc(m.id) + '" aria-label="Ver print" title="Ver print">' + icon('image') + '</button>' : '') +
-              '</div>';
-            }).join('') + '</div>'
-          : '<div class="empty">' + icon('scan') + '<strong>Nenhuma partida aprovada ainda</strong><span>Envie o print da partida pela Temporada para ver o histórico aqui.</span><a class="btn btn--primary btn--sm" style="margin-top:8px" href="#/temporada">' + icon('upload') + 'Enviar print</a></div>') +
+    var missionCardHtml = missionCard(S);
+    var feedCard =
+      '<article class="card anim-in" style="--i:7">' +
+        cardHead('Aconteceu na arena', 'history', { link: { label: 'Ver temporada', href: '#/temporada' } }) +
+        activityFeed(S) +
       '</article>';
 
-    return hero + shortcuts +
+    return hero + homeEvents(S) + onboardingCard(S) + shortcuts + highlightsCard(S) +
       '<div class="home-mid">' + seasonCard + podiumCard + '</div>' +
       '<div class="grid grid--2">' + latest + ranking + '</div>' +
-      '<div class="home-recent-wrap">' + recentCard + '</div>';
+      (missionCardHtml ? '<div class="grid grid--2 home-missions-row">' + missionCardHtml + feedCard + '</div>' : '<div class="home-recent-wrap">' + feedCard + '</div>');
   }
 
   /* ==========================================================================
@@ -2642,6 +2907,8 @@
     seasonPercent: seasonPercent,
     bingoCardHtml: bingoCardHtml,
     mapSummary: mapSummary,
-    mapDetailHtml: mapDetailHtml
+    mapDetailHtml: mapDetailHtml,
+    missionBoard: missionBoard,
+    weeklyHighlights: weeklyHighlights
   };
 })();

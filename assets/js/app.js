@@ -953,6 +953,8 @@
       savedLoginId: '',
       bingoSound: true,
       myPrizes: [],
+      onboarding: { tourSeen: false, dismissed: false },
+      missions: {},
       bingo: {
         status: 'idle',
         round: 1,
@@ -1636,6 +1638,7 @@
     renderUserPanel();
     renderView(!!animate);
     if (autoFg > 0) toast('Conquistas entregues automaticamente!', '+' + fmt(autoFg) + ' FG creditados no seu saldo.', 'gold');
+    checkCelebrations();
   }
 
   /* ==========================================================================
@@ -3849,7 +3852,7 @@
      carregados. A identidade exibida acompanha a sessão. */
   var ACCOUNT_FIELDS = ['fg', 'bonusSpins', 'lastBonusDate', 'lastSpinBonusDate', 'lastBonusAmount', 'bonusStreak',
     'goldDoubleUntil', 'pointsDoubleUntil', 'spins', 'ledger', 'claimedAchievements', 'ownedItems', 'tickets', 'ticketNumbers', 'ticketSeq',
-    'myPrizes', 'readNotifications', 'profile'];
+    'myPrizes', 'readNotifications', 'profile', 'onboarding', 'missions'];
 
   /* Campos COMPARTILHADOS do site (todos os visitantes veem o mesmo):
      configuração do ADM, ranking, loja, bingo, sorteios, XP do clã, etc. */
@@ -3874,7 +3877,8 @@
       lastBonusDate: null, lastSpinBonusDate: null, lastBonusAmount: 0, bonusStreak: 0,
       goldDoubleUntil: 0, pointsDoubleUntil: 0,
       spins: [], ledger: [], claimedAchievements: [], ownedItems: [], tickets: {}, ticketNumbers: {}, ticketSeq: 14561,
-      myPrizes: [], readNotifications: [], profile: null
+      myPrizes: [], readNotifications: [], profile: null,
+      onboarding: { tourSeen: false, dismissed: false }, missions: {}
     };
   }
 
@@ -3888,6 +3892,8 @@
       S[f] = snap[f];
     });
     S.ownedItems = cleanOwnedItems(S.ownedItems);
+    S.onboarding = (snap && snap.onboarding) || { tourSeen: false, dismissed: false };
+    S.missions = (snap && snap.missions) || {};
     SELF_NICK = nick;
     S.session = { nick: nick, at: Date.now() };
   }
@@ -3934,6 +3940,7 @@
       refresh();
       resumePrintQueue();
       toast('Bem-vindo!', 'Sessão iniciada como ' + nick + '. Seus dados foram carregados.', 'neon');
+      if (mode === 'register') { try { openOnboardingTour(); } catch (eTour) {} }
     });
   }
 
@@ -4947,6 +4954,118 @@
   }
 
 
+  function claimMission(id, scope) {
+    if (!isLoggedIn()) { toast('Entre para continuar', 'Faça login para resgatar missões.', 'gold'); return; }
+    var board = H.missionBoard ? H.missionBoard(S) : null;
+    if (!board) return;
+    var list = scope === 'weekly' ? board.weekly : board.daily;
+    var m = list.filter(function (x) { return x.id === id; })[0];
+    if (!m) return;
+    if (m.claimed) { toast('Recompensa já resgatada', 'Volte no próximo período e cumpra novas missões.', 'muted'); return; }
+    if (!m.reached) { toast('Missão em andamento', 'Progresso: ' + m.progress + '/' + m.target + '.', 'gold'); return; }
+    var ms = S.missions || (S.missions = {});
+    if (scope === 'weekly') {
+      if (!ms.weekly || ms.weekly.week !== board.week) ms.weekly = { week: board.week, claimed: [] };
+      if (ms.weekly.claimed.indexOf(id) !== -1) return;
+      ms.weekly.claimed.push(id);
+    } else {
+      if (!ms.daily || ms.daily.day !== board.day) ms.daily = { day: board.day, claimed: [] };
+      if (ms.daily.claimed.indexOf(id) !== -1) return;
+      ms.daily.claimed.push(id);
+    }
+    var reward = Number(m.reward) || 0;
+    if (reward > 0) {
+      S.fg = round2((Number(S.fg) || 0) + reward);
+      addLedger('missao', 'Missão concluída: ' + m.label, reward, 'fg');
+    }
+    save();
+    applyAdminData();
+    refresh();
+    if (reward > 0) toast('Missão concluída!', '+' + fmt(reward) + ' FG creditados na sua conta.', 'gold');
+    else toast('Missão concluída!', m.label, 'neon');
+  }
+
+  function openOnboardingTour() {
+    if (S.session && S.session.nick) {
+      S.onboarding = S.onboarding || { tourSeen: false, dismissed: false };
+      S.onboarding.tourSeen = true;
+      save();
+    }
+    var cards = [
+      { icon: 'scan', title: '1. Envie o print', text: 'Na aba Temporada, envie a foto do placar final da partida. A IA lê mapa, resultado, jogadores e K/D/A.' },
+      { icon: 'target', title: '2. Pontue por colocação', text: 'Cada jogador FANATIC no placar recebe pontos conforme a posição e o resultado (vitória ou derrota).' },
+      { icon: 'gift', title: '3. Ganhe FG e giros', text: 'Vitórias liberam FANATIC GOLD automaticamente e a cada 25 vitórias você ganha 1 giro na roleta.' },
+      { icon: 'trophy', title: '4. Suba no ranking', text: 'Acumule pontos na temporada, resgate o bônus diário, cumpra missões e conquiste premiações exclusivas.' }
+    ];
+    openModal({
+      title: 'Como funciona a arena',
+      eyebrow: 'Guia rápido FANATIC',
+      icon: 'flame',
+      size: 'lg',
+      body: '<div class="tour-grid">' + cards.map(function (x) {
+        return '<div class="tour-card"><span class="tour-card__icon">' + icon(x.icon) + '</span><div><strong>' + esc(x.title) + '</strong><p>' + esc(x.text) + '</p></div></div>';
+      }).join('') + '</div>',
+      foot: '<button class="btn btn--secondary" type="button" data-action="close-modal">Entendi</button>' +
+        '<a class="btn btn--primary" href="#/temporada" data-action="close-modal">' + icon('upload') + 'Enviar print</a>'
+    });
+  }
+
+  function shareMemberProfile(nick) {
+    nick = String(nick || '').trim();
+    if (!nick) return;
+    var member = (D.members || []).filter(function (m) { return m.nick === nick; })[0] || {};
+    var row = (D.ranking || []).filter(function (r) { return r.nick === nick; })[0] || {};
+    var wins = Number(member.wins) || 0;
+    var losses = Number(member.losses) || 0;
+    var matches = wins + losses;
+    var wr = matches ? Math.round((wins / matches) * 100) : 0;
+    var text = nick + ' na FANATIC Arena • #' + (row.rank || '-') + ' no ranking • ' + fmt(row.points != null ? row.points : (member.points || 0)) + ' pts • ' + wins + ' vitórias • ' + wr + '% de aproveitamento';
+    if (navigator.share) {
+      navigator.share({ title: 'FANATIC Arena — ' + nick, text: text }).catch(function () {});
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast('Resumo copiado!', 'Cole no WhatsApp ou Discord.', 'neon'); }).catch(function () { toast('Resumo do jogador', text, 'muted'); });
+    } else {
+      toast('Resumo do jogador', text, 'muted');
+    }
+  }
+
+  var celebrationTimer = null;
+  function checkCelebrations() {
+    if (!isLoggedIn()) return;
+    try {
+      var key = 'fanaticArenaV2.celebrated.' + SELF_NICK;
+      var seen = null;
+      try { seen = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) {}
+      var rank = D.user && D.user.rank ? Number(D.user.rank) : null;
+      var pts = D.user ? Number(D.user.points) || 0 : 0;
+      var approvedIds = (S.matchPrints || []).filter(function (m) {
+        return m && m.status === 'approved' && (((m.awards || []).some(function (a) { return a && a.nick === SELF_NICK; })) || (m.owner || '') === SELF_NICK);
+      }).map(function (m) { return m.id; });
+      if (!seen) {
+        try { localStorage.setItem(key, JSON.stringify({ rank: rank, pts: pts, approved: approvedIds })); } catch (e2) {}
+        return;
+      }
+      var newIds = approvedIds.filter(function (id) { return (seen.approved || []).indexOf(id) === -1; });
+      var msg = null;
+      if (newIds.length) {
+        var pm = (S.matchPrints || []).filter(function (m) { return m.id === newIds[0]; })[0];
+        var f = (pm && pm.analysis && pm.analysis.fields) || {};
+        var myA = pm ? (pm.awards || []).filter(function (a) { return a && a.nick === SELF_NICK; })[0] : null;
+        var fgTxt = myA && Number(myA.fg) > 0 ? ' • +' + fmt(myA.fg) + ' FG' : '';
+        msg = { title: 'Print aprovado!', text: (f.map ? f.map + ' • ' : '') + 'Sua partida foi aprovada' + fgTxt + '.', tone: 'gold' };
+      } else if (rank && seen.rank && rank < seen.rank) {
+        msg = { title: 'Você subiu no ranking!', text: 'Agora você está em #' + rank + ' lugar. Continue assim!', tone: 'gold' };
+      } else if (pts > (Number(seen.pts) || 0)) {
+        msg = { title: 'Pontos atualizados!', text: '+' + fmt(pts - (Number(seen.pts) || 0)) + ' pontos na temporada.', tone: 'neon' };
+      }
+      try { localStorage.setItem(key, JSON.stringify({ rank: rank, pts: pts, approved: approvedIds })); } catch (e3) {}
+      if (msg) {
+        if (celebrationTimer) clearTimeout(celebrationTimer);
+        celebrationTimer = setTimeout(function () { celebrationTimer = null; try { toast(msg.title, msg.text, msg.tone); } catch (e4) {} }, 450);
+      }
+    } catch (e) {}
+  }
+
 function openPrintImageModal(id) {
     var m = (S.matchPrints || []).filter(function (x) { return x && x.id === id; })[0];
     var img = m && (m.preview || m.image || m.thumb);
@@ -5019,6 +5138,14 @@ function openPrintImageModal(id) {
       }
     });
     var winRate = matchesCount ? Math.round((wins / matchesCount) * 100) : 0;
+    var memberBadges = [];
+    if (/FNTC|FANATIC/i.test(nick)) memberBadges.push({ label: 'Membro FNTC', icon: 'shield-check', tone: 'gold' });
+    if (rankRow && rankRow.rank === 1) memberBadges.push({ label: 'Top 1 da temporada', icon: 'crown', tone: 'gold' });
+    else if (rankRow && rankRow.rank <= 3) memberBadges.push({ label: 'Top 3 da temporada', icon: 'medal', tone: 'gold' });
+    if (wins >= 10) memberBadges.push({ label: '10+ vitórias', icon: 'trophy', tone: '' });
+    if (wins >= 50) memberBadges.push({ label: '50+ vitórias', icon: 'trophy', tone: 'gold' });
+    if (kills >= 100) memberBadges.push({ label: '100+ abates', icon: 'target', tone: '' });
+    if (streak >= 3) memberBadges.push({ label: 'Sequência de ' + streak + (streakRes === 'win' ? ' vitórias' : ' derrotas'), icon: 'flame', tone: 'gold' });
     var bestMap = Object.keys(mapStats).map(function (k) { return mapStats[k]; })
       .sort(function (a, b) { return (b.wins - a.wins) || (b.matches - a.matches) || String(a.map).localeCompare(String(b.map), 'pt-BR'); })[0];
     var aboveRow = (rankRow && rankRow.rank > 1) ? (D.ranking || []).filter(function (r) { return r.rank === rankRow.rank - 1; })[0] : null;
@@ -5078,7 +5205,11 @@ function openPrintImageModal(id) {
           '<div class="mh-hero__name">' + esc(nick) + '</div>' +
           '<div class="mh-hero__sub">' + esc(role) + ' • #' + esc(String(rank)) + ' no ranking</div>' +
         '</div>' +
+        '<button class="btn btn--secondary btn--sm mh-share" type="button" data-action="share-profile" data-nick="' + esc(nick) + '">' + icon('arrow-up-right') + 'Compartilhar</button>' +
       '</div>' +
+      (memberBadges.length ? '<div class="mh-badges">' + memberBadges.map(function (b) {
+        return '<span class="mh-badge' + (b.tone === 'gold' ? ' mh-badge--gold' : '') + '">' + icon(b.icon) + esc(b.label) + '</span>';
+      }).join('') + '</div>' : '') +
       '<div class="mh-stats">' +
         '<div class="mh-stat"><span class="mh-stat__v gold-value">' + U.fmt(points) + '</span><span class="mh-stat__l">Pontos</span></div>' +
         '<div class="mh-stat"><span class="mh-stat__v">' + U.fmt(fg) + '</span><span class="mh-stat__l">CFs</span></div>' +
@@ -6701,6 +6832,14 @@ function openPrintImageModal(id) {
       }
       case 'claim-bonus': claimBonus(); return;
       case 'claim-spin-bonus': claimSpinBonus(); return;
+      case 'claim-mission': claimMission(el.dataset.id || '', el.dataset.scope || 'daily'); return;
+      case 'onboarding-dismiss':
+        S.onboarding = S.onboarding || { tourSeen: false, dismissed: false };
+        S.onboarding.dismissed = true;
+        save(); refresh();
+        return;
+      case 'open-onboarding-tour': openOnboardingTour(); return;
+      case 'share-profile': shareMemberProfile(el.dataset.nick || ''); return;
       case 'activate-gold': activateGold(); return;
       case 'activate-points': activatePoints(); return;
       case 'login-required': openLoginModal(el.dataset.feature); return;
