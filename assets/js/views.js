@@ -359,13 +359,13 @@
             return PREMIUM_PLACES.map(function (place) {
               var itens = ativos.filter(function (p) { return premiumPlace(p).id === place.id; });
               if (!itens.length) return '';
-              return '<div class="premium-group premium-group--' + place.id + '">' +
+              return '<div class="premium-group premium-group--compact premium-group--' + place.id + '">' +
                 '<div class="premium-group__head"><span class="premium-group__rank">' + place.label + '</span>' + U.badge(itens.length + ' prêmio' + (itens.length > 1 ? 's' : ''), 'muted') + '</div>' +
                 itens.map(function (p) {
-                  return '<div class="premium-prize">' +
-                    '<span class="premium-prize__icon">' + icon(p.icon) + '</span>' +
-                    '<div class="premium-prize__body"><div class="premium-prize__title">' + esc(p.title) + '</div><div class="premium-prize__text">' + esc(p.text) + '</div></div>' +
-                    '<div class="premium-prize__tag">' + U.badge(p.tag || 'Prêmio', p.badgeStyle || 'gold', 'medal', p) + '</div>' +
+                  return '<div class="premium-compact-row">' +
+                    '<span class="premium-compact-row__icon">' + icon(p.icon) + '</span>' +
+                    '<span class="premium-compact-row__title" title="' + esc(p.text) + '">' + esc(p.title) + '</span>' +
+                    '<span class="premium-compact-row__tag">' + U.badge(p.tag || 'Prêmio', p.badgeStyle || 'gold', null, p) + '</span>' +
                   '</div>';
                 }).join('') +
               '</div>';
