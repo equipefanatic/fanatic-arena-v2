@@ -3229,12 +3229,13 @@
       title: 'Conferir print',
       eyebrow: 'Painel ADM â€¢ Partida ' + esc(String(m.id).toUpperCase()) + ' â€¢ ' + esc(m.status === 'pending' ? 'Pendente' : m.status),
       icon: 'scan',
-      size: 'lg',
+      size: 'xl',
       body:
-        '<div class="print-preview print-zoom" style="margin-bottom:12px"><img src="' + (m.preview || m.thumb || m.image) + '" alt="Print enviado pelo membro" data-zoom-src="' + (m.preview || m.image || m.thumb) + '"><span class="print-zoom__hint">' + icon('zoom-in') + ' Passe o mouse para ampliar</span>' +
+        '<div class="print-review-layout">' +
+        '<div class="print-review-layout__media"><div class="print-preview print-zoom"><img src="' + (m.preview || m.thumb || m.image) + '" alt="Print enviado pelo membro" data-zoom-src="' + (m.preview || m.image || m.thumb) + '"><span class="print-zoom__hint">' + icon('zoom-in') + ' Passe o mouse para ampliar</span>' +
           '<div class="print-preview__bar"><span>' + esc(m.fileName || 'print.png') + ' â€¢ ' + (m.imgW || '?') + 'Ã—' + (m.imgH || '?') + '</span><span>' + esc(m.statusNote || '') + '</span></div>' +
-        '</div>' +
-        '<form id="adminPrintForm" data-admin-form="printreview" data-id="' + esc(m.id) + '" novalidate>' +
+        '</div></div></div>' +
+        '<div class="print-review-layout__form"><form id="adminPrintForm" data-admin-form="printreview" data-id="' + esc(m.id) + '" novalidate>' +
           '<div class="form-grid">' +
             adminField('Mapa', '<input class="input" name="map" type="text" maxlength="40" value="' + esc(f.map || '') + '"' + (pending ? '' : ' disabled') + '>', { id: 'prMap' }) +
             adminField('Resultado FANATIC', '<select class="select" name="result"' + (pending ? '' : ' disabled') + '><option value="">NÃ£o identificado</option><option value="win"' + (f.result === 'win' ? ' selected' : '') + '>VitÃ³ria</option><option value="loss"' + (f.result === 'loss' ? ' selected' : '') + '>Derrota</option></select>') +
@@ -3252,7 +3253,7 @@
           (pending ? '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn btn--ghost btn--sm" data-action="add-print-player">+ Adicionar jogador</button><span class="txt-xs muted">Use se a IA nÃ£o detectou algum nick.</span></div>' : '') +
           '</div>' +
           '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Ao aprovar, os pontos usam a <strong>tabela salva no envio</strong> (preservando regras antigas) e o FG fica disponÃ­vel para resgate dentro do prazo. Corrigir um nick alimenta a base de aprendizado.</span></div>' +
-        '</form>',
+        '</form></div></div>',
       foot: foot
     });
   }

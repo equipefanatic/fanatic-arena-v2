@@ -1725,3 +1725,12 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
 .print-zoom.is-zooming img { transition: transform .02s linear; }
 .print-zoom__hint { position:absolute; right:10px; bottom:10px; background:rgba(0,0,0,.62); color:#fff; padding:6px 10px; border-radius:999px; font-size:11px; display:inline-flex; gap:6px; align-items:center; pointer-events:none; }
 .print-zoom.is-zooming .print-zoom__hint { opacity:0; }
+
+.print-review-layout { display:grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap:16px; align-items:start; }
+.print-review-layout__media { min-width:0; }
+.print-review-layout__form { min-width:0; }
+.print-review-layout .print-preview { margin-bottom:0; }
+.print-review-layout .print-preview img { max-height: min(72vh, 760px); }
+@media (max-width: 980px) {
+  .print-review-layout { grid-template-columns: 1fr; }
+}
