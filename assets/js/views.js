@@ -1768,7 +1768,10 @@
           U.rankingTable(D.ranking, { compact: false }) +
         '</article>';
     } else if (tab === 'members') {
-      var balanceRows = D.members.map(function (m) {
+      var BAL_PER = 10;
+      var balPages = Math.max(1, Math.ceil(D.members.length / BAL_PER));
+      var balPage = Math.min(Math.max(0, Number(S.admMembersPage) || 0), balPages - 1);
+      var balanceRows = D.members.slice(balPage * BAL_PER, balPage * BAL_PER + BAL_PER).map(function (m) {
         var roleTone = m.role === 'Master' ? 'gold' : (m.role === 'Auxiliar' ? 'online' : 'muted');
         return '<tr>' +
           '<td><div class="cell-user">' + U.avatar(m.initials, m.tone, { size: 30, photo: m.photo || null }) + '<div class="cell-user__meta"><span class="cell-user__name">' + esc(m.nick) + '</span></div></div></td>' +
@@ -1785,6 +1788,11 @@
             '<thead><tr><th>Membro</th><th>Cargo</th><th class="t-right">Saldo FG</th><th class="t-right">Giros bônus</th><th class="t-right">Ação</th></tr></thead>' +
             '<tbody>' + balanceRows + '</tbody>' +
           '</table></div>' +
+          '<div class="draw-pager">' +
+            '<button class="btn btn--secondary btn--sm" type="button" data-action="adm-members-page" data-page="' + (balPage - 1) + '"' + (balPage <= 0 ? ' disabled' : '') + '>‹ Anterior</button>' +
+            '<span class="txt-sm muted">Página ' + (balPage + 1) + ' de ' + balPages + ' • ' + D.members.length + ' membros</span>' +
+            '<button class="btn btn--secondary btn--sm" type="button" data-action="adm-members-page" data-page="' + (balPage + 1) + '"' + (balPage >= balPages - 1 ? ' disabled' : '') + '>Próxima ›</button>' +
+          '</div>' +
           '<div class="notice" style="margin-top:12px">' + icon('info') + '<span><strong>+ FG</strong> credita FG no saldo do membro (com extrato para a conta logada). <strong>+ Giros</strong> adiciona giros bônus usados primeiro na Roleta. Para definir valores exatos, use <strong>Editar</strong>.</span></div>' +
         '</article>' +
         '<article class="card anim-in" style="--i:4">' +

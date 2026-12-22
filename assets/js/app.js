@@ -4571,6 +4571,8 @@
             numField('Assistências', 'amAssists', 'assists', m.assists) +
             numField('Giros realizados', 'amSpinsTotal', 'spinsTotal', m.spinsTotal) +
             numField('Giros bônus disponíveis', 'amBonusSpins', 'bonusSpins', m.bonusSpins) +
+            adminField('Nova senha (opcional)', '<input class="input" id="amNewPass" name="newPassword" type="password" minlength="6" autocomplete="new-password" placeholder="Deixe vazio para não alterar">', { id: 'amNewPass' }) +
+            adminField('Confirmar nova senha', '<input class="input" id="amNewPass2" name="newPassword2" type="password" minlength="6" autocomplete="new-password" placeholder="Repita a nova senha">', { id: 'amNewPass2' }) +
           '</div>' +
           '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>' +
             (isSelf ? 'Esta é a sua conta logada: saldo FG e giros bônus alteram diretamente o seu saldo. O cargo do Master logado não pode ser alterado. ' : 'As alterações ficam salvas como ajustes do ADM para esta conta. ') +
@@ -4922,6 +4924,24 @@
       delete A.members[nick].role;
     } else {
       A.members[nick] = Object.assign({}, A.members[nick] || {}, patch, { role: role, fg: fg, bonusSpins: bonusSpins });
+    }
+    var newPass = String(fd.get('newPassword') || '');
+    var newPass2 = String(fd.get('newPassword2') || '');
+    if (newPass || newPass2) {
+      if (newPass.length < 6) { toast('Senha curta', 'Use pelo menos 6 caracteres.', 'gold'); return; }
+      if (newPass !== newPass2) { toast('Senhas diferentes', 'Confirme a mesma senha nos dois campos.', 'gold'); return; }
+      if (apiEnabled()) {
+        window.FANATIC_API.changePassword(nick, newPass)
+          .then(function () { toast('Senha alterada!', 'A nova senha vale para ' + nick + '.', 'gold'); })
+          .catch(function (e) { toast('Não foi possível alterar a senha', e.message || 'Tente novamente.', 'gold'); });
+      } else {
+        hashPassword(newPass, null, function (h) {
+          var k = accountKey(nick);
+          S.accounts[k] = Object.assign({ key: k, nick: nick }, S.accounts[k] || {}, h);
+          save();
+        });
+      }
+      adminLog('Senha da conta ' + nick + ' alterada pelo ADM.', 'WARN', 'gold');
     }
     adminLog('Conta editada: ' + nick + ' • ' + role + ' • ' + status + ' • ' + fmt(fg) + ' FG • ' + bonusSpins + ' giros bônus.', 'INFO', 'neon');
     save();
