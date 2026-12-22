@@ -1658,3 +1658,7 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
   .mh-pos-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
 
+
+/* Boost em dobro no histórico */
+.mh-match--boost { border-color: rgba(255,196,44,.35); background: rgba(255,196,44,.04); }
+.mh-boost-badge { display:inline-flex; align-items:center; gap:4px; margin-left:8px; padding:2px 8px; border-radius:999px; font-size:10px; font-weight:800; letter-spacing:.03em; color:#1A1400; background:linear-gradient(180deg,#FFD86A,#F4B400); vertical-align:middle; white-space:nowrap; }

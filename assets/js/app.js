@@ -4903,26 +4903,29 @@ function openPrintImageModal(id) {
       var f = (m.analysis && m.analysis.fields) || {};
       var map = f.map || m.map || 'Partida';
       var awards = (m.awards || []).filter(function (x) { return x && x.nick === nick; });
-      var pts = 0, fgGain = 0;
+      var pts = 0, fgGain = 0, doubled = false, ptsBase = 0;
       awards.forEach(function (x) {
         var p = (x.pts != null ? x.pts : (x.points != null ? x.points : (x.type === 'points' ? x.amount : null)));
         var g = (x.fg != null ? x.fg : (x.fgAmount != null ? x.fgAmount : (x.type === 'fg' ? x.amount : null)));
         if (p != null) pts += Number(p) || 0;
         if (g != null) fgGain += Number(g) || 0;
+        if (x.doubled) doubled = true;
+        if (x.ptsBase != null) ptsBase += Number(x.ptsBase) || 0;
       });
       // fallback se o print não trouxe awards detalhados
       if (!awards.length) {
         var isWin = (f.result || m.result) === 'win';
         pts = isWin ? 2 : 1;
+        ptsBase = pts;
       }
       var score = (f.scoreFanatic != null && f.scoreEnemy != null) ? (f.scoreFanatic + 'x' + f.scoreEnemy) : (m.scoreFanatic != null && m.scoreEnemy != null ? (m.scoreFanatic + 'x' + m.scoreEnemy) : '—');
       var when = fmtDateTime(m.approvedAt || m.at);
       var result = (f.result || m.result) === 'win' ? 'Vitória' : ((f.result || m.result) === 'loss' ? 'Derrota' : '—');
       var resCls = (f.result || m.result) === 'win' ? 'rank-win' : ((f.result || m.result) === 'loss' ? 'rank-loss' : '');
-      return '<div class="mh-match">' +
+      return '<div class="mh-match' + (doubled ? ' mh-match--boost' : '') + '">' +
         '<div class="mh-match__main">' +
-          '<div class="mh-match__title">' + esc(map) + ' <span class="mh-match__score">' + esc(String(score)) + '</span></div>' +
-          '<div class="mh-match__meta">' + when + ' • por ' + esc(m.owner || '—') + '</div>' +
+          '<div class="mh-match__title">' + esc(map) + ' <span class="mh-match__score">' + esc(String(score)) + '</span>' + (doubled ? ' <span class="mh-boost-badge">⚡ Pontos e FG em dobro</span>' : '') + '</div>' +
+          '<div class="mh-match__meta">' + when + ' • por ' + esc(m.owner || '—') + (doubled && ptsBase ? ' • base ' + U.fmt(ptsBase) + ' pts x2' : '') + '</div>' +
         '</div>' +
         '<div class="mh-match__stats">' +
           '<span class="' + resCls + '">' + result + '</span>' +
