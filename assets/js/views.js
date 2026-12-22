@@ -1435,7 +1435,7 @@
     var head = U.pageHead(
       icon('user') + 'Minha conta',
       'Área do <em>Membro</em>',
-      'Acompanhe seu perfil, progresso, extrato de FG, itens adquiridos e conquistas desbloqueadas.',
+      'Acompanhe seu perfil, progresso, extrato de FG, itens e benefícios ativos, prêmios e conquistas desbloqueadas.',
       '<a class="btn btn--secondary" href="#/loja">' + icon('bag') + 'Ir para a Loja</a>'
     );
 
@@ -1488,19 +1488,41 @@
         : '<div class="empty">' + icon('wallet') + '<strong>Nenhuma movimentação ainda</strong><span>Suas recompensas e compras aparecerão aqui.</span></div>') +
       '</article>';
 
-    var owned = S.ownedItems.map(function (id) { return D.products.filter(function (p) { return p.id === id; })[0]; }).filter(Boolean);
+    /* Meus itens = benefícios ativos e itens permanentes. Compras de REETFPS e
+       PB Cash são entregas manuais (KEY/PIX) e ficam somente em "Meus prêmios". */
+    var untilText = function (ts) {
+      var s = Math.max(0, Math.floor((Number(ts) - Date.now()) / 1000));
+      var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+      if (h >= 24) return Math.floor(h / 24) + 'd ' + (h % 24) + 'h';
+      return (h ? h + 'h ' : '') + m + 'min';
+    };
+    var owned = (S.ownedItems || []).map(function (id) { return D.products.filter(function (p) { return p.id === id; })[0]; })
+      .filter(function (p) { return p && p.category !== 'reetfps' && p.category !== 'pbcash'; });
+    var activeItems = [];
+    if (goldActive(S)) activeItems.push({ icon: 'sparkles', name: 'FG em Dobro', detail: 'Multiplicador 2x de FG • termina em ' + untilText(S.goldDoubleUntil) });
+    if (pointsActive(S)) activeItems.push({ icon: 'trending-up', name: 'Pontos em Dobro', detail: 'Multiplicador 2x de pontos em partidas • termina em ' + untilText(S.pointsDoubleUntil) });
+    var activeRows = activeItems.map(function (it) {
+      return '<div class="list-row">' +
+        '<span class="history-row__icon">' + icon(it.icon) + '</span>' +
+        '<div class="list-row__body"><div class="list-row__title">' + esc(it.name) + '</div><div class="list-row__sub">Benefício ativo • ' + esc(it.detail) + '</div></div>' +
+        U.badge('Ativo', 'gold', 'clock') +
+      '</div>';
+    }).join('');
+    var permanentRows = owned.map(function (p) {
+      return '<div class="list-row">' +
+        '<span class="history-row__icon">' + icon(p.icon) + '</span>' +
+        '<div class="list-row__body"><div class="list-row__title">' + esc(p.name) + '</div><div class="list-row__sub">' + esc(p.catLabel) + ' • Item permanente da Loja</div></div>' +
+        U.badge('Adquirido', 'online', 'check') +
+      '</div>';
+    }).join('');
+    var itemCount = activeItems.length + owned.length;
     var items = '<article class="card anim-in" style="--i:4">' +
-      cardHead('Meus itens', 'bag', { right: U.badge(owned.length + ' ite' + (owned.length === 1 ? 'm' : 'ns'), 'muted') }) +
-      (owned.length
-        ? '<div class="list">' + owned.map(function (p) {
-            return '<div class="list-row">' +
-              '<span class="history-row__icon">' + icon(p.icon) + '</span>' +
-              '<div class="list-row__body"><div class="list-row__title">' + esc(p.name) + '</div><div class="list-row__sub">' + esc(p.catLabel) + ' • Adquirido na Loja</div></div>' +
-              U.badge('Adquirido', 'online', 'check') +
-            '</div>';
-          }).join('') + '</div>'
-        : '<div class="empty">' + icon('bag') + '<strong>Você ainda não comprou itens</strong><span>Visite a Loja e use seus FG para adquirir pacotes e benefícios.</span><a class="btn btn--primary btn--sm" style="margin-top:8px" href="#/loja">' + icon('bag') + 'Explorar a Loja</a></div>') +
-      '</article>';
+      cardHead('Meus itens', 'bag', { right: U.badge(itemCount + ' ite' + (itemCount === 1 ? 'm' : 'ns'), 'muted') }) +
+      (itemCount
+        ? '<div class="list">' + activeRows + permanentRows + '</div>'
+        : '<div class="empty">' + icon('bag') + '<strong>Nenhum item ou benefício ativo agora</strong><span>Ative FG em Dobro, Pontos em Dobro ou adquira itens na Loja. Compras de REETFPS e PB Cash ficam em "Meus prêmios".</span><a class="btn btn--primary btn--sm" style="margin-top:8px" href="#/loja">' + icon('bag') + 'Explorar a Loja</a></div>') +
+      '<div class="notice" style="margin-top:12px">' + icon('info') + '<span><strong>Meus itens</strong>: benefícios ativos e itens permanentes da conta. <strong>Meus prêmios</strong>: entregas da Loja (KEY REETFPS, PIX), Bingo, eventos e prêmios do ADM.</span></div>' +
+    '</article>';
 
     var achBadges = '<article class="card anim-in" style="--i:5">' +
       cardHead('Minhas conquistas', 'medal', { link: { label: 'Ver premiações', href: '#/premiacoes' } }) +
@@ -1516,7 +1538,11 @@
     /* ---------- Meus prêmios (Bingo, eventos, entregas do ADM e Loja) ---------- */
     var prizeIcon = { fg: 'coins', spins: 'wheel', reet: 'zap', other: 'gift' };
     var myNickPrize = (S.session && S.session.nick) || '';
-    var myStoreOrders = (S.storeOrders || []).filter(function (o) { return o && o.buyer && myNickPrize && o.buyer === myNickPrize; });
+    var deletedPrizeIds = {};
+    (S.storeOrdersDeleted || []).forEach(function (id) { deletedPrizeIds[String(id)] = true; });
+    var myStoreOrders = (S.storeOrders || []).filter(function (o) {
+      return o && o.buyer && myNickPrize && o.buyer === myNickPrize && !deletedPrizeIds[String(o.id || '')];
+    });
     var prizeCount = (S.myPrizes || []).length + myStoreOrders.length;
     var storePrizeRows = myStoreOrders.map(function (o) {
       var isCash = o.category === 'pbcash';
@@ -1681,7 +1707,11 @@
   function viewAdm(S) {
     var tab = S.admTab || 'overview';
     var logsAdmin = (S.adminData && S.adminData.logs) || [];
-    var ordersAdmin = Array.isArray(S.storeOrders) ? S.storeOrders : [];
+    var deletedOrderIds = {};
+    (S.storeOrdersDeleted || []).forEach(function (id) { deletedOrderIds[String(id)] = true; });
+    var ordersAdmin = (Array.isArray(S.storeOrders) ? S.storeOrders : []).filter(function (o) {
+      return o && !deletedOrderIds[String(o.id || '')];
+    });
     var pendingOrders = ordersAdmin.filter(function (o) { return o && o.status !== 'delivered'; });
     var deliveredOrders = ordersAdmin.filter(function (o) { return o && o.status === 'delivered'; });
     var liveLogs = [];
@@ -1845,6 +1875,7 @@
                   '</div></div>' +
                 '</form>') +
           '</div>' +
+          '<span class="adm-edit-row__end"><button class="btn btn--ghost btn--sm" type="button" data-action="delete-order" data-id="' + esc(o.id) + '" title="Excluir este pedido">' + icon('trash') + 'Excluir</button></span>' +
         '</div>';
       };
 

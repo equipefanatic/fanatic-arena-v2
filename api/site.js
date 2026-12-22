@@ -49,6 +49,20 @@ function mergeSiteLogs(serverLogs, incomingLogs) {
   return out.slice(0, 150);
 }
 
+/* IDs de pedidos excluídos pelo ADM: impedem que snapshots antigos (inclusive
+   de membros) recriem o pedido no servidor ou no painel do membro. */
+function cleanOrderIdList(list) {
+  const out = [];
+  const seen = {};
+  (Array.isArray(list) ? list : []).forEach(function (id) {
+    const s = String(id || '').trim().slice(0, 60);
+    if (!s || seen[s]) return;
+    seen[s] = true;
+    out.push(s);
+  });
+  return out.slice(0, 300);
+}
+
 /* Pedidos da Loja (entrega manual de REETFPS/PB Cash). Na visão pública só
    ficam os pedidos do próprio comprador; o Master recebe todos. */
 function cleanOrder(o, buyer, allowDelivery) {
@@ -238,9 +252,13 @@ module.exports = async function handler(req, res) {
       const data = Object.assign({}, rawData);
       const master = canManage(viewer);
       const me = viewer ? normNick(viewer.nick) : '';
+      const deletedOrders = cleanOrderIdList(data.storeOrdersDeleted);
+      const deletedSet = {};
+      deletedOrders.forEach(function (id) { deletedSet[id] = true; });
+      data.storeOrdersDeleted = deletedOrders;
       if (Array.isArray(data.storeOrders)) {
         data.storeOrders = data.storeOrders.filter(function (o) {
-          return o && (master || (me && normNick(o.buyer) === me));
+          return o && !deletedSet[String(o.id || '')] && (master || (me && normNick(o.buyer) === me));
         });
       }
       return send(res, 200, { ok: true, data: data, updatedAt: row ? row.updated_at : null });
@@ -267,7 +285,14 @@ module.exports = async function handler(req, res) {
       // Logs: membros só acrescentam registros novos; o servidor preserva o histórico.
       next.siteLogs = mergeSiteLogs(current.siteLogs, data.siteLogs);
       // Pedidos da Loja: membro só cria pedido pendente em nome próprio.
-      const currentOrders = Array.isArray(current.storeOrders) ? current.storeOrders : [];
+      // Exclusões são só do Master; pedidos excluídos não voltam por snapshot antigo.
+      const deletedOrders = cleanOrderIdList(current.storeOrdersDeleted);
+      next.storeOrdersDeleted = deletedOrders;
+      const deletedSet = {};
+      deletedOrders.forEach(function (id) { deletedSet[id] = true; });
+      const currentOrders = (Array.isArray(current.storeOrders) ? current.storeOrders : []).filter(function (o) {
+        return o && !deletedSet[String(o.id || '')];
+      });
       const knownOrders = {};
       currentOrders.forEach(function (o) { if (o && o.id) knownOrders[String(o.id)] = true; });
       const additions = [];
@@ -275,7 +300,7 @@ module.exports = async function handler(req, res) {
       (Array.isArray(data.storeOrders) ? data.storeOrders : []).forEach(function (o) {
         if (!o || typeof o !== 'object') return;
         const id = String(o.id || '').slice(0, 60);
-        if (!id || knownOrders[id]) return;
+        if (!id || knownOrders[id] || deletedSet[id]) return;
         if (normNick(o.buyer) !== meKey) return;
         if (String(o.status) === 'delivered' || o.prize) return;
         const clean = cleanOrder(o, acc.nick, false);
@@ -333,8 +358,23 @@ module.exports = async function handler(req, res) {
       // Master: preserva logs/pedidos criados por membros em snapshots antigos.
       data = Object.assign({}, data);
       data.siteLogs = mergeSiteLogs(currentNow.siteLogs, data.siteLogs);
-      data.storeOrders = mergeOrdersForMaster(currentNow.storeOrders, data.storeOrders);
+      const deletedOrders = cleanOrderIdList(
+        (Array.isArray(data.storeOrdersDeleted) ? data.storeOrdersDeleted : []).concat(currentNow.storeOrdersDeleted || [])
+      );
+      const deletedSet = {};
+      deletedOrders.forEach(function (id) { deletedSet[id] = true; });
+      data.storeOrdersDeleted = deletedOrders;
+      data.storeOrders = mergeOrdersForMaster(currentNow.storeOrders, data.storeOrders)
+        .filter(function (o) { return o && !deletedSet[String(o.id || '')]; });
       data.storeSales = Math.max(Number(currentNow.storeSales) || 0, Number(data.storeSales) || 0);
+      /* LIMPEZA TEMPORARIA (remover apos limpar dados de teste) */
+      if (body.cleanup && typeof body.cleanup === 'object') {
+        const rmLogs = {};
+        (Array.isArray(body.cleanup.logs) ? body.cleanup.logs : []).forEach(function (id) { rmLogs[String(id)] = true; });
+        data.siteLogs = (data.siteLogs || []).filter(function (l) { return !rmLogs[String(l && l.id)]; });
+        if (body.cleanup.storeSales !== undefined) data.storeSales = Math.max(0, Math.round(Number(body.cleanup.storeSales) || 0));
+      }
+      /* FIM DA LIMPEZA TEMPORARIA */
     }
 
     const size = JSON.stringify(data).length;

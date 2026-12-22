@@ -881,6 +881,7 @@
       storeSales: 1560,
       siteLogs: [],
       storeOrders: [],
+      storeOrdersDeleted: [],
       clan: { xp: D.clan.xp, rank: D.clan.rank },
       auxTickets: {},
       auxReports: {},
@@ -927,6 +928,34 @@
     };
     resetDeadlines(state, now);
     return state;
+  }
+
+  /* Pedidos da Loja excluídos pelo ADM e itens manuais legados:
+     REETFPS/PB Cash são entregas/prêmios (KEY/PIX), não itens de "Meus itens". */
+  function isManualStoreProduct(id) {
+    var p = (D.products || []).filter(function (x) { return x.id === id; })[0];
+    return !!(p && (p.category === 'reetfps' || p.category === 'pbcash'));
+  }
+  function cleanOwnedItems(list) {
+    return (Array.isArray(list) ? list : []).filter(function (id) { return !isManualStoreProduct(id); });
+  }
+  function cleanOrderIdList(list) {
+    var out = [], seen = {};
+    (Array.isArray(list) ? list : []).forEach(function (id) {
+      var s = String(id == null ? '' : id).trim().slice(0, 60);
+      if (!s || seen[s]) return;
+      seen[s] = true;
+      out.push(s);
+    });
+    return out.slice(0, 300);
+  }
+  function sanitizeOrdersFor(state) {
+    state.storeOrdersDeleted = cleanOrderIdList(state.storeOrdersDeleted);
+    var del = {};
+    state.storeOrdersDeleted.forEach(function (id) { del[id] = true; });
+    state.storeOrders = (Array.isArray(state.storeOrders) ? state.storeOrders : []).filter(function (o) {
+      return o && !del[String(o.id || '')];
+    });
   }
 
   function loadState() {
@@ -1018,8 +1047,8 @@
         }
         merged.myPrizes = Array.isArray(merged.myPrizes) ? merged.myPrizes : [];
         merged.siteLogs = Array.isArray(merged.siteLogs) ? merged.siteLogs : [];
-        merged.storeOrders = Array.isArray(merged.storeOrders) ? merged.storeOrders : [];
-        if (!Array.isArray(merged.ownedItems)) merged.ownedItems = [];
+        sanitizeOrdersFor(merged);
+        merged.ownedItems = cleanOwnedItems(merged.ownedItems);
         merged.clan = Object.assign(defaultState().clan, merged.clan || {});
         merged.ticketNumbers = merged.ticketNumbers && typeof merged.ticketNumbers === 'object' ? merged.ticketNumbers : {};
         merged.ticketSeq = Number(merged.ticketSeq) || 14561;
@@ -3311,6 +3340,30 @@
     toast(isCash ? 'PIX enviado!' : 'KEY enviada!', o.name + ' • ' + o.buyer + ' já pode ver o prêmio em "Meus prêmios".', 'gold');
   }
 
+  /* ADM: exclui um pedido da Loja; some do painel do membro também. */
+  function deleteStoreOrder(id) {
+    if (!isMaster() || !isLoggedIn()) return;
+    var o = (S.storeOrders || []).filter(function (x) { return x && x.id === id; })[0];
+    if (!o) { toast('Pedido não encontrado', 'Atualize o painel e tente novamente.', 'gold'); return; }
+    confirmModal({
+      tone: 'gold',
+      icon: 'trash',
+      eyebrow: 'Painel ADM • Entregas',
+      title: 'Excluir pedido da Loja?',
+      confirmLabel: 'Excluir pedido',
+      body: '<p>O pedido <strong>' + esc(o.name) + '</strong> de <strong>' + esc(o.buyer) + '</strong> será removido do Painel ADM e também de <strong>Meus prêmios</strong> do membro' + (o.status === 'delivered' ? ', incluindo a KEY/PIX já enviada' : '') + '.</p>' +
+        '<p class="txt-sm muted">Saldo em FG, extrato e logs já registrados não são alterados.</p>',
+      onConfirm: function () {
+        S.storeOrders = (S.storeOrders || []).filter(function (x) { return x && x.id !== id; });
+        S.storeOrdersDeleted = cleanOrderIdList([id].concat(S.storeOrdersDeleted || []));
+        adminLog('ADM ' + SELF_NICK + ' excluiu o pedido "' + o.name + '" de ' + o.buyer + '.', 'WARN', 'gold');
+        save();
+        refresh();
+        toast('Pedido excluído', o.name + ' foi removido do ADM e de "Meus prêmios" de ' + o.buyer + '.', 'gold');
+      }
+    });
+  }
+
   /* ==========================================================================
      AÇÕES — SORTEIOS
      ========================================================================== */
@@ -3500,7 +3553,7 @@
 
   /* Campos COMPARTILHADOS do site (todos os visitantes veem o mesmo):
      configuração do ADM, ranking, loja, bingo, sorteios, XP do clã, etc. */
-  var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'auxGiven', 'drawResults', 'bingo', 'storeSales', 'storeOrders', 'siteLogs', 'seasonPayout', 'newPlayers', 'learning', 'deadlines', 'matchPrints'];
+  var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'auxGiven', 'drawResults', 'bingo', 'storeSales', 'storeOrders', 'storeOrdersDeleted', 'siteLogs', 'seasonPayout', 'newPlayers', 'learning', 'deadlines', 'matchPrints'];
 
   function accountKey(nick) {
     return D.nickKey ? D.nickKey(nick) : String(nick == null ? '' : nick).toLowerCase();
@@ -3534,6 +3587,7 @@
       if (f === 'adminData' && !snap[f]) return; // mantém a configuração atual se não houver uma salva
       S[f] = snap[f];
     });
+    S.ownedItems = cleanOwnedItems(S.ownedItems);
     SELF_NICK = nick;
     S.session = { nick: nick, at: Date.now() };
   }
@@ -3568,6 +3622,7 @@
     return window.FANATIC_API.getState().then(function (out) {
       var data = out.data || {};
       ACCOUNT_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
+      S.ownedItems = cleanOwnedItems(S.ownedItems);
       accountSavedHash = accountSnapshotHash();
       if (out.updatedAt) accountVersion = out.updatedAt;
       autoCreditOwnPrints();
@@ -3601,6 +3656,8 @@
   function applySharedSite(data) {
     if (!data || typeof data !== 'object') return;
     SHARED_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
+    sanitizeOrdersFor(S);
+    S.ownedItems = cleanOwnedItems(S.ownedItems);
     sharedSavedHash = sharedHashNow();
   }
 
@@ -6076,7 +6133,7 @@
      DESPACHO DE AÇÕES
      ========================================================================== */
   /* Ações exclusivas do painel ADM: exigem sessão + cargo Master. */
-  var ADMIN_ONLY = /^(adm-|view-user|edit-member|add-fg|add-spins|edit-product|toggle-product|delete-product|restore-removed|add-product|edit-draw|add-draw|run-draw|delete-draw|edit-tier|toggle-tier|delete-tier|add-tier|edit-premium|toggle-premium|delete-premium|add-premium|edit-achievement|toggle-achievement|delete-achievement|add-achievement|rename-player|bingo-open|bingo-start|bingo-stop|bingo-cancel|bingo-mode|bingo-next-ball|delete-bingo-history|clear-bingo-history|auto-check-bingo)/;
+  var ADMIN_ONLY = /^(adm-|view-user|edit-member|add-fg|add-spins|edit-product|toggle-product|delete-product|restore-removed|add-product|edit-draw|add-draw|run-draw|delete-draw|edit-tier|toggle-tier|delete-tier|add-tier|edit-premium|toggle-premium|delete-premium|add-premium|edit-achievement|toggle-achievement|delete-achievement|add-achievement|rename-player|delete-order|bingo-open|bingo-start|bingo-stop|bingo-cancel|bingo-mode|bingo-next-ball|delete-bingo-history|clear-bingo-history|auto-check-bingo)/;
 
   function handleAction(action, el, event) {
     if (ADMIN_ONLY.test(action) && (!isMaster() || !isLoggedIn())) {
@@ -6246,6 +6303,7 @@
       case 'open-print-upload': openPrintUploadModal(); return;
       case 'review-print': openPrintReviewModal(el.dataset.id); return;
       case 'delete-print': deletePrintRecord(el.dataset.id); return;
+      case 'delete-order': deleteStoreOrder(el.dataset.id); return;
       case 'adm-print-page':
         S.admPrintPage = Math.max(0, parseInt(el.dataset.page, 10) || 0);
         save(); refresh();
