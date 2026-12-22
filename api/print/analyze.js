@@ -82,8 +82,10 @@ async function callVision(url, key, model, prompt, image, hint) {
       body: JSON.stringify(payload),
       signal: ctrl.signal
     });
-    const data = await r.json().catch(function () { return {}; });
-    return { status: r.status, ok: r.ok, data: data };
+    const raw = await r.text().catch(function () { return ''; });
+    let data = {};
+    try { data = JSON.parse(raw); } catch (e) { data = {}; }
+    return { status: r.status, ok: r.ok, data: data, raw: raw };
   } finally {
     clearTimeout(timer);
   }
@@ -129,7 +131,10 @@ module.exports = async function handler(req, res) {
       }
       if (r.ok) { data = r.data; break; }
       lastStatus = r.status >= 400 && r.status < 500 && r.status !== 429 ? 502 : 503;
-      lastErr = (r.data && r.data.error && r.data.error.message) || ('Falha no serviço de visão (HTTP ' + r.status + ')');
+      let where = url;
+      try { const u = new URL(url); where = u.host + u.pathname; } catch (e) { /* usa url */ }
+      lastErr = (r.data && r.data.error && r.data.error.message) ||
+        ('Falha no serviço de visão (HTTP ' + r.status + ' em ' + where + (r.raw ? ': ' + String(r.raw).replace(/\s+/g, ' ').slice(0, 160) : '') + ')');
       // Só tenta outro modelo em sobrecarga/limite; chave inválida (401/403) não melhora trocando modelo.
       if (r.status !== 429 && r.status !== 500 && r.status !== 503) break;
     }
