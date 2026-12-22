@@ -11,6 +11,41 @@ function canManage(acc) {
   return String(acc.nick || '').normalize('NFKC').trim().toLowerCase() === master;
 }
 
+/* Membro só mexe nos próprios envios de print. Não pode aprovar, nem alterar
+   pontos/FG, nem apagar prints de outros; o ADM continua decidindo o status. */
+function mergeMemberPrints(serverList, incoming, nick) {
+  const me = String(nick || '').normalize('NFKC').trim().toLowerCase();
+  const ownerOf = function (p) { return String((p && p.owner) || '').normalize('NFKC').trim().toLowerCase(); };
+  const base = Array.isArray(serverList) ? serverList : [];
+  const out = base.filter(function (p) { return ownerOf(p) !== me; });
+  const mine = {};
+  base.forEach(function (p) { if (ownerOf(p) === me) mine[p.id] = p; });
+  const done = {};
+  const ALLOWED = ['processing', 'pending', 'rejected'];
+  (incoming || []).forEach(function (p) {
+    if (!p || typeof p !== 'object' || ownerOf(p) !== me || done[p.id]) return;
+    done[p.id] = true;
+    const cur = mine[p.id];
+    if (cur && cur.status !== 'processing') {
+      out.push(Object.assign({}, cur, {
+        fgClaimed: !!(cur.fgClaimed || p.fgClaimed),
+        fgClaimedAt: cur.fgClaimedAt || p.fgClaimedAt || null,
+        spinsOwed: cur.spinsOwed != null ? cur.spinsOwed : 0
+      }));
+      return;
+    }
+    const safe = Object.assign({}, p, { owner: nick });
+    if (ALLOWED.indexOf(safe.status) === -1) safe.status = 'pending';
+    if (safe.status === 'rejected' && !safe.rejectNote) safe.rejectNote = 'Recusada';
+    delete safe.awards; delete safe.review; delete safe.spinsOwed;
+    safe.fgAmount = 0; safe.fgClaimed = false; safe.fgCredited = false;
+    out.push(safe);
+  });
+  Object.keys(mine).forEach(function (id) { if (!done[id]) out.push(mine[id]); });
+  out.sort(function (a, b) { return (Number(b.at) || 0) - (Number(a.at) || 0); });
+  return out.slice(0, 60);
+}
+
 let tableEnsured = false;
 async function ensureTable() {
   if (tableEnsured) return;
@@ -60,11 +95,12 @@ module.exports = async function handler(req, res) {
       const MEMBER_WRITABLE = ['bingo', 'drawResults', 'learning'];
       const next = Object.assign({}, current);
       MEMBER_WRITABLE.forEach(function (k) { if (data[k] !== undefined) next[k] = data[k]; });
+      if (Array.isArray(data.matchPrints)) next.matchPrints = mergeMemberPrints(current.matchPrints, data.matchPrints, acc.nick);
       data = next;
     }
 
     const size = JSON.stringify(data).length;
-    if (size > 3000000) return fail(res, 413, 'Dados grandes demais');
+    if (size > 4000000) return fail(res, 413, 'Dados grandes demais');
 
     const saved = (await sql`
       insert into site_state (id, data, updated_at) values (1, ${JSON.stringify(data)}::jsonb, now())

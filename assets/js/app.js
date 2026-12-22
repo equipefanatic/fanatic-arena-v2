@@ -1962,7 +1962,7 @@
       var img = new Image();
       img.onerror = fail;
       img.onload = function () {
-        var maxW = 860;
+        var maxW = 640;
         var scale = Math.min(1, maxW / Math.max(1, img.width));
         var w = Math.max(1, Math.round(img.width * scale)), h = Math.max(1, Math.round(img.height * scale));
         var canvas = document.createElement('canvas');
@@ -1986,7 +1986,7 @@
           apiImage = c2.toDataURL('image/jpeg', 0.8);
         } catch (errApi) { apiImage = ''; }
         cb({
-          thumb: canvas.toDataURL('image/jpeg', 0.62),
+          thumb: canvas.toDataURL('image/jpeg', 0.6),
           apiImage: apiImage,
           w: img.width, h: img.height,
           bytes: file.size,
@@ -2202,7 +2202,7 @@
       p.tagMissing = !hasTag(p.matchedNick);
       if (p.tagMissing) return;
       var pts = win ? (((table.win || {})[size] || [])[pos - 1] || 0) : (table.lossPoint || 0);
-      var doubled = p.matchedNick === SELF_NICK && H.pointsActive(S);
+      var doubled = p.matchedNick === (rec.owner || SELF_NICK) && !!(rec.boost && rec.boost.pts);
       if (doubled) pts = pts * 2;
       var fg = win ? (pos === 1 ? Number(fgR.first) || 0 : Number(fgR.others) || 0) : (Number(fgR.loss) || 0);
       list.push({
@@ -2217,7 +2217,8 @@
     var awards = printAwardsFor(rec);
     rec.awards = awards;
     var win = rec.analysis && rec.analysis.fields && rec.analysis.fields.result === 'win';
-    var selfFg = 0;
+    var owner = rec.owner || SELF_NICK;
+    var ownerFg = 0, ownerSpins = 0;
     awards.forEach(function (w) {
       var cur = getMember(w.nick);
       if (!cur) return;
@@ -2226,10 +2227,10 @@
       if (win) {
         var newWins = Math.max(0, (Number(cur.wins) || 0) + 1);
         ov.wins = newWins;
-        // A cada 25 vitórias: 1 giro na roleta entregue automaticamente.
+        // A cada 25 vitórias: 1 giro na roleta (entregue ao dono no resgate).
         if (newWins % 25 === 0) {
           w.spinBonus = true;
-          if (w.nick === SELF_NICK) S.bonusSpins = Math.round(Number(S.bonusSpins) || 0) + 1;
+          if (w.nick === owner) ownerSpins += 1;
           else ov.bonusSpins = Math.round(Number(cur.bonusSpins) || 0) + 1;
         }
       } else {
@@ -2238,25 +2239,20 @@
       ov.kills = Math.max(0, (Number(cur.kills) || 0) + w.kills);
       ov.deaths = Math.max(0, (Number(cur.deaths) || 0) + w.deaths);
       ov.assists = Math.max(0, (Number(cur.assists) || 0) + w.assists);
-      if (w.nick === SELF_NICK) {
-        selfFg += w.fg;
+      if (w.nick === owner) {
+        ownerFg += w.fg;
       } else {
         ov.fg = round2((Number(cur.fg) || 0) + w.fg);
       }
       S.adminData.members[w.nick] = ov;
     });
-    var goldMul = H.goldActive(S) ? 2 : 1;
-    rec.fgAmount = round2(selfFg * goldMul);
+    var goldMul = rec.boost && rec.boost.gold ? 2 : 1;
+    rec.fgAmount = round2(ownerFg * goldMul);
+    rec.spinsOwed = ownerSpins;
     rec.fgWindowMin = toInt(D.matchFg && D.matchFg.windowMin, 60, 1);
     rec.approvedAt = Date.now();
-    // FG creditado automaticamente na conta (igual aos pontos da temporada).
-    if (rec.fgAmount > 0) {
-      S.fg = round2(S.fg + rec.fgAmount);
-      addLedger('sorteio', 'FG de partida aprovada (print)', rec.fgAmount, 'fg');
-      rec.fgClaimed = true;
-      rec.fgCredited = true;
-      rec.fgClaimedAt = Date.now();
-    }
+    rec.fgClaimed = false;
+    rec.fgCredited = false;
     return awards;
   }
 
@@ -2558,13 +2554,9 @@
       rec.status = 'pending';
       rec.statusNote = analysis.issues[0] || 'Leitura inconclusiva • conferência do ADM';
     } else {
-      rec.status = 'approved';
-      rec.statusNote = 'Aprovada automaticamente';
-      applyPrintAwards(rec);
-      S.learning = S.learning || { nickAliases: {} };
-      (analysis.players || []).forEach(function (p) {
-        if (p.readNick && p.matchedNick && p.readNick !== p.matchedNick) S.learning.nickAliases[p.readNick] = p.matchedNick;
-      });
+      // Aprovação só pelo ADM: o ranking e a conta são compartilhados.
+      rec.status = 'pending';
+      rec.statusNote = 'Leitura completa • aguarda aprovação do ADM';
     }
     save();
     applyAdminData();
@@ -2592,7 +2584,8 @@
       var rec = {
         id: 'pm' + Date.now().toString(36) + Math.floor(Math.random() * 900 + 100),
         at: Date.now(),
-        mine: true,
+        owner: SELF_NICK,
+        boost: { pts: H.pointsActive(S), gold: H.goldActive(S) },
         thumb: info.thumb,
         imgW: info.w, imgH: info.h, bytes: info.bytes, fileName: info.name,
         seed: info.seed,
@@ -2607,7 +2600,7 @@
         fgClaimed: false
       };
       S.matchPrints.unshift(rec);
-      while (S.matchPrints.length > 12) S.matchPrints.pop();
+      trimPrintList();
       created.push({ id: rec.id, image: info.apiImage });
     });
     save();
@@ -2616,6 +2609,19 @@
     toast(infos.length > 1 ? 'Prints recebidos!' : 'Print recebido!', infos.length + ' imagem(ns) na fila de leitura em segundo plano. Você pode continuar usando o site.', 'neon');
     created.forEach(function (c) { printQueue.push(c); });
     pumpPrintQueue();
+  }
+
+  /* Mantém a lista compartilhada leve: prints pendentes nunca saem; os já decididos mais antigos saem primeiro. */
+  function trimPrintList() {
+    var list = S.matchPrints || [];
+    while (list.length > 20) {
+      var idx = -1;
+      for (var i = list.length - 1; i >= 0; i--) {
+        if (list[i].status !== 'pending' && list[i].status !== 'processing') { idx = i; break; }
+      }
+      if (idx < 0) break;
+      list.splice(idx, 1);
+    }
   }
 
   function pumpPrintQueue() {
@@ -2632,6 +2638,7 @@
 
   function matchFgState(m) {
     if (!m || m.status !== 'approved' || !(m.fgAmount > 0)) return { state: 'none' };
+    if ((m.owner || SELF_NICK) !== SELF_NICK) return { state: 'none' };
     if (m.fgClaimed) return { state: 'claimed', amount: m.fgAmount };
     var until = (m.approvedAt || m.at) + (m.fgWindowMin || (D.matchFg && D.matchFg.windowMin) || 60) * 60000;
     if (Date.now() > until) return { state: 'expired', amount: m.fgAmount };
@@ -2644,6 +2651,7 @@
     var info = matchFgState(m);
     if (info.state !== 'claimable') return;
     S.fg = round2(S.fg + info.amount);
+    if (m.spinsOwed > 0) { S.bonusSpins = (Number(S.bonusSpins) || 0) + m.spinsOwed; m.spinsOwed = 0; }
     m.fgClaimed = true;
     m.fgClaimedAt = Date.now();
     addLedger('sistema', 'FG de partida aprovada (print)', info.amount, 'fg');
@@ -2660,6 +2668,7 @@
       if (info.state !== 'claimable') return;
       total += info.amount;
       count++;
+      if (m.spinsOwed > 0) { S.bonusSpins = (Number(S.bonusSpins) || 0) + m.spinsOwed; m.spinsOwed = 0; }
       m.fgClaimed = true;
       m.fgClaimedAt = Date.now();
     });
@@ -2878,10 +2887,10 @@
           ov.kills = Math.max(0, (Number(cur.kills) || 0) - w.kills);
           ov.deaths = Math.max(0, (Number(cur.deaths) || 0) - w.deaths);
           ov.assists = Math.max(0, (Number(cur.assists) || 0) - w.assists);
-          if (w.nick !== SELF_NICK) ov.fg = Math.max(0, round2((Number(cur.fg) || 0) - w.fg));
+          if (w.nick !== (m.owner || SELF_NICK)) ov.fg = Math.max(0, round2((Number(cur.fg) || 0) - w.fg));
           S.adminData.members[w.nick] = ov;
         });
-        if (credited && m.fgAmount > 0) {
+        if (credited && m.fgAmount > 0 && (m.owner || SELF_NICK) === SELF_NICK) {
           S.fg = Math.max(0, round2(S.fg - m.fgAmount));
           addLedger('sistema', 'Estorno do FG da partida desfeita', -m.fgAmount, 'fg');
         }
@@ -3206,11 +3215,11 @@
      carregados. A identidade exibida acompanha a sessão. */
   var ACCOUNT_FIELDS = ['fg', 'bonusSpins', 'lastBonusDate', 'lastSpinBonusDate', 'lastBonusAmount', 'bonusStreak',
     'goldDoubleUntil', 'pointsDoubleUntil', 'spins', 'ledger', 'claimedAchievements', 'ownedItems', 'tickets', 'ticketNumbers', 'ticketSeq',
-    'matchPrints', 'myPrizes', 'readNotifications', 'profile'];
+    'myPrizes', 'readNotifications', 'profile'];
 
   /* Campos COMPARTILHADOS do site (todos os visitantes veem o mesmo):
      configuração do ADM, ranking, loja, bingo, sorteios, XP do clã, etc. */
-  var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'drawResults', 'bingo', 'storeSales', 'seasonPayout', 'newPlayers', 'learning', 'deadlines'];
+  var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'drawResults', 'bingo', 'storeSales', 'seasonPayout', 'newPlayers', 'learning', 'deadlines', 'matchPrints'];
 
   function accountKey(nick) {
     return D.nickKey ? D.nickKey(nick) : String(nick == null ? '' : nick).toLowerCase();
@@ -3231,7 +3240,7 @@
       lastBonusDate: null, lastSpinBonusDate: null, lastBonusAmount: 0, bonusStreak: 0,
       goldDoubleUntil: 0, pointsDoubleUntil: 0,
       spins: [], ledger: [], claimedAchievements: [], ownedItems: [], tickets: {}, ticketNumbers: {}, ticketSeq: 14561,
-      matchPrints: [], myPrizes: [], readNotifications: [], profile: null
+      myPrizes: [], readNotifications: [], profile: null
     };
   }
 

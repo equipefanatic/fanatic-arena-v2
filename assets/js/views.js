@@ -1528,11 +1528,12 @@
     '</article>';
 
     /* ---------- Meus envios de print + FG a resgatar ---------- */
-    var myPrints = (S.matchPrints || []).filter(function (m) { return m.mine; }).slice(0, 8);
-    var claimable = (S.matchPrints || []).filter(function (m) { return matchFgInfo(m).state === 'claimable'; });
+    var mineAll = (S.matchPrints || []).filter(function (m) { return (m.owner || '') === D.user.nick; });
+    var myPrints = mineAll.slice(0, 8);
+    var claimable = mineAll.filter(function (m) { return matchFgInfo(m).state === 'claimable'; });
     var claimTotal = claimable.reduce(function (a, m) { return round2view(a + (m.fgAmount || 0)); }, 0);
-    var approvedMine = (S.matchPrints || []).filter(function (m) { return m.mine && m.status === 'approved'; });
-    var fgReceived = (S.matchPrints || []).reduce(function (a, m) { return m.fgClaimed ? round2view(a + (m.fgAmount || 0)) : a; }, 0);
+    var approvedMine = mineAll.filter(function (m) { return m.status === 'approved'; });
+    var fgReceived = mineAll.reduce(function (a, m) { return m.fgClaimed ? round2view(a + (m.fgAmount || 0)) : a; }, 0);
     var myPoints = 0;
     approvedMine.forEach(function (m) { (m.awards || []).forEach(function (w) { if (w.nick === D.user.nick) myPoints += w.pts || 0; }); });
 
@@ -1545,7 +1546,7 @@
         '</div>' +
       '</div>' +
       '<div class="stat-tiles" style="margin-bottom:10px">' +
-        U.statTile('image', U.fmt((S.matchPrints || []).filter(function (m) { return m.mine; }).length), 'Prints enviados') +
+        U.statTile('image', U.fmt(mineAll.length), 'Prints enviados') +
         U.statTile('check-circle', U.fmt(approvedMine.length), 'Aprovadas', { gold: true }) +
         U.statTile('star', U.fmt(myPoints), 'Pontos ganhos', { gold: true }) +
         U.statTile('coins', U.fmt(fgReceived), 'FG recebido', { gold: true }) +
