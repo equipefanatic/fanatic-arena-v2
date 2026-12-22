@@ -132,7 +132,7 @@
 
   function memberNameClass(r) {
     if (!r) return '';
-    if (r.status === 'Bloqueada' || r.status === 'Suspensa') return ' is-banned';
+    if (r.role === 'Banido' || r.status === 'Bloqueada' || r.status === 'Suspensa') return ' is-banned';
     if (r.role === 'Master') return ' is-master';
     if (r.role === 'Auxiliar') return ' is-aux';
     return ' is-member';

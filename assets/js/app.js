@@ -3539,6 +3539,11 @@
       toast('Informe seu ID', 'Digite o nick do jogo para entrar.', 'gold');
       return;
     }
+    var typedMember = D.members.filter(function (m) { return m.nick.toLowerCase() === typed.toLowerCase(); })[0];
+    if (typedMember && (typedMember.role === 'Banido' || typedMember.status === 'Bloqueada' || typedMember.status === 'Suspensa')) {
+      toast('Conta bloqueada', 'Sua conta está banida/suspensa. Procure um administrador.', 'gold');
+      return;
+    }
     if (apiEnabled()) {
       window.FANATIC_API.login(typed, pass).then(apiApplyAccount).catch(function (err) {
         toast('Não foi possível entrar', err.message || 'Verifique seu ID e senha.', 'gold');
@@ -4581,7 +4586,7 @@
     var m = getMember(nick);
     if (!m) return;
     var isSelf = nick === SELF_NICK;
-    var roles = ['Membro', 'Auxiliar', 'Master'];
+    var roles = ['Membro', 'Auxiliar', 'Master', 'Banido'];
     var statuses = ['Aprovada', 'Pendente', 'Suspensa', 'Bloqueada'];
     var roleOpts = roles.map(function (r) {
       return '<option value="' + r + '"' + (m.role === r ? ' selected' : '') + '>' + r + '</option>';
@@ -4943,7 +4948,7 @@
       return intOnly ? Math.round(v) : round2(v);
     }
     var role = isSelf ? m.role : String(fd.get('role') || m.role);
-    if (['Membro', 'Auxiliar', 'Master'].indexOf(role) === -1) role = m.role;
+    if (['Membro', 'Auxiliar', 'Master', 'Banido'].indexOf(role) === -1) role = m.role;
     var status = String(fd.get('status') || m.status);
     if (['Aprovada', 'Pendente', 'Suspensa', 'Bloqueada'].indexOf(status) === -1) status = 'Aprovada';
     var patenteRaw = String(fd.get('patente') || '').trim().toLowerCase();
