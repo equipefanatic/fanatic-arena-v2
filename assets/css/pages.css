@@ -1496,3 +1496,42 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
 
 
 
+
+/* ==========================================================================
+   OTIMIZACAO MOBILE
+   ========================================================================== */
+@media (max-width: 760px) {
+  .primary-nav { flex-wrap: wrap; overflow: visible; row-gap: 5px; column-gap: 4px; justify-content: flex-start; }
+  .nav-tab { padding: 5px 8px; gap: 5px; }
+  .nav-tab span { font-size: 11.5px; }
+  .nav-tab .ico { width: 14px; height: 14px; }
+
+  .view { row-gap: 12px; }
+  .card { padding: 13px; }
+  .page-head { margin-bottom: 12px; }
+  .page-title { font-size: 21px; }
+  .page-desc { font-size: 12px; line-height: 1.45; }
+  .grid { gap: 12px; }
+  .stat-tiles--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat-tile { padding: 10px 11px; }
+  .stat-tile__value { font-size: 15px; }
+
+  .hero { padding: 18px 15px; }
+  .hero__title { font-size: 25px; line-height: 1.12; }
+  .hero__text { font-size: 12.5px; }
+  .shortcuts { gap: 8px; }
+  .shortcut { padding: 10px; }
+  .card__head { gap: 8px; }
+  .card__title { font-size: 14px; }
+
+  .table th, .table td { padding: 8px 6px; }
+  .badge { font-size: 10px; height: 20px; }
+  .btn { min-height: 34px; }
+}
+
+@media (max-width: 430px) {
+  .card { padding: 11px; }
+  .page-title { font-size: 19px; }
+  .nav-tab span { font-size: 11px; }
+  .stat-tile__label { font-size: 9.5px; }
+}
