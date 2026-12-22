@@ -42,6 +42,49 @@
     storeGoal: Object.assign({}, D.storeGoal)
   };
 
+  /* Jogadores do clã sem conta no site (catálogo histórico): contam como
+     membros do clã nas partidas (pontos), mas não recebem FG/giros. */
+  var BASE_MEMBER_NICKS = {};
+  BASE.members.forEach(function (m) { BASE_MEMBER_NICKS[D.nickKey ? D.nickKey(m.nick) : String(m.nick).toLowerCase()] = true; });
+  var DIRECTORY_ONLY = (function () {
+    var list = [], byKey = {}, seen = {};
+    (D.playerDirectory || []).forEach(function (row) {
+      var parts = String(row || '').split(';');
+      var nick = parts[0];
+      var origin = parts[1] || 'SEM_CONTA_CATALOGO';
+      if (!nick || origin === 'CONTA_APROVADA') return;
+      var k = D.nickKey ? D.nickKey(nick) : String(nick).trim().toLowerCase();
+      if (!k || seen[k]) return;
+      seen[k] = true;
+      if (BASE_MEMBER_NICKS[k]) return;
+      list.push(nick);
+      byKey[k] = nick;
+    });
+    return { list: list, byKey: byKey };
+  })();
+  function directoryOnlyNick(nick) {
+    var k = D.nickKey ? D.nickKey(nick) : String(nick || '').trim().toLowerCase();
+    return DIRECTORY_ONLY.byKey[k] || null;
+  }
+  function isDirectoryOnlyPlayer(nick) {
+    var canon = directoryOnlyNick(nick);
+    if (!canon) return false;
+    var k = D.nickKey ? D.nickKey(canon) : String(canon).toLowerCase();
+    return !BASE_MEMBER_NICKS[k];
+  }
+  function clanMemberNicks() {
+    var seen = {}, out = [];
+    D.members.forEach(function (m) {
+      var k = D.nickKey ? D.nickKey(m.nick) : String(m.nick).toLowerCase();
+      if (seen[k]) return; seen[k] = true; out.push(m.nick);
+    });
+    DIRECTORY_ONLY.list.forEach(function (n) {
+      var k = D.nickKey ? D.nickKey(n) : String(n).toLowerCase();
+      if (seen[k]) return; seen[k] = true; out.push(n);
+    });
+    return out;
+  }
+
   function round2(n) { return Math.round(((Number(n) || 0) + Number.EPSILON) * 100) / 100; }
   function toNum(v, fallback) { var n = Number(v); return isFinite(n) ? n : (fallback || 0); }
   function toInt(v, fallback, min) { var n = Math.round(toNum(v, fallback)); return Math.max(min || 0, n); }
@@ -477,6 +520,32 @@
       if (!m.photo && S.remotePhotos && S.remotePhotos[b.nick]) m.photo = validPhoto(S.remotePhotos[b.nick]);
       return m;
     }).filter(Boolean);
+
+    /* Membros do clã sem conta que já pontuaram em partidas (ex.: KhanabS):
+       entram no ranking com pontos/estatísticas, sem FG nem giros. */
+    Object.keys(A.members).forEach(function (k) {
+      var ovm = A.members[k];
+      if (!ovm || typeof ovm !== 'object' || ovm._deleted) return;
+      var nk = D.nickKey ? D.nickKey(k) : String(k).toLowerCase();
+      if (BASE_MEMBER_NICKS[nk]) return;
+      var canon = directoryOnlyNick(k);
+      if (!canon) return;
+      var dm = Object.assign({
+        nick: canon, role: 'Membro', status: 'Sem conta', createdAt: '', approvedAt: '', lastLogin: null,
+        fg: 0, points: 0, wins: 0, losses: 0, matches: 0, kills: 0, deaths: 0, assists: 0,
+        patente: null, spinsTotal: 0, bonusSpins: 0, results: 0
+      }, ovm, { nick: canon });
+      dm.fg = 0; dm.bonusSpins = 0; dm.spinsTotal = 0; dm.results = 0;
+      dm.points = toInt(dm.points, 0, 0);
+      dm.wins = toInt(dm.wins, 0, 0);
+      dm.losses = toInt(dm.losses, 0, 0);
+      dm.kills = toInt(dm.kills, 0, 0);
+      dm.deaths = toInt(dm.deaths, 0, 0);
+      dm.assists = toInt(dm.assists, 0, 0);
+      dm.patente = dm.patente ? String(dm.patente) : null;
+      dm.photo = validPhoto(dm.photo);
+      D.members.push(dm);
+    });
 
     /* ---------- Produtos da Loja: base + ajustes + itens adicionados pelo ADM ----------
        Overrides de ids antigos (catálogo demo anterior) que não existem mais são
@@ -2201,8 +2270,9 @@
       if (!p.matchedNick) return;
       pos++;
       // Pontos da temporada: qualquer membro do clã (brasão) na partida.
-      // FG e giros: só quem tem TAG FNTC/FANATIC no nick.
-      p.tagMissing = !hasTag(p.matchedNick);
+      // FG e giros: só quem tem TAG FNTC/FANATIC no nick e conta no site.
+      var noAccount = isDirectoryOnlyPlayer(p.matchedNick);
+      p.tagMissing = !hasTag(p.matchedNick) || noAccount;
       var pts = win ? (((table.win || {})[size] || [])[pos - 1] || 0) : (table.lossPoint || 0);
       var doubled = p.matchedNick === (rec.owner || SELF_NICK) && !!(rec.boost && rec.boost.pts);
       if (doubled) pts = pts * 2;
@@ -2220,7 +2290,10 @@
     rec.awards = awards;
     var win = rec.analysis && rec.analysis.fields && rec.analysis.fields.result === 'win';
     awards.forEach(function (w) {
-      var cur = getMember(w.nick);
+      var cur = getMember(w.nick) || (isDirectoryOnlyPlayer(w.nick) ? {
+        nick: directoryOnlyNick(w.nick), role: 'Membro', status: 'Sem conta', fg: 0,
+        points: 0, wins: 0, losses: 0, kills: 0, deaths: 0, assists: 0, bonusSpins: 0, spinsTotal: 0, results: 0, patente: null
+      } : null);
       if (!cur) return;
       var ov = Object.assign({}, S.adminData.members[w.nick] || {});
       ov.points = Math.max(0, Math.round((Number(cur.points) || 0) + w.pts));
@@ -2270,7 +2343,7 @@
       loadTesseract(function (err) {
         if (err) return cb(null);
         window.FANATIC_READER.read(image, {
-          nicks: D.members.map(function (m) { return m.nick; }),
+          nicks: clanMemberNicks(),
           maps: D.pbMaps || []
         }).then(function (r) { cb(r.fields); }).catch(function () { cb(null); });
       });
@@ -2431,7 +2504,7 @@
         });
       };
       if (apiEnabled()) {
-        window.FANATIC_API.analyzePrint(apiImage, D.members.map(function (m) { return m.nick; })).then(function (r) {
+        window.FANATIC_API.analyzePrint(apiImage, clanMemberNicks()).then(function (r) {
           if (r && r.duplicate) finishServer({ duplicate: true });
           else if (r && r.fields) finishServer({ fields: r.fields, source: 'ia', sig: r.sig });
           else tryLocal('Resposta vazia da IA');
@@ -2475,7 +2548,7 @@
      as mesmas regras de nicks, TAGs e referências aprendidas. */
   function buildServerAnalysis(fields) {
     fields = fields || {};
-    var memberNicks = D.members.map(function (m) { return m.nick; });
+    var memberNicks = clanMemberNicks();
     var aliases = (S.learning && S.learning.nickAliases) || {};
     var issues = [];
     var players = (Array.isArray(fields.players) ? fields.players : []).map(function (p, i) {
@@ -2549,9 +2622,11 @@
     rec.progress = 100;
     rec.seed = rec.seed;
 
-    // Antifraude: mesma imagem (assinatura) ou mesmo conteúdo lido = duplicada.
+    // Antifraude: mesma imagem (assinatura) ou mesmo conteúdo lido de uma
+    // partida JÁ APROVADA = duplicada. Prints recusados/pendentes antigos
+    // (inclusive reenvios com correção) não bloqueiam o envio novo.
     var dup = (S.matchPrints || []).filter(function (m) {
-      if (m.id === rec.id) return false;
+      if (m.id === rec.id || m.status !== 'approved') return false;
       if (rec.imageSig && m.imageSig && m.imageSig === rec.imageSig) return true;
       return m.analysis && m.analysis.signature && m.analysis.signature === analysis.signature;
     })[0];
@@ -2573,6 +2648,14 @@
         rec.status = 'approved';
         rec.statusNote = 'Aprovada automaticamente';
         rec.autoPending = true;
+        // O envio novo substitui cópias pendentes antigas do mesmo envio/dono.
+        S.matchPrints = (S.matchPrints || []).filter(function (m) {
+          if (m.id === rec.id || m.status !== 'pending') return true;
+          if ((m.owner || '') !== (rec.owner || '')) return true;
+          var sameImg = !!(rec.imageSig && m.imageSig && m.imageSig === rec.imageSig);
+          var sameSig = !!(analysis.signature && m.analysis && m.analysis.signature === analysis.signature);
+          return !(sameImg || sameSig);
+        });
         S.learning = S.learning || { nickAliases: {} };
         (analysis.players || []).forEach(function (p) {
           if (p.readNick && p.matchedNick && p.readNick !== p.matchedNick) S.learning.nickAliases[p.readNick] = p.matchedNick;
@@ -6387,7 +6470,10 @@
     var now = Date.now();
     var changed = false;
     (S.matchPrints || []).forEach(function (m) {
-      if (m.status === 'processing' && now - (m.at || 0) > 120000) {
+      if (m.status !== 'processing') return;
+      // Fila ainda em andamento nesta aba (ou print na fila): não interromper.
+      if (printJobs[m.id] || printQueue.some(function (q) { return q.id === m.id; })) return;
+      if (now - (m.at || 0) > 300000) {
         m.status = 'pending';
         m.progress = 100;
         m.statusNote = 'Análise interrompida • confira ou reenvie';

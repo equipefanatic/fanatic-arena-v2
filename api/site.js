@@ -28,8 +28,10 @@ function validAutoPrint(p, serverPrints) {
   const f = p.analysis && p.analysis.fields;
   if (!f || (f.result !== 'win' && f.result !== 'loss')) return false;
   const sig = p.analysis && p.analysis.signature;
+  // Só partida já APROVADA bloqueia duplicidade; rascunhos/recusados antigos
+  // (ex.: reenvio corrigido do mesmo print) não impedem a aprovação nova.
   const dup = serverPrints.some(function (q) {
-    if (!q || q.id === p.id || q.status === 'rejected') return false;
+    if (!q || q.id === p.id || q.status !== 'approved') return false;
     if (p.imageSig && q.imageSig === p.imageSig) return true;
     return !!(sig && q.analysis && q.analysis.signature === sig);
   });
@@ -84,8 +86,22 @@ function mergeMemberPrints(serverList, incoming, nick, autoIds) {
     out.push(safe);
   });
   Object.keys(mine).forEach(function (id) { if (!done[id]) out.push(mine[id]); });
-  out.sort(function (a, b) { return (Number(b.at) || 0) - (Number(a.at) || 0); });
-  return out.slice(0, 60);
+  // Aprovou um reenvio: remove cópias pendentes antigas do mesmo envio/dono.
+  let finalList = out;
+  const approvedNew = out.filter(function (p) { return ownerOf(p) === me && (autoIds || []).indexOf(p.id) !== -1; });
+  if (approvedNew.length) {
+    finalList = out.filter(function (q) {
+      if (ownerOf(q) !== me || q.status !== 'pending') return true;
+      return !approvedNew.some(function (a) {
+        if (a.id === q.id) return false;
+        if (a.imageSig && q.imageSig && a.imageSig === q.imageSig) return true;
+        const sig = a.analysis && a.analysis.signature;
+        return !!(sig && q.analysis && q.analysis.signature === sig);
+      });
+    });
+  }
+  finalList.sort(function (a, b) { return (Number(b.at) || 0) - (Number(a.at) || 0); });
+  return finalList.slice(0, 60);
 }
 
 let tableEnsured = false;
