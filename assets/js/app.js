@@ -2260,7 +2260,7 @@
       var img = new Image();
       img.onerror = fail;
       img.onload = function () {
-        var maxW = 1280;
+        var maxW = 1120;
     var scale = Math.min(1, maxW / Math.max(1, img.width));
         var w = Math.max(1, Math.round(img.width * scale)), h = Math.max(1, Math.round(img.height * scale));
         var canvas = document.createElement('canvas');
@@ -2272,7 +2272,7 @@
         // Versão maior só para a leitura por IA (não é salva no navegador).
         var apiImage = '';
         try {
-          var maxApi = 1600;
+          var maxApi = 1400;
           var sApi = Math.min(1, maxApi / Math.max(1, img.width));
           var aw = Math.max(1, Math.round(img.width * sApi)), ah = Math.max(1, Math.round(img.height * sApi));
           var c2 = document.createElement('canvas');
@@ -2281,10 +2281,10 @@
           x2.fillStyle = '#0B0B0B';
           x2.fillRect(0, 0, aw, ah);
           x2.drawImage(img, 0, 0, aw, ah);
-          apiImage = c2.toDataURL('image/jpeg', 0.86);
+          apiImage = c2.toDataURL('image/jpeg', 0.84);
         } catch (errApi) { apiImage = ''; }
         cb({
-          thumb: canvas.toDataURL('image/jpeg', 0.84),
+          thumb: canvas.toDataURL('image/jpeg', 0.8),
           apiImage: apiImage,
           w: img.width, h: img.height,
           bytes: file.size,
@@ -3208,7 +3208,8 @@
       return '<tr data-print-player data-read-nick="' + esc(p.readNick || '') + '">' +
         '<td>' + (i + 1) + '</td>' +
         '<td><select class="select" name="nick-' + i + '"' + (pending ? '' : ' disabled') + '>' + memberOpts(p.matchedNick) + '</select>' +
-          '<div class="txt-xs muted" style="margin-top:3px">Lido: ' + esc(p.readNick || 'null') + (p.patente ? ' • ' + esc(p.patente) : '') + '</div></td>' +
+          '<div class="txt-xs muted" style="margin-top:3px">Lido: ' + esc(p.readNick || 'null') + (p.patente ? ' • ' + esc(p.patente) : '') +
+            (p.readNick ? ' <button class="nick-copy" type="button" data-action="copy-nick" data-nick="' + esc(p.readNick) + '">copiar</button>' : '') + '</div></td>' +
         '<td><input class="input" name="kills-' + i + '" type="number" min="0" step="1" style="width:70px" value="' + (p.kills != null ? p.kills : '') + '"' + (pending ? '' : ' disabled') + '></td>' +
         '<td><input class="input" name="deaths-' + i + '" type="number" min="0" step="1" style="width:70px" value="' + (p.deaths != null ? p.deaths : '') + '"' + (pending ? '' : ' disabled') + '></td>' +
         '<td><input class="input" name="assists-' + i + '" type="number" min="0" step="1" style="width:70px" value="' + (p.assists != null ? p.assists : '') + '"' + (pending ? '' : ' disabled') + '></td>' +
@@ -3222,7 +3223,7 @@
     var foot = pending
       ? '<button class="btn btn--secondary" type="button" data-action="close-modal">Cancelar</button>' +
         '<button class="btn btn--ghost" type="button" data-action="reject-print" data-id="' + esc(m.id) + '">' + icon('x-circle') + 'Recusar</button>' +
-        '<button class="btn btn--primary" type="submit" form="adminPrintForm">' + icon('check-circle') + 'Aprovar partida</button>'
+        '<button class="btn btn--primary" type="submit" form="adminPrintForm" title="Ctrl+Enter">' + icon('check-circle') + 'Aprovar partida</button>'
       : '<button class="btn btn--secondary" type="button" data-action="close-modal">Fechar</button>';
 
     openModal({
@@ -3293,12 +3294,16 @@
         kills: kills, deaths: deaths, assists: assists, order: i + 1
       }));
     }
+    var selAll = form.querySelectorAll('select[name^="nick-"]');
+    for (var si = 0; si < selAll.length; si++) selAll[si].classList.remove('is-invalid');
     if (dupNick) {
-      toast('Jogador repetido', 'O mesmo membro aparece duas vezes no placar: ' + dupNick + '.', 'gold');
+      for (var di = 0; di < selAll.length; di++) { if (selAll[di].value === dupNick) { selAll[di].classList.add('is-invalid'); try { selAll[di].focus(); } catch (e) {} } }
+      toast('Jogador repetido', 'O mesmo membro aparece duas vezes no placar: ' + dupNick + '. Corrija a linha destacada.', 'gold');
       return;
     }
     var fanaticCount = players.filter(function (p) { return p.matchedNick; }).length;
     if (!fanaticCount) {
+      for (var fi = 0; fi < selAll.length; fi++) selAll[fi].classList.add('is-invalid');
       toast('Nenhum jogador FANATIC', 'Selecione pelo menos um membro da FANATIC para aprovar.', 'gold');
       return;
     }
@@ -4993,11 +4998,31 @@ function openPrintImageModal(id) {
     }).sort(function (a,b){ return (b.approvedAt||b.at||0)-(a.approvedAt||a.at||0); });
 
     var posCounts = {1:0,2:0,3:0,4:0,5:0,6:0,7:0,8:0};
+    var mapStats = {};
+    var streak = 0, streakRes = '';
     approved.forEach(function (m) {
       var pls = printPlayers(m);
       var me = pls.filter(function (p) { return printNick(p) === nick; })[0];
       if (me && me.order >= 1 && me.order <= 8) posCounts[me.order]++;
+      var inMatch = !!me || m.owner === nick || (m.awards || []).some(function (a) { return a && a.nick === nick; });
+      if (!inMatch) return;
+      var f = (m.analysis && m.analysis.fields) || {};
+      var res = f.result === 'win' ? 'win' : (f.result === 'loss' ? 'loss' : '');
+      if (f.map) {
+        var mo = mapStats[f.map] || (mapStats[f.map] = { map: f.map, matches: 0, wins: 0 });
+        mo.matches++;
+        if (res === 'win') mo.wins++;
+      }
+      if (res) {
+        if (!streakRes) streakRes = res;
+        if (res === streakRes) streak++;
+      }
     });
+    var winRate = matchesCount ? Math.round((wins / matchesCount) * 100) : 0;
+    var bestMap = Object.keys(mapStats).map(function (k) { return mapStats[k]; })
+      .sort(function (a, b) { return (b.wins - a.wins) || (b.matches - a.matches) || String(a.map).localeCompare(String(b.map), 'pt-BR'); })[0];
+    var aboveRow = (rankRow && rankRow.rank > 1) ? (D.ranking || []).filter(function (r) { return r.rank === rankRow.rank - 1; })[0] : null;
+    var gapAbove = (aboveRow && rankRow) ? Math.max(0, (Number(aboveRow.points) || 0) - (Number(rankRow.points) || 0)) : null;
 
     var posCards = [1,2,3,4,5,6,7,8].map(function (p) {
       return '<div class="mh-pos"><span class="mh-pos__n">' + p + 'º</span><span class="mh-pos__v">' + posCounts[p] + '</span></div>';
@@ -5062,6 +5087,14 @@ function openPrintImageModal(id) {
         '<div class="mh-stat"><span class="mh-stat__v">' + U.fmt(matchesCount) + '</span><span class="mh-stat__l">Partidas</span></div>' +
         '<div class="mh-stat"><span class="mh-stat__v">' + U.fmt(kills) + '</span><span class="mh-stat__l">Abates</span></div>' +
       '</div>' +
+      '<div class="mh-summary">' +
+        '<span class="mh-pill">' + icon('target') + 'Aproveitamento <strong>' + winRate + '%</strong></span>' +
+        (streak > 0 ? '<span class="mh-pill ' + (streakRes === 'win' ? 'is-win' : 'is-loss') + '">' + icon('flame') + 'Sequência de <strong>' + streak + (streakRes === 'win' ? ' vitória' : ' derrota') + (streak > 1 ? 's' : '') + '</strong></span>' : '') +
+        (bestMap ? '<span class="mh-pill">' + icon('map-pin') + 'Melhor mapa <strong>' + esc(bestMap.map) + '</strong></span>' : '') +
+      '</div>' +
+      (rankRow ? (aboveRow && gapAbove != null
+        ? '<div class="mh-goal"><div class="progress-head"><span>Distância para o #' + aboveRow.rank + ' (' + esc(aboveRow.nick) + ')</span><strong>' + U.fmt(gapAbove) + ' pts</strong></div>' + U.progress(Math.max(4, Math.min(100, ((Number(rankRow.points) || 0) / Math.max(1, Number(aboveRow.points) || 1)) * 100)), { sm: true }) + '</div>'
+        : '<div class="mh-goal mh-goal--top">' + icon('crown') + '<span>Você está no topo do ranking da temporada!</span></div>') : '') +
       '<div class="mh-block"><div class="mh-block__title">' + icon('target') + 'Posições nas partidas</div><div class="mh-pos-grid">' + posCards + '</div></div>' +
       '<div class="mh-block"><div class="mh-block__title">' + icon('swords') + 'Partidas aprovadas</div>' +
         (rows ? '<div class="mh-matches">' + rows + '</div>' : '<div class="empty">' + icon('scan') + '<strong>Nenhuma partida aprovada</strong><span>Quando este membro aparecer em prints aprovados, o histórico aparece aqui.</span></div>') +
@@ -6777,6 +6810,16 @@ function openPrintImageModal(id) {
         return;
       case 'approve-print': approvePrintQuick(el.dataset.id); return;
       case 'add-print-player': addPrintPlayerRow(); return;
+      case 'copy-nick':
+        (function (nick) {
+          if (!nick) return;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(nick).then(function () { toast('Nick copiado', nick, 'neon'); }).catch(function () { toast('Não foi possível copiar', nick, 'gold'); });
+          } else {
+            toast('Nick lido', nick, 'muted');
+          }
+        })(el.dataset.nick || '');
+        return;
       case 'reject-print': askRejectPrint(el.dataset.id); return;
       case 'revoke-print': revokePrint(el.dataset.id); return;
       case 'claim-match-fg': claimMatchFg(el.dataset.id); return;
@@ -6888,6 +6931,7 @@ function openPrintImageModal(id) {
   function onDocumentInput(e) {
     var t = e.target;
     if (!t || !t.dataset) return;
+    if (t.classList && t.classList.contains('is-invalid')) t.classList.remove('is-invalid');
     if (t.dataset.seloText) updateSeloPreview(t.dataset.seloText);
     else if (t.dataset.seloColor) updateSeloPreview(t.dataset.seloColor);
     else if (t.dataset.listSearch) {
@@ -6944,6 +6988,15 @@ function openPrintImageModal(id) {
   function onDocumentKeydown(e) {
     var root = document.getElementById('modalRoot');
     var modalOpen = root.innerHTML !== '';
+
+    if (modalOpen && (e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      var pf = document.getElementById('adminPrintForm');
+      if (pf) {
+        e.preventDefault();
+        if (typeof pf.requestSubmit === 'function') pf.requestSubmit(); else pf.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        return;
+      }
+    }
 
     if (e.key === 'Escape') {
       if (modalOpen) { closeModal(); return; }

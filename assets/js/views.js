@@ -205,6 +205,10 @@
   function viewHome(S) {
     var pct = seasonPercent(S);
     var top3 = D.ranking.slice(0, 3);
+    var myNick = D.user && D.user.nick;
+    var myRow = (D.ranking || []).filter(function (r) { return r.nick === myNick; })[0];
+    var myRank = myRow ? myRow.rank : '-';
+    var myPts = myRow ? myRow.points : (D.user && D.user.points) || 0;
 
     var hero =
       '<section class="hero anim-in" style="--i:0" aria-labelledby="heroTitle">' +
@@ -216,6 +220,11 @@
           '<p class="hero__text">Dispute partidas ranqueadas, suba no ranking, gire a roleta de FG e troque suas conquistas por prêmios exclusivos.</p>' +
           '<div class="hero__actions">' +
             '<a class="btn btn--primary btn--lg" href="#/temporada">' + icon('trophy') + 'Ver temporada</a>' +
+          '</div>' +
+          '<div class="hero__stats" role="list" aria-label="Resumo da temporada">' +
+            '<div class="hero__stat" role="listitem"><span class="hero__stat-l">' + icon('medal') + 'Sua posição</span><strong class="hero__stat-v">#' + esc(String(myRank)) + '</strong></div>' +
+            '<div class="hero__stat" role="listitem"><span class="hero__stat-l">' + icon('target') + 'Seus pontos</span><strong class="hero__stat-v">' + U.fmt(myPts) + '</strong></div>' +
+            '<div class="hero__stat" role="listitem"><span class="hero__stat-l">' + icon('calendar') + 'Dias restantes</span><strong class="hero__stat-v">' + esc(String(daysLeft(S))) + '</strong></div>' +
           '</div>' +
         '</div>' +
       '</section>';
@@ -258,8 +267,9 @@
         cardHead('Mapas', 'map-pin', mapList.length ? { right: U.badge(mapList.length + ' mapa' + (mapList.length === 1 ? '' : 's'), 'muted') } : {}) +
         (mapList.length
           ? '<div class="map-list">' + mapList.slice(0, 4).map(function (o) {
+              var wr = o.matches ? Math.round((o.wins / o.matches) * 100) : 0;
               return '<button class="map-line" type="button" data-action="open-map" data-map="' + esc(o.map) + '">' +
-                '<span class="map-thumb map-thumb--lg' + (mapArt(o.map) ? ' map-thumb--photo' : '') + '" style="--h:' + mapHue(o.map) + '" aria-hidden="true">' + (mapArt(o.map) ? '<img src="' + esc(mapArt(o.map)) + '" alt="">' : '<span>' + esc(mapInitials(o.map)) + '</span>') + '</span>' +
+                '<span class="map-thumb map-thumb--lg' + (mapArt(o.map) ? ' map-thumb--photo' : '') + '" style="--h:' + mapHue(o.map) + '" aria-hidden="true">' + (mapArt(o.map) ? '<img src="' + esc(mapArt(o.map)) + '" alt="" loading="lazy" decoding="async">' : '<span>' + esc(mapInitials(o.map)) + '</span>') + '</span>' +
                 '<span class="map-line__body">' +
                   '<span class="map-line__title">' + esc(o.map) + '</span>' +
                   '<span class="map-line__sub">' +
@@ -268,6 +278,7 @@
                     (o.losses ? '<span class="map-line__l">' + o.losses + ' derrota' + (o.losses === 1 ? '' : 's') + '</span>' : '') +
                     (!o.wins && !o.losses ? '<span class="map-line__j">sem resultado</span>' : '') +
                   '</span>' +
+                  '<span class="map-line__bar" aria-hidden="true"><span style="width:' + wr + '%"></span></span>' +
                   (o.topNick
                     ? '<span class="map-line__top"><span class="map-line__crown">' + icon('crown') + '</span>' + esc(o.topNick) + '</span>'
                     : '<span class="map-line__top is-empty">Sem Top 1 registrado</span>') +
@@ -284,9 +295,36 @@
         U.rankingTable(D.ranking, { limit: 6, compact: true }) +
       '</article>';
 
+    var recentList = (S.matchPrints || []).filter(function (m) { return m && m.status === 'approved'; })
+      .sort(function (a, b) { return (b.approvedAt || b.at || 0) - (a.approvedAt || a.at || 0); })
+      .slice(0, 4);
+    var recentCard =
+      '<article class="card anim-in" style="--i:6">' +
+        cardHead('Últimas partidas aprovadas', 'history', { link: { label: 'Ver temporada', href: '#/temporada' } }) +
+        (recentList.length
+          ? '<div class="home-recent">' + recentList.map(function (m) {
+              var f = (m.analysis && m.analysis.fields) || {};
+              var isWin = f.result === 'win';
+              var isLoss = f.result === 'loss';
+              var score = (f.scoreFanatic != null && f.scoreEnemy != null) ? (f.scoreFanatic + ' × ' + f.scoreEnemy) : '—';
+              var top = (m.awards && m.awards[0] && m.awards[0].nick) || '';
+              return '<div class="home-recent__row">' +
+                '<span class="home-recent__dot ' + (isWin ? 'is-win' : (isLoss ? 'is-loss' : '')) + '"></span>' +
+                '<div class="home-recent__main">' +
+                  '<div class="home-recent__title">' + esc(f.map || 'Partida') + ' <span class="home-recent__score">' + esc(score) + '</span></div>' +
+                  '<div class="home-recent__meta">' + U.timeAgo(m.approvedAt || m.at) + (m.owner ? ' • por ' + esc(m.owner) : '') + (top ? ' • destaque ' + esc(top) : '') + '</div>' +
+                '</div>' +
+                '<span class="mh-result ' + (isWin ? 'is-win' : (isLoss ? 'is-loss' : '')) + '">' + (isWin ? 'Vitória' : (isLoss ? 'Derrota' : 'Partida')) + '</span>' +
+                (m.thumb ? '<button class="icon-btn" type="button" data-action="view-print-image" data-id="' + esc(m.id) + '" aria-label="Ver print" title="Ver print">' + icon('image') + '</button>' : '') +
+              '</div>';
+            }).join('') + '</div>'
+          : '<div class="empty">' + icon('scan') + '<strong>Nenhuma partida aprovada ainda</strong><span>Envie o print da partida pela Temporada para ver o histórico aqui.</span><a class="btn btn--primary btn--sm" style="margin-top:8px" href="#/temporada">' + icon('upload') + 'Enviar print</a></div>') +
+      '</article>';
+
     return hero + shortcuts +
       '<div class="home-mid">' + seasonCard + podiumCard + '</div>' +
-      '<div class="grid grid--2">' + latest + ranking + '</div>';
+      '<div class="grid grid--2">' + latest + ranking + '</div>' +
+      '<div class="home-recent-wrap">' + recentCard + '</div>';
   }
 
   /* ==========================================================================
@@ -446,14 +484,17 @@
           '<h2 class="card__title">' + icon('medal') + '<span>Ranking ' + (period === 'season' ? 'da Temporada' : (period === 'today' ? 'de Hoje' : (period === 'week' ? 'dos últimos 7 dias' : 'dos últimos 30 dias'))) + '</span></h2>' +
           '<div class="chips" role="group" aria-label="Período do ranking">' + periodChips + '</div>' +
         '</div>' +
-        '<div class="card__head" style="padding-top:0">' +
+        '<div class="card__head ranking-tools" style="padding-top:0">' +
           '<div class="chips" role="group" aria-label="Ordenar ranking">' + [
             { id: 'points', label: 'Pontos' }, { id: 'wins', label: 'Vitórias' }, { id: 'kills', label: 'Kills' }
           ].map(function (c) {
             return '<button class="chip' + (sort === c.id ? ' is-active' : '') + '" type="button" data-action="sort-ranking" data-sort="' + c.id + '" aria-pressed="' + (sort === c.id) + '">' + c.label + '</button>';
           }).join('') + '</div>' +
+          '<input class="input ranking-search" type="search" data-table-search="seasonRanking" placeholder="Buscar membro..." aria-label="Buscar membro no ranking">' +
         '</div>' +
+        '<div data-table-scope="seasonRanking">' +
         (rankingShown.length ? U.rankingTable(rankingShown, { season: true }) : '') +
+        '</div>' +
         rankingMore +
         periodNote +
       '</article>';
@@ -586,7 +627,7 @@
     }
 
     return '<div class="print-row">' +
-      '<span class="print-row__thumb">' + (m.thumb ? '<img src="' + m.thumb + '" alt="Miniatura do print enviado">' : icon('image')) + '</span>' +
+      '<span class="print-row__thumb">' + (m.thumb ? '<img src="' + m.thumb + '" alt="Miniatura do print enviado" loading="lazy" decoding="async">' : icon('image')) + '</span>' +
       '<div class="print-row__body">' +
         '<div class="print-row__title"><span>' + title + '</span>' + matchStatusBadge(m.status) + (a.confidence != null && m.status !== 'processing' ? U.badge('Leitura ' + a.confidence + '%', a.confidence >= 70 ? 'online' : 'muted', 'scan') : '') + (m.review && m.review.by ? U.badge('Conferida pelo ADM', 'gold', 'shield-check') : '') + '</div>' +
         '<div class="print-row__sub">' + sub.join(' • ') + '</div>' +

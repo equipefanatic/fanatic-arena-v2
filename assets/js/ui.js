@@ -118,12 +118,12 @@
     var places = { 1: 'Campeão', 2: 'Vice-campeão', 3: '3º lugar' };
     return '<div class="podium" role="list" aria-label="Pódio da temporada">' + top3.map(function (p) {
       var size = p.rank === 1 ? 68 : (p.rank === 2 ? 54 : 50);
-      return '<button class="podium__spot podium__spot--' + p.rank + '" role="listitem" type="button" data-action="open-member" data-nick="' + esc(p.nick) + '" title="Ver histórico de ' + esc(p.nick) + '">' +
+      return '<button class="podium__spot podium__spot--' + p.rank + (isMeNick(p.nick) ? ' is-me' : '') + '" role="listitem" type="button" data-action="open-member" data-nick="' + esc(p.nick) + '" title="Ver histórico de ' + esc(p.nick) + '">' +
         '<div class="podium__avatar-wrap">' +
           (p.rank === 1 ? '<span class="podium__crown">' + icon('crown') + '</span>' : '') +
           avatar(p.initials, p.tone || 'green', { size: size, ring: 'gold', photo: p.photo || null }) +
         '</div>' +
-        '<div class="podium__name" title="' + esc(p.nick) + '">' + esc(p.nick) + '</div>' +
+        '<div class="podium__name" title="' + esc(p.nick) + '">' + esc(p.nick) + fntcSeal(p) + '</div>' +
         '<div class="podium__pts">' + fmt(p.points) + ' pts</div>' +
         '<div class="podium__base"><span class="podium__rank">' + p.rank + '</span>' + (function(){ var mv=(window.FANATIC_DATA&&window.FANATIC_DATA.rankMove&&window.FANATIC_DATA.rankMove[p.nick])||'same'; var mi=mv==='up'?'<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3M3.5 5.5 6 3l2.5 2.5"/></svg>':(mv==='down'?'<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v6M3.5 6.5 6 9l2.5-2.5"/></svg>':'<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h6"/></svg>'); var ml=mv==='up'?'Subiu':(mv==='down'?'Desceu':'Mesma posição'); return '<span class="rank-move rank-move--'+mv+'" title="'+ml+'" aria-label="'+ml+'">'+mi+'</span>'; })() + '<span class="podium__place">' + places[p.rank] + '</span></div>' +
       '</button>';
@@ -138,13 +138,27 @@
     return ' is-member';
   }
 
+  function isFntcTag(r) {
+    var hay = String((r && r.nick) || '') + ' ' + String((r && r.tag) || '');
+    return /FNTC|FANATIC/i.test(hay);
+  }
+  function fntcSeal(r) {
+    if (!isFntcTag(r)) return '';
+    return '<span class="fntc-seal" title="Membro FNTC / FANATIC" aria-label="Membro FNTC">' + icon('shield-check') + '</span>';
+  }
+  function isMeNick(nick) {
+    var u = window.FANATIC_DATA && window.FANATIC_DATA.user;
+    return !!(u && u.nick && u.nick === nick);
+  }
+
   function rankingTable(list, opts) {
     opts = opts || {};
     var compact = !!opts.compact;
     var season = !!opts.season;
     var rows = list.slice(0, opts.limit || list.length).map(function (r, i) {
       var pos = r.rank || (i + 1);
-      var cls = pos <= 3 ? ' class="is-top' + pos + '"' : '';
+      var rowCls = (pos <= 3 ? 'is-top' + pos : '') + (isMeNick(r.nick) ? ' is-me' : '');
+      var cls = rowCls ? ' class="' + rowCls.trim() + '"' : '';
       var rankCls = pos <= 3 ? ' rank-' + pos : '';
       var move = (window.FANATIC_DATA && window.FANATIC_DATA.rankMove && window.FANATIC_DATA.rankMove[r.nick]) || 'same';
       var moveIcon = move === 'up'
@@ -160,7 +174,7 @@
           '<td><span class="rank-pos-wrap"><span class="cell-rank' + rankCls + '">' + pos + '</span>' + moveHtml + '</span></td>' +
           '<td><div class="cell-user">' +
             avatar(r.initials, r.tone, { size: 26, photo: r.photo || null }) +
-            '<div class="cell-user__meta"><button type="button" class="cell-user__name cell-user__namebtn' + memberNameClass(r) + '" data-action="open-member" data-nick="' + esc(r.nick) + '">' + esc(r.nick) + '</button><span class="cell-user__tag">' + esc(r.tag) + '</span></div>' +
+            '<div class="cell-user__meta"><button type="button" class="cell-user__name cell-user__namebtn' + memberNameClass(r) + '" data-action="open-member" data-nick="' + esc(r.nick) + '">' + esc(r.nick) + '</button>' + fntcSeal(r) + '<span class="cell-user__tag">' + esc(r.tag) + '</span></div>' +
           '</div></td>' +
           '<td class="t-right"><strong class="gold-value">' + fmt(r.points) + '</strong></td>' +
           '<td class="t-right hide-sm">' + fmt(r.kills || 0) + '</td>' +
@@ -174,7 +188,7 @@
         '<td><span class="rank-pos-wrap"><span class="cell-rank' + rankCls + '">' + pos + '</span>' + moveHtml + '</span></td>' +
         '<td><div class="cell-user">' +
           avatar(r.initials, r.tone, { size: compact ? 28 : 30, photo: r.photo || null }) +
-          '<div class="cell-user__meta"><button type="button" class="cell-user__name cell-user__namebtn' + memberNameClass(r) + '" data-action="open-member" data-nick="' + esc(r.nick) + '">' + esc(r.nick) + '</button>' + (compact ? '' : '<span class="cell-user__tag">' + esc(r.tag) + '</span>') + '</div>' +
+          '<div class="cell-user__meta"><button type="button" class="cell-user__name cell-user__namebtn' + memberNameClass(r) + '" data-action="open-member" data-nick="' + esc(r.nick) + '">' + esc(r.nick) + '</button>' + fntcSeal(r) + (compact ? '' : '<span class="cell-user__tag">' + esc(r.tag) + '</span>') + '</div>' +
         '</div></td>' +
         (compact ? '' : '<td class="t-right hide-sm">' + fmt(r.matches) + '</td><td class="t-right hide-xs">' + fmt(r.wins) + '</td>') +
         '<td class="t-right"><strong class="gold-value">' + fmt(r.points) + '</strong></td>' +

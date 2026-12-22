@@ -1783,3 +1783,91 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
   .print-review-layout__form { padding: 10px; }
   .print-review-layout .form-grid { grid-template-columns: 1fr; }
 }
+
+/* ==========================================================================
+   POLIMENTO VISUAL 2026 — interações, home, ranking, histórico e ADM
+   ========================================================================== */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid rgba(22, 201, 0, .75);
+  outline-offset: 2px;
+}
+.gold-value, .cell-rank, .stat-tile__value, .mh-stat__v, .countdown__value,
+.rank-move, .podium__pts, .hero__stat-v, .cell-user__tag { font-variant-numeric: tabular-nums; }
+.card--hover, .shortcut, .map-line, .podium__spot { transition: transform .18s var(--ease-out), border-color .18s var(--ease), box-shadow .18s var(--ease), background-color .18s var(--ease); }
+.shortcut:hover .shortcut__arrow, .map-line:hover .map-line__arrow { transform: translateX(3px); transition: transform .18s var(--ease-out); }
+
+/* Home — KPIs no hero */
+.hero__stats { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+.hero__stat {
+  display: flex; flex-direction: column; gap: 3px; min-width: 126px;
+  padding: 9px 12px; border-radius: 12px;
+  background: rgba(8, 10, 8, .58);
+  border: 1px solid rgba(22, 201, 0, .18);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.hero__stat-l { display: inline-flex; align-items: center; gap: 5px; font-family: var(--f-alt); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #b9c4b5; }
+.hero__stat-l .ico { width: 14px; height: 14px; color: var(--c-neon); }
+.hero__stat-v { font-family: var(--f-display); font-size: 22px; font-weight: 800; line-height: 1; color: var(--c-white); }
+
+/* Pódio e selo FNTC */
+.podium__spot.is-me .podium__name { color: var(--c-neon); }
+.podium__spot.is-me .podium__avatar-wrap { filter: drop-shadow(0 0 12px rgba(22, 201, 0, .28)); }
+.fntc-seal {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; margin-left: 4px; border-radius: 999px;
+  background: rgba(213, 165, 38, .14); border: 1px solid rgba(213, 165, 38, .35);
+  color: var(--c-gold-light); vertical-align: middle; flex: none;
+}
+.fntc-seal .ico { width: 11px; height: 11px; }
+.podium__name .fntc-seal { vertical-align: -2px; }
+
+/* Ranking — busca, destaque do usuário */
+.ranking-tools { gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.ranking-search { max-width: 240px; height: 36px; font-size: 12px; }
+.table tbody tr.is-me td { background: rgba(22, 201, 0, .06); }
+.table tbody tr.is-me td:first-child { box-shadow: inset 3px 0 0 var(--c-neon); }
+
+/* Mapas — barra de aproveitamento */
+.map-line__bar { display: block; height: 5px; margin-top: 6px; border-radius: 999px; background: rgba(255, 255, 255, .06); overflow: hidden; }
+.map-line__bar > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--c-neon), #8dfb6a); box-shadow: 0 0 10px rgba(22, 201, 0, .35); }
+
+/* Home — últimas partidas */
+.home-recent-wrap { margin-top: 16px; }
+.home-recent { display: flex; flex-direction: column; gap: 8px; }
+.home-recent__row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; border: 1px solid rgba(37, 37, 37, .7); background: rgba(255, 255, 255, .015); transition: border-color .18s var(--ease), background-color .18s var(--ease); }
+.home-recent__row:hover { border-color: rgba(22, 201, 0, .3); background: rgba(22, 201, 0, .03); }
+.home-recent__dot { width: 8px; height: 8px; border-radius: 50%; background: #555; flex: none; }
+.home-recent__dot.is-win { background: #3ddc84; box-shadow: 0 0 10px rgba(61, 220, 132, .5); }
+.home-recent__dot.is-loss { background: #ff7b7b; }
+.home-recent__main { flex: 1; min-width: 0; }
+.home-recent__title { font-size: 13px; font-weight: 700; color: var(--c-white); line-height: 1.25; }
+.home-recent__score { color: var(--c-gold-light); margin-left: 4px; }
+.home-recent__meta { font-size: 10.5px; color: var(--c-gray); margin-top: 2px; }
+.home-recent__row .mh-result { flex: none; }
+.home-recent__row .icon-btn { flex: none; }
+
+/* Histórico do jogador — resumo e meta */
+.mh-summary { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.mh-pill { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 999px; border: 1px solid rgba(37, 37, 37, .8); background: rgba(255, 255, 255, .02); font-size: 11px; color: #c9c9c9; }
+.mh-pill .ico { width: 13px; height: 13px; color: var(--c-neon); flex: none; }
+.mh-pill strong { color: var(--c-white); }
+.mh-pill.is-win strong { color: #8ff0a8; }
+.mh-pill.is-loss strong { color: #ff9a9a; }
+.mh-goal { margin-top: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(37, 37, 37, .75); background: rgba(255, 255, 255, .02); }
+.mh-goal .progress-head { margin-bottom: 5px; font-size: 11px; }
+.mh-goal--top { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--c-gold-light); }
+.mh-goal--top .ico { width: 15px; height: 15px; }
+
+/* Conferência ADM — validação e atalhos */
+.select.is-invalid, .input.is-invalid { border-color: #ff6b6b !important; box-shadow: 0 0 0 3px rgba(255, 107, 107, .16) !important; }
+.nick-copy { border: 0; background: transparent; color: var(--c-neon); font-size: 10px; font-weight: 700; cursor: pointer; padding: 0 2px; text-decoration: underline; }
+.nick-copy:hover { color: var(--c-neon-hover); }
+
+@media (max-width: 640px) {
+  .hero__stats { gap: 8px; }
+  .hero__stat { flex: 1 1 calc(50% - 8px); min-width: 0; padding: 8px 10px; }
+  .hero__stat-v { font-size: 19px; }
+  .ranking-search { max-width: none; width: 100%; }
+  .ranking-tools { align-items: stretch; }
+  .home-recent__row { flex-wrap: wrap; }
+}
