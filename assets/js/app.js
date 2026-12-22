@@ -1874,6 +1874,9 @@
   /* Entrega automática das conquistas desbloqueadas (somente na conta logada). */
   function autoClaimAchievements() {
     if (!isLoggedIn()) return 0;
+    // Só entrega quando o perfil exibido é o mesmo da sessão (evita creditar
+    // conquista para a conta errada durante a troca de conta).
+    if (D.user.nick !== S.session.nick) return 0;
     var total = 0, names = [];
     D.achievements.forEach(function (a) {
       if (a.active === false) return;
