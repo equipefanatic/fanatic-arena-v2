@@ -1538,3 +1538,24 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
   .nav-tab span { font-size: 11px; }
   .stat-tile__label { font-size: 9.5px; }
 }
+
+/* Premios da temporada: acabamento por colocacao */
+.premium-group { --rank: #F0C94B; gap: 8px; }
+.premium-group--top2 { --rank: #D8DCE3; }
+.premium-group--top3 { --rank: #E0A574; }
+.premium-group--top4-10 { --rank: var(--c-neon-hover); }
+.premium-group + .premium-group { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .06); }
+.premium-group__head { padding-bottom: 7px; border-bottom: 1px solid rgba(255, 255, 255, .05); }
+.premium-group__rank { color: var(--rank); }
+.premium-group__rank .ico { color: var(--rank); }
+.premium-group .premium-prize {
+  padding: 10px 12px;
+  border-left: 3px solid var(--rank);
+  background: linear-gradient(90deg, rgba(255, 255, 255, .035), transparent 65%), var(--g-gold-glass);
+}
+.premium-group .premium-prize__icon { width: 34px; height: 34px; color: var(--rank); border-color: rgba(255, 255, 255, .14); background: rgba(0, 0, 0, .35); }
+.premium-group .premium-prize__icon .ico { width: 17px; height: 17px; }
+.premium-group .premium-prize__title { font-size: 13px; }
+.premium-group .premium-prize__text { font-size: 11.5px; }
+.premium-group .premium-prize__tag { opacity: .95; }
+.premium-group .premium-empty { border-radius: 8px; padding: 8px 11px; font-size: 11.5px; }

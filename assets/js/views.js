@@ -894,7 +894,7 @@
         (activePremium.length || true
           ? PREMIUM_PLACES.map(function (place) {
               var items = activePremium.filter(function (p) { return premiumPlace(p).id === place.id; });
-              return '<div class="premium-group">' +
+              return '<div class="premium-group premium-group--' + place.id + '">' +
                 '<div class="premium-group__head">' +
                   '<span class="premium-group__rank">' + icon(place.id === 'top1' ? 'crown' : (place.id === 'top2' ? 'medal' : (place.id === 'top3' ? 'star' : 'users'))) + place.label + '</span>' +
                   U.badge(items.length + (items.length === 1 ? ' prêmio' : ' prêmios'), items.length ? 'gold' : 'muted') +
