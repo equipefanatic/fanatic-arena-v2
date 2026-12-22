@@ -3174,6 +3174,25 @@
     });
   }
 
+
+  function addPrintPlayerRow() {
+    var tbody = document.getElementById('printPlayersBody');
+    if (!tbody) return;
+    var idx = tbody.querySelectorAll('[data-print-player]').length;
+    var opts = '<option value="">Adversário / não FANATIC</option>' + D.members.map(function (mm) {
+      return '<option value="' + esc(mm.nick) + '">' + esc(mm.nick) + '</option>';
+    }).join('');
+    var tr = document.createElement('tr');
+    tr.setAttribute('data-print-player', '');
+    tr.setAttribute('data-read-nick', '');
+    tr.innerHTML = '<td>' + (idx + 1) + '</td>' +
+      '<td><select class="select" name="nick-' + idx + '">' + opts + '</select>' +
+        '<div class="txt-xs muted" style="margin-top:3px">Lido: manual</div></td>' +
+      '<td><input class="input" name="kills-' + idx + '" type="number" min="0" step="1" style="width:70px" value=""></td>' +
+      '<td><input class="input" name="deaths-' + idx + '" type="number" min="0" step="1" style="width:70px" value=""></td>' +
+      '<td><input class="input" name="assists-' + idx + '" type="number" min="0" step="1" style="width:70px" value=""></td>';
+    tbody.appendChild(tr);
+  }
   function openPrintReviewModal(id) {
     var m = findPrint(id);
     if (!m) return;
@@ -3228,8 +3247,10 @@
           '<div class="adm-subhead">Jogadores no placar (ordem original de cima para baixo)</div>' +
           '<div class="print-players"><div class="table-wrap"><table>' +
             '<thead><tr><th>#</th><th>Nick FANATIC</th><th>K</th><th>D</th><th>A</th></tr></thead>' +
-            '<tbody>' + rows + '</tbody>' +
-          '</table></div></div>' +
+            '<tbody id="printPlayersBody">' + rows + '</tbody>' +
+          '</table></div>' +
+          (pending ? '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn btn--ghost btn--sm" data-action="add-print-player">+ Adicionar jogador</button><span class="txt-xs muted">Use se a IA não detectou algum nick.</span></div>' : '') +
+          '</div>' +
           '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Ao aprovar, os pontos usam a <strong>tabela salva no envio</strong> (preservando regras antigas) e o FG fica disponível para resgate dentro do prazo. Corrigir um nick alimenta a base de aprendizado.</span></div>' +
         '</form>',
       foot: foot
@@ -6754,6 +6775,7 @@ function openPrintImageModal(id) {
         save(); refresh();
         return;
       case 'approve-print': approvePrintQuick(el.dataset.id); return;
+      case 'add-print-player': addPrintPlayerRow(); return;
       case 'reject-print': askRejectPrint(el.dataset.id); return;
       case 'revoke-print': revokePrint(el.dataset.id); return;
       case 'claim-match-fg': claimMatchFg(el.dataset.id); return;
