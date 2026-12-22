@@ -3790,7 +3790,16 @@
             adminField('Bilhetes grátis por membro', '<input class="input" id="adFree" name="freeTickets" type="number" min="0" step="1" inputmode="numeric" value="' + (d.freeTickets != null ? d.freeTickets : 1) + '" required>', { id: 'adFree' }) +
             adminField('Participantes (base)', '<input class="input" id="adPart" name="participants" type="number" min="0" step="1" inputmode="numeric" value="' + d.participants + '" required>', { id: 'adPart' }) +
             seloFields('ad', d, { label: 'Selo do sorteio (modelo e cores)' }) +
-            adminField('Encerra em (minutos a partir de agora)', '<input class="input" id="adMins" name="endsInMin" type="number" min="1" step="1" inputmode="numeric" value="' + mins + '" required>', { full: true, id: 'adMins' }) +
+            adminField('Encerra em (minutos a partir de agora)',
+              '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+                '<input class="input" id="adMins" name="endsInMin" type="number" min="1" step="1" inputmode="numeric" value="' + mins + '" style="flex:1;min-width:140px" required>' +
+                '<select class="select" id="adPreset" data-draw-preset="adMins" style="max-width:210px" aria-label="Atalhos de duração">' +
+                  '<option value="">Atalho de duração...</option>' +
+                  [['60', '1 hora'], ['360', '6 horas'], ['720', '12 horas'], ['1440', '1 dia'], ['10080', '7 dias'], ['43200', '30 dias'], ['86400', '60 dias'], ['129600', '90 dias'], ['259200', '180 dias'], ['525600', '365 dias']].map(function (o) {
+                    return '<option value="' + o[0] + '">' + o[1] + '</option>';
+                  }).join('') +
+                '</select>' +
+              '</div>', { full: true, id: 'adMins' }) +
           '</div>' +
           '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Com custo <strong>0 FG</strong>, o sorteio distribui até o limite de bilhetes grátis por membro. Acima de 0, cada bilhete custa o valor definido. Salvar recalcula o contador a partir de agora.</span></div>' +
           adminFormFoot(isAdd ? 'Criar sorteio' : 'Salvar sorteio', isAdd ? 'plus' : 'check') +
@@ -4808,6 +4817,10 @@
       var pf = t.files && t.files[0];
       t.value = '';
       if (pf) pickPrintFile(pf);
+    } else if (t.dataset.drawPreset) {
+      var target = document.getElementById(t.dataset.drawPreset);
+      if (target && t.value) target.value = t.value;
+      t.value = '';
     } else if (t.dataset.seloColors) {
       updateSeloPreview(t.dataset.seloColors);
     } else if (t.dataset.seloStyle) {

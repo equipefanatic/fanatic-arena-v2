@@ -1843,13 +1843,16 @@
       var drawsList = '<div class="adm-edit-list">' + D.draws.map(function (d) {
         var dl = drawDeadline(S, d);
         var remaining = Math.max(0, Math.ceil(((dl || Date.now()) - Date.now()) / 60000));
+        var remainingTxt = remaining >= 1440
+          ? Math.floor(remaining / 1440) + 'd' + (Math.floor((remaining % 1440) / 60) ? ' ' + Math.floor((remaining % 1440) / 60) + 'h' : '')
+          : remaining + ' min';
         var ticketTxt = d.ticketFg === 0 ? 'Bilhete grátis (até ' + U.fmt(d.freeTickets) + ' por membro)' : 'Bilhete: ' + U.fmt(d.ticketFg) + ' FG';
         var result = (S.drawResults || {})[d.id] || null;
         return '<div class="adm-edit-row">' +
           '<span class="shortcut__icon' + (d.tone === 'gold' ? ' shortcut__icon--gold' : '') + '">' + icon(d.icon) + '</span>' +
           '<div class="adm-edit-row__body">' +
             '<div class="adm-edit-row__title"><span>' + esc(d.title) + '</span>' + (d.badge ? U.badge(d.badge, d.badgeStyle || 'gold', null, d) : '') +
-              (result ? U.badge('Ganhador: ' + result.winner, 'gold', 'trophy') : (dl > Date.now() ? U.badge(remaining + ' min restantes', 'online', 'clock') : U.badge('Encerrado', 'muted', 'lock'))) +
+              (result ? U.badge('Ganhador: ' + result.winner, 'gold', 'trophy') : (dl > Date.now() ? U.badge(remainingTxt + ' restantes', 'online', 'clock') : U.badge('Encerrado', 'muted', 'lock'))) +
               (d.custom ? U.badge('Criado por você', 'muted', 'plus') : '') +
             '</div>' +
             '<div class="adm-edit-row__sub">' + esc(d.prizeLabel) + ' • ' + ticketTxt + ' • ' + U.fmt(d.participants) + ' participantes' + (result ? ' • sorteado em ' + esc(U.dateTime(new Date(result.at).toISOString().slice(0, 16).replace('T', ' '))) : '') + '</div>' +
