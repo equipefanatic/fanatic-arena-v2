@@ -560,6 +560,7 @@
     if (typeof D.rebuild !== 'function') throw new Error('FANATIC_DATA.rebuild ausente em data.js');
     // Apelidos/renomeações do catálogo de jogadores feitas pelo ADM.
     D.playerOverrides = A.playerNicks || {};
+    D.playerExtras = S.newPlayers || [];
     D.rebuild();
 
     // Conta logada (D.user) reflete a própria linha de membro + overrides de perfil.
@@ -632,6 +633,7 @@
       rankingPeriod: 'season',
       rankingFull: false,
       session: { nick: D.user.nick, at: Date.now() },
+      accounts: {},
       bingoSound: true,
       myPrizes: [],
       bingo: {
@@ -722,6 +724,8 @@
         merged.myPrizes = Array.isArray(merged.myPrizes) ? merged.myPrizes : [];
         if (!Array.isArray(merged.ownedItems)) merged.ownedItems = [];
         merged.clan = Object.assign(defaultState().clan, merged.clan || {});
+        merged.accounts = merged.accounts && typeof merged.accounts === 'object' ? merged.accounts : {};
+        merged.newPlayers = Array.isArray(merged.newPlayers) ? merged.newPlayers : [];
         // Sorteios com prazo vencido voltam ao prazo original ao recarregar, para a demo continuar utilizável.
         // Sorteios já realizados (com ganhador) permanecem encerrados.
         D.draws.forEach(function (dr) {
@@ -852,8 +856,9 @@
     var unlocked = D.achievements.filter(function (a) { return U.achievementInfo(a, S).unlocked; }).length;
     document.getElementById('userPanel').innerHTML =
       '<div class="dropdown__user">' + (logged ? U.avatar(u.initials, 'gold', { size: 42, ring: 'gold', photo: u.photo || null }) : '<span class="user-chip__avatar" style="width:42px;height:42px">' + icon('user') + '</span>') +
-        '<div style="min-width:0"><div class="dropdown__user-name">' + (logged ? esc(u.nick) : 'Fora da sessão') + '</div><div class="dropdown__user-mail truncate">' + (logged ? esc(u.email) : 'Entre para jogar, girar e resgatar') + '</div></div>' +
-      '</div>' +
+        '<div style="min-width:0"><div class="dropdown__user-name">' + (logged ? esc(u.nick) : 'Fora da sessão') + '</div><div class="dropdown__user-mail truncate">' + (logged ? esc(u.email) : 'Entre para jogar, girar e resgatar') + '</div>' +
+          (logged && S.session.nick !== u.nick ? '<div class="dropdown__user-mail truncate" style="color:var(--c-gold-light)">Sessão: ' + esc(S.session.nick) + '</div>' : '') +
+        '</div></div>' +
       '<div class="dropdown__sep"></div>' +
       '<a class="dropdown__item" href="#/membro" role="menuitem">' + icon('user') + 'Área do Membro<small>Perfil</small></a>' +
       '<a class="dropdown__item dropdown__item--gold" href="#/premiacoes" role="menuitem">' + icon('medal') + 'Premiações<small>' + unlocked + '/' + D.achievements.length + '</small></a>' +
@@ -2450,6 +2455,49 @@
     return !!(S.session && S.session.nick);
   }
 
+  /* ---------- Hash de senha (PBKDF2 no navegador; nunca texto puro) ---------- */
+  function bytesToB64(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s);
+  }
+  function b64ToBytes(b64) {
+    var s = atob(b64 || '');
+    var arr = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) arr[i] = s.charCodeAt(i);
+    return arr;
+  }
+  function fallbackHash(password, saltBytes) {
+    var str = Array.prototype.join.call(saltBytes, ',') + '|' + password;
+    var h = 2166136261, h2 = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    for (var j = str.length - 1; j >= 0; j--) { h2 ^= str.charCodeAt(j); h2 = Math.imul(h2, 16777619); }
+    return { salt: bytesToB64(saltBytes), hash: (h >>> 0).toString(16) + (h2 >>> 0).toString(16), iter: 0 };
+  }
+  function hashPassword(password, saltB64, cb) {
+    var salt;
+    if (saltB64) salt = b64ToBytes(saltB64);
+    else {
+      salt = new Uint8Array(16);
+      if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(salt);
+      else for (var i = 0; i < 16; i++) salt[i] = Math.floor(Math.random() * 256);
+    }
+    try {
+      if (window.crypto && crypto.subtle && window.TextEncoder) {
+        crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits'])
+          .then(function (key) {
+            return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: salt, iterations: 120000, hash: 'SHA-256' }, key, 256);
+          })
+          .then(function (bits) {
+            cb({ salt: bytesToB64(salt), hash: bytesToB64(new Uint8Array(bits)), iter: 120000 });
+          })
+          .catch(function () { cb(fallbackHash(password, salt)); });
+        return;
+      }
+    } catch (err) { /* usa fallback */ }
+    cb(fallbackHash(password, salt));
+  }
+
   function requireLogin(feature) {
     if (isLoggedIn()) return true;
     openLoginModal(feature);
@@ -2458,6 +2506,7 @@
 
   function openLoginModal(feature) {
     var u = getUser();
+    var nicks = (D.players || []).map(function (p) { return p.nick; });
     openModal({
       title: 'Entre no site',
       eyebrow: 'Acesso do membro',
@@ -2465,26 +2514,105 @@
       body:
         '<form id="loginForm" novalidate>' +
           '<div class="notice" style="margin-bottom:12px">' + icon('lock') + '<span>Para <strong>' + esc(feature || 'continuar') + '</strong> você precisa estar logado no site.</span></div>' +
-          adminField('ID (nick do jogo)', '<input class="input" id="lgNick" name="nick" type="text" value="' + esc(u.nick) + '" readonly>', { full: true, id: 'lgNick' }) +
+          adminField('ID (nick do jogo)', '<input class="input" id="lgNick" name="nick" type="text" value="' + esc(u.nick) + '" list="lgNickList" autocomplete="off" placeholder="Digite seu nick"><datalist id="lgNickList">' + nicks.map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('') + '</datalist>', { full: true, id: 'lgNick' }) +
           adminField('Senha', '<input class="input" id="lgPass" name="password" type="password" autocomplete="current-password" placeholder="Digite sua senha" required>', { full: true, id: 'lgPass' }) +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Demonstração local: use a senha <strong>fanatic</strong>. No sistema completo a autenticação é feita no servidor.</span></div>' +
           adminFormFoot('Entrar', 'check') +
-        '</form>'
+        '</form>' +
+        '<p class="txt-sm muted" style="margin-top:10px;text-align:center">Ainda não tem conta? ' +
+          '<button class="card__link" type="button" data-action="register-account">Criar conta</button>' +
+        '</p>'
     });
   }
 
   function submitLogin(form) {
     var fd = new FormData(form);
+    var typed = String(fd.get('nick') || '').trim();
     var pass = String(fd.get('password') || '');
-    if (pass !== 'fanatic') {
-      toast('Senha incorreta', 'Na demonstração a senha de acesso é "fanatic".', 'gold');
+    if (!typed) {
+      toast('Informe seu ID', 'Digite o nick do jogo para entrar.', 'gold');
       return;
     }
-    S.session = { nick: getUser().nick, at: Date.now() };
-    save();
-    closeModal();
-    refresh();
-    toast('Bem-vindo de volta!', 'Sessão iniciada como ' + getUser().nick + '.', 'neon');
+    // Chave interna normalizada (NFKC + minúsculas) separada do nick exibido.
+    var key = D.nickKey ? D.nickKey(typed) : typed.toLowerCase();
+    var player = (D.players || []).filter(function (p) { return p.key === key || (D.nickKey && D.nickKey(p.nick) === key); })[0];
+    var acc = S.accounts[key];
+    if (!acc) {
+      toast('Este ID ainda não tem conta', 'Crie sua conta para entrar no site.', 'gold');
+      openRegisterModal(player ? player.nick : typed);
+      return;
+    }
+    hashPassword(pass, acc.salt, function (hashed) {
+      if (hashed.hash !== acc.hash) {
+        toast('Senha incorreta', 'Confira sua senha e tente novamente.', 'gold');
+        return;
+      }
+      S.session = { nick: acc.nick, playerId: acc.playerId || (player ? player.id : null), at: Date.now() };
+      save();
+      closeModal();
+      refresh();
+      toast('Bem-vindo!', 'Sessão iniciada como ' + acc.nick + '.', 'neon');
+    });
+  }
+
+  function openRegisterModal(prefillNick) {
+    var auxes = D.members.filter(function (m) { return m.role === 'Auxiliar'; });
+    var nicks = (D.players || []).map(function (p) { return p.nick; });
+    openModal({
+      title: 'Criar conta',
+      eyebrow: 'Cadastro de membro',
+      icon: 'user',
+      size: 'lg',
+      body:
+        '<form id="registerForm" data-admin-form="register" novalidate>' +
+          '<div class="form-grid">' +
+            adminField('ID (nick do jogo)', '<input class="input" id="rgNick" name="nick" type="text" maxlength="32" value="' + esc(prefillNick || '') + '" list="rgNickList" autocomplete="off" placeholder="Digite seu nick" required><datalist id="rgNickList">' + nicks.map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('') + '</datalist>', { full: true, id: 'rgNick' }) +
+            adminField('Auxiliar que recrutou', '<select class="select" id="rgAux" name="aux" required><option value="">Selecione o auxiliar...</option>' + auxes.map(function (a) { return '<option value="' + esc(a.nick) + '">' + esc(a.nick) + '</option>'; }).join('') + '</select>', { full: true, id: 'rgAux' }) +
+            adminField('Senha', '<input class="input" id="rgPass" name="password" type="password" minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres" required>', { id: 'rgPass' }) +
+            adminField('Confirmar senha', '<input class="input" id="rgPass2" name="password2" type="password" minlength="6" autocomplete="new-password" placeholder="Repita a senha" required>', { id: 'rgPass2' }) +
+          '</div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('shield-check') + '<span>O ID mantém a grafia oficial do catálogo. Sua senha é salva com hash neste navegador.</span></div>' +
+          adminFormFoot('Criar conta e entrar', 'check') +
+        '</form>'
+    });
+  }
+
+  function submitRegister(form) {
+    var fd = new FormData(form);
+    var typed = String(fd.get('nick') || '').trim();
+    var aux = String(fd.get('aux') || '');
+    var pass = String(fd.get('password') || '');
+    var pass2 = String(fd.get('password2') || '');
+    if (!typed) { toast('Informe o ID', 'Digite o nick do jogo.', 'gold'); return; }
+    if (!aux) { toast('Informe o auxiliar', 'Selecione quem recrutou você.', 'gold'); return; }
+    if (pass.length < 6) { toast('Senha curta', 'Use pelo menos 6 caracteres.', 'gold'); return; }
+    if (pass !== pass2) { toast('Senhas diferentes', 'Confirme a mesma senha nos dois campos.', 'gold'); return; }
+    var key = D.nickKey ? D.nickKey(typed) : typed.toLowerCase();
+    if (S.accounts[key]) { toast('Este ID já tem conta', 'Use Entrar para acessar sua conta.', 'gold'); return; }
+    var player = (D.players || []).filter(function (p) { return p.key === key || (D.nickKey && D.nickKey(p.nick) === key); })[0] || null;
+    if (!player) {
+      S.newPlayers = S.newPlayers || [];
+      if (!S.newPlayers.some(function (p) { return (D.nickKey ? D.nickKey(p.nick) : p.nick.toLowerCase()) === key; })) {
+        S.newPlayers.push({ nick: typed, createdAt: Date.now() });
+      }
+    }
+    hashPassword(pass, null, function (hashed) {
+      S.accounts[key] = {
+        key: key,
+        nick: player ? player.nick : typed,
+        playerId: player ? player.id : null,
+        aux: aux,
+        salt: hashed.salt,
+        hash: hashed.hash,
+        iter: hashed.iter,
+        createdAt: Date.now()
+      };
+      S.session = { nick: S.accounts[key].nick, playerId: player ? player.id : null, at: Date.now() };
+      save();
+      closeModal();
+      applyAdminData();
+      refresh();
+      toast('Conta criada!', 'Bem-vindo, ' + S.accounts[key].nick + '. Sua sessão já está ativa.', 'gold');
+    });
   }
 
   function logoutSession() {
@@ -2522,7 +2650,7 @@
   }
 
   function bingoMeAllowed() { return bingoAllowedNicks().indexOf(getUser().nick) !== -1; }
-  function bingoMyNick() { return getUser().nick; }
+  function bingoMyNick() { return isLoggedIn() ? S.session.nick : getUser().nick; }
   function bingoMyCard() { return (S.bingo.cards || {})[bingoMyNick()] || null; }
 
   function bingoPrizeLabel(ed) {
@@ -4140,6 +4268,7 @@
       case 'printreview': submitPrintReview(form); return;
       case 'rejectprint': submitRejectPrint(form); return;
       case 'renameplayer': submitAdminRenamePlayer(form); return;
+      case 'register': submitRegister(form); return;
       case 'bingo': submitAdminBingo(form); return;
       default: return;
     }
@@ -4315,6 +4444,11 @@
       case 'activate-gold': activateGold(); return;
       case 'activate-points': activatePoints(); return;
       case 'login-required': openLoginModal(el.dataset.feature); return;
+      case 'register-account': {
+        var lg = document.getElementById('lgNick');
+        openRegisterModal(lg ? lg.value : getUser().nick);
+        return;
+      }
       case 'logout-session': logoutSession(); return 'keep';
       case 'open-bingo-card': openCardModal(); return;
       case 'choose-bingo-card': chooseBingoCard(parseInt(el.dataset.index, 10)); return;
@@ -4759,7 +4893,7 @@
 
   function isBusyForReload() {
     var active = document.activeElement;
-    var typing = !!active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) && String(active.value || '').length > 0;
+    var typing = !!active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
     return S.spinning ||
       !!document.querySelector('#modalRoot .modal') ||
       (S.matchPrints || []).some(function (m) { return m.status === 'processing'; }) ||

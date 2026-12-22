@@ -571,6 +571,17 @@
       };
     }).filter(Boolean);
 
+    /* Jogadores criados pelo cadastro (sem entrada no catálogo original). */
+    (D.playerExtras || []).forEach(function (ex, idx) {
+      var k = nickKey(ex.nick);
+      if (seenKeys[k]) return;
+      seenKeys[k] = true;
+      D.players.push({
+        id: 'np-' + (idx + 1), nick: ex.nick, originalNick: ex.nick, key: k,
+        origin: 'SEM_CONTA_CATALOGO', account: null, aliases: [], member: null
+      });
+    });
+
     D.playerByKey = {};
     D.players.forEach(function (p) { D.playerByKey[p.key] = p; });
 
