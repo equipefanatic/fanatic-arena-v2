@@ -1962,7 +1962,7 @@
       var img = new Image();
       img.onerror = fail;
       img.onload = function () {
-        var maxW = 640;
+        var maxW = 480;
         var scale = Math.min(1, maxW / Math.max(1, img.width));
         var w = Math.max(1, Math.round(img.width * scale)), h = Math.max(1, Math.round(img.height * scale));
         var canvas = document.createElement('canvas');
@@ -2217,8 +2217,6 @@
     var awards = printAwardsFor(rec);
     rec.awards = awards;
     var win = rec.analysis && rec.analysis.fields && rec.analysis.fields.result === 'win';
-    var owner = rec.owner || SELF_NICK;
-    var ownerFg = 0, ownerSpins = 0;
     awards.forEach(function (w) {
       var cur = getMember(w.nick);
       if (!cur) return;
@@ -2228,27 +2226,18 @@
         var newWins = Math.max(0, (Number(cur.wins) || 0) + 1);
         ov.wins = newWins;
         // A cada 25 vitórias: 1 giro na roleta (entregue ao dono no resgate).
-        if (newWins % 25 === 0) {
-          w.spinBonus = true;
-          if (w.nick === owner) ownerSpins += 1;
-          else ov.bonusSpins = Math.round(Number(cur.bonusSpins) || 0) + 1;
-        }
+        if (newWins % 25 === 0) w.spinBonus = true;
       } else {
         ov.losses = Math.max(0, (Number(cur.losses) || 0) + 1);
       }
       ov.kills = Math.max(0, (Number(cur.kills) || 0) + w.kills);
       ov.deaths = Math.max(0, (Number(cur.deaths) || 0) + w.deaths);
       ov.assists = Math.max(0, (Number(cur.assists) || 0) + w.assists);
-      if (w.nick === owner) {
-        ownerFg += w.fg;
-      } else {
-        ov.fg = round2((Number(cur.fg) || 0) + w.fg);
-      }
+      // FG e giros de cada jogador vão para a conta dele (crédito por jogador, ver autoCreditOwnPrints).
+      if (w.nick === (rec.owner || SELF_NICK) && rec.boost && rec.boost.gold) w.fg = round2(w.fg * 2);
       S.adminData.members[w.nick] = ov;
     });
-    var goldMul = rec.boost && rec.boost.gold ? 2 : 1;
-    rec.fgAmount = round2(ownerFg * goldMul);
-    rec.spinsOwed = ownerSpins;
+    rec.fgAmount = round2(awards.reduce(function (a, w) { return a + (w.fg || 0); }, 0));
     rec.fgWindowMin = toInt(D.matchFg && D.matchFg.windowMin, 60, 1);
     rec.approvedAt = Date.now();
     rec.fgClaimed = false;
@@ -2625,7 +2614,7 @@
   /* Mantém a lista compartilhada leve: prints pendentes nunca saem; os já decididos mais antigos saem primeiro. */
   function trimPrintList() {
     var list = S.matchPrints || [];
-    while (list.length > 20) {
+    while (list.length > 60) {
       var idx = -1;
       for (var i = list.length - 1; i >= 0; i--) {
         if (list[i].status !== 'pending' && list[i].status !== 'processing') { idx = i; break; }
@@ -2650,6 +2639,7 @@
   function matchFgState(m) {
     if (!m || m.status !== 'approved' || !(m.fgAmount > 0)) return { state: 'none' };
     if ((m.owner || SELF_NICK) !== SELF_NICK) return { state: 'none' };
+    if (m.credited && m.credited[SELF_NICK]) return { state: 'none' };
     if (m.fgClaimed) return { state: 'claimed', amount: m.fgAmount };
     var until = (m.approvedAt || m.at) + (m.fgWindowMin || (D.matchFg && D.matchFg.windowMin) || 60) * 60000;
     if (Date.now() > until) return { state: 'expired', amount: m.fgAmount };
@@ -2898,13 +2888,15 @@
           ov.kills = Math.max(0, (Number(cur.kills) || 0) - w.kills);
           ov.deaths = Math.max(0, (Number(cur.deaths) || 0) - w.deaths);
           ov.assists = Math.max(0, (Number(cur.assists) || 0) - w.assists);
-          if (w.nick !== (m.owner || SELF_NICK)) ov.fg = Math.max(0, round2((Number(cur.fg) || 0) - w.fg));
           S.adminData.members[w.nick] = ov;
         });
-        if (credited && m.fgAmount > 0 && (m.owner || SELF_NICK) === SELF_NICK) {
-          S.fg = Math.max(0, round2(S.fg - m.fgAmount));
-          addLedger('sistema', 'Estorno do FG da partida desfeita', -m.fgAmount, 'fg');
+        var mineFg = 0;
+        (m.awards || []).forEach(function (w) { if (w.nick === SELF_NICK) mineFg += w.fg || 0; });
+        if (m.credited && m.credited[SELF_NICK] && mineFg > 0) {
+          S.fg = Math.max(0, round2(S.fg - mineFg));
+          addLedger('sistema', 'Estorno do FG da partida desfeita', -mineFg, 'fg');
         }
+        m.credited = {};
         m.awards = [];
         m.fgAmount = 0;
         m.fgClaimed = false;
@@ -3299,6 +3291,7 @@
       ACCOUNT_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
       accountSavedHash = accountSnapshotHash();
       if (out.updatedAt) accountVersion = out.updatedAt;
+      autoCreditOwnPrints();
       save();
       closeModal();
       applyAdminData();
@@ -3344,6 +3337,7 @@
           return;
         }
         applySharedSite(data);
+        if (autoCreditOwnPrints()) save();
         applyAdminData();
         refresh();
       }).catch(function () { });
@@ -3435,18 +3429,22 @@
     if (!isLoggedIn()) return false;
     var changed = false;
     (S.matchPrints || []).forEach(function (m) {
-      if ((m.owner || '') !== SELF_NICK || m.status !== 'approved' || m.fgClaimed) return;
-      if (!(m.fgAmount > 0) && !(m.spinsOwed > 0)) { m.fgClaimed = true; changed = true; return; }
-      if (m.fgAmount > 0) {
-        S.fg = round2(S.fg + m.fgAmount);
-        addLedger('sistema', 'FG de partida aprovada (print)', m.fgAmount, 'fg');
+      if (m.status !== 'approved' || !Array.isArray(m.awards)) return;
+      m.credited = m.credited || {};
+      if (m.credited[SELF_NICK]) return;
+      // Print já resgatado antes da premiação automática: não credita de novo.
+      if (m.owner === SELF_NICK && m.fgClaimed) { m.credited[SELF_NICK] = true; changed = true; return; }
+      var mine = m.awards.filter(function (a) { return a.nick === SELF_NICK; });
+      if (!mine.length) return;
+      var fg = 0, spins = 0;
+      mine.forEach(function (a) { fg += Number(a.fg) || 0; if (a.spinBonus) spins += 1; });
+      fg = round2(fg);
+      if (fg > 0) {
+        S.fg = round2(S.fg + fg);
+        addLedger('sistema', 'FG de partida aprovada (print)', fg, 'fg');
       }
-      if (m.spinsOwed > 0) {
-        S.bonusSpins = (Number(S.bonusSpins) || 0) + m.spinsOwed;
-        m.spinsOwed = 0;
-      }
-      m.fgClaimed = true;
-      m.fgClaimedAt = Date.now();
+      if (spins > 0) S.bonusSpins = (Number(S.bonusSpins) || 0) + spins;
+      m.credited[SELF_NICK] = true;
       changed = true;
     });
     return changed;

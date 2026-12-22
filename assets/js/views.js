@@ -286,6 +286,7 @@
   function matchFgInfo(m) {
     var cfg = D.matchFg || {};
     if (m.status !== 'approved' || !(m.fgAmount > 0)) return { state: 'none' };
+    if (m.credited && m.credited[D.user.nick]) return { state: 'claimed', amount: m.fgAmount, auto: true };
     if (m.fgClaimed) return { state: 'claimed', amount: m.fgAmount, auto: !!m.fgCredited };
     var until = (m.approvedAt || m.at) + (m.fgWindowMin || cfg.windowMin || 60) * 60000;
     if (Date.now() > until) return { state: 'expired', amount: m.fgAmount };

@@ -36,6 +36,13 @@ function validAutoPrint(p, serverPrints) {
   return !dup;
 }
 
+/* Crédito de premiação: cada membro só marca o próprio nick como creditado. */
+function creditFor(serverCredit, incomingCredit, nick) {
+  const out = Object.assign({}, serverCredit || {});
+  if (incomingCredit && incomingCredit[nick]) out[nick] = true;
+  return out;
+}
+
 function mergeMemberPrints(serverList, incoming, nick, autoIds) {
   const me = normNick(nick);
   const ownerOf = function (p) { return normNick(p && p.owner); };
@@ -53,11 +60,12 @@ function mergeMemberPrints(serverList, incoming, nick, autoIds) {
       out.push(Object.assign({}, cur, {
         fgClaimed: !!(cur.fgClaimed || p.fgClaimed),
         fgClaimedAt: cur.fgClaimedAt || p.fgClaimedAt || null,
-        spinsOwed: cur.spinsOwed != null ? cur.spinsOwed : 0
+        credited: creditFor(cur.credited, p.credited, nick)
       }));
       return;
     }
     const safe = Object.assign({}, p, { owner: nick });
+    safe.credited = creditFor(null, p.credited, nick);
     if ((autoIds || []).indexOf(p.id) !== -1) {
       safe.status = 'approved';
       safe.approvedAt = Date.now();
@@ -158,7 +166,16 @@ module.exports = async function handler(req, res) {
           autoBase = row;
         }
       }
-      next.matchPrints = mergeMemberPrints(current.matchPrints, incomingPrints, acc.nick, autoIds);
+      // Cada jogador pode marcar só o próprio crédito nas partidas em que jogou.
+      const baseList = serverPrints.map(function (q) {
+        const credits = incomingPrints.some(function (p) { return p && p.id === (q && q.id) && p.credited && p.credited[acc.nick]; });
+        const inMatch = Array.isArray(q && q.awards) && q.awards.some(function (a) { return a && a.nick === acc.nick; });
+        if (credits && inMatch && q.status === 'approved' && normNick(q.owner) !== me) {
+          return Object.assign({}, q, { credited: creditFor(q.credited, { [acc.nick]: true }, acc.nick) });
+        }
+        return q;
+      });
+      next.matchPrints = mergeMemberPrints(baseList, incomingPrints, acc.nick, autoIds);
       data = next;
     }
 
