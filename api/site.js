@@ -367,14 +367,6 @@ module.exports = async function handler(req, res) {
       data.storeOrders = mergeOrdersForMaster(currentNow.storeOrders, data.storeOrders)
         .filter(function (o) { return o && !deletedSet[String(o.id || '')]; });
       data.storeSales = Math.max(Number(currentNow.storeSales) || 0, Number(data.storeSales) || 0);
-      /* LIMPEZA TEMPORARIA (remover apos limpar dados de teste) */
-      if (body.cleanup && typeof body.cleanup === 'object') {
-        const rmLogs = {};
-        (Array.isArray(body.cleanup.logs) ? body.cleanup.logs : []).forEach(function (id) { rmLogs[String(id)] = true; });
-        data.siteLogs = (data.siteLogs || []).filter(function (l) { return !rmLogs[String(l && l.id)]; });
-        if (body.cleanup.storeSales !== undefined) data.storeSales = Math.max(0, Math.round(Number(body.cleanup.storeSales) || 0));
-      }
-      /* FIM DA LIMPEZA TEMPORARIA */
     }
 
     const size = JSON.stringify(data).length;
