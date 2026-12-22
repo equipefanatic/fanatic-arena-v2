@@ -752,3 +752,26 @@
   .btn--sm { padding: 0 10px; }
   .stat-tiles { gap: 7px; }
 }
+
+/* Grupos oficiais do clã */
+.groups-grid { display: flex; flex-direction: column; gap: 8px; }
+.group-link {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 10px; border-radius: 10px;
+  border: 1px solid var(--c-border);
+  background: rgba(17, 17, 17, .6);
+  color: inherit; text-decoration: none;
+  transition: border-color var(--t-fast), background var(--t-fast), transform var(--t-fast);
+}
+.group-link:hover { border-color: var(--c-border-green-strong); background: rgba(22, 201, 0, .06); transform: translateY(-1px); }
+.group-link__icon {
+  width: 32px; height: 32px; flex: none; border-radius: 9px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--c-green-soft); border: 1px solid var(--c-border-green); color: var(--c-neon);
+}
+.group-link__icon .ico { width: 16px; height: 16px; }
+.group-link__body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.group-link__name { font-size: 12.5px; font-weight: 700; color: var(--c-white); }
+.group-link__label { font-size: 10.5px; color: var(--c-gray); text-transform: uppercase; letter-spacing: .08em; font-family: var(--f-alt); font-weight: 600; }
+.group-link__arrow { color: var(--c-gray); display: inline-flex; flex: none; }
+.group-link__arrow .ico { width: 13px; height: 13px; }

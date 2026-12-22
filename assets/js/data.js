@@ -54,6 +54,12 @@
       { name: 'REET FPS', logo: 'assets/img/logo-reet.png', href: 'https://reetfps.com/@fanatic' }
     ],
 
+    /* ---------- Grupos oficiais do clã ---------- */
+    groups: [
+      { name: 'Discord', label: 'Comunidade', icon: 'headset', href: 'https://discord.gg/Cf9A3XmaC6' },
+      { name: 'WhatsApp', label: 'Grupo oficial', icon: 'message', href: 'https://chat.whatsapp.com/2PQMAzBpH3B98FjBNle3ji' }
+    ],
+
     /* ---------- Patentes PB (faixa 33–51 informada pelo Master) ----------
        PB-51 = Herói de Guerra (topo); a lista segue para trás até PB-33 = Major 2.
        Valores fora dessa faixa continuam exibidos como "PB-N". */

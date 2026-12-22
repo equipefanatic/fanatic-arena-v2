@@ -1203,6 +1203,17 @@
       '<section class="card side-card" aria-label="Parceiros oficiais">' +
         '<div class="card__head" style="margin-bottom:10px"><h2 class="card__title" style="font-size:13px">' + icon('shield-check') + '<span>Parceiros Oficiais</span></h2></div>' +
         '<div class="partners-grid">' + partners + '</div>' +
+      '</section>' +
+
+      '<section class="card side-card" aria-label="Grupos oficiais do clã">' +
+        '<div class="card__head" style="margin-bottom:10px"><h2 class="card__title" style="font-size:13px">' + icon('users') + '<span>Grupos Oficiais</span></h2></div>' +
+        '<div class="groups-grid">' + D.groups.map(function (g) {
+          return '<a class="group-link" href="' + esc(g.href) + '" target="_blank" rel="noopener noreferrer">' +
+            '<span class="group-link__icon">' + icon(g.icon) + '</span>' +
+            '<span class="group-link__body"><span class="group-link__name">' + esc(g.name) + '</span><span class="group-link__label">' + esc(g.label) + '</span></span>' +
+            '<span class="group-link__arrow">' + icon('arrow-up-right') + '</span>' +
+          '</a>';
+        }).join('') + '</div>' +
       '</section>';
 
     var drawerClose = document.getElementById('drawerClose');
