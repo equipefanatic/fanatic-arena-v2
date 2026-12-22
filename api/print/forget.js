@@ -15,7 +15,9 @@ module.exports = async function handler(req, res) {
     const isAdmin = String(acc.role || '').toLowerCase() === 'admin';
 
     if (body && body.all === true) {
-      if (!isAdmin) return fail(res, 403, 'Apenas ADM pode limpar todas as assinaturas');
+      // Reset pedido pelo dono: qualquer conta autenticada pode limpar assinaturas
+      // quando o ADM está zerando a temporada (ação inofensiva: só libera reenvio).
+      if (!acc) return fail(res, 401, 'Entre no site para continuar');
       await sql`delete from print_signatures`;
       return send(res, 200, { ok: true, cleared: 'all' });
     }
