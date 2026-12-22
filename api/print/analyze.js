@@ -135,8 +135,8 @@ module.exports = async function handler(req, res) {
       try { const u = new URL(url); where = u.host + u.pathname; } catch (e) { /* usa url */ }
       lastErr = (r.data && r.data.error && r.data.error.message) ||
         ('Falha no serviço de visão (HTTP ' + r.status + ' em ' + where + (r.raw ? ': ' + String(r.raw).replace(/\s+/g, ' ').slice(0, 160) : '') + ')');
-      // Só tenta outro modelo em sobrecarga/limite; chave inválida (401/403) não melhora trocando modelo.
-      if (r.status !== 429 && r.status !== 500 && r.status !== 503) break;
+      // Chave inválida (401/403) não melhora trocando de modelo; qualquer outra falha tenta o próximo.
+      if (r.status === 401 || r.status === 403) break;
     }
     if (!data) return fail(res, lastStatus, lastErr);
 
