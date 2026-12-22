@@ -101,14 +101,14 @@
     var bonusId = 'n-bonus-' + dayStamp(now);
     if (U.isSameDay(S.lastBonusDate, now)) {
       list.push({
-        id: bonusId, icon: 'gift', tone: 'neon', priority: 60,
+        id: bonusId, icon: 'gift', tone: 'neon', priority: 60, at: S.lastBonusDate,
         title: 'Bônus diário resgatado',
         text: 'Você garantiu +' + fmt(S.lastBonusAmount || H.bonusAmount(S)) + ' FG hoje. Volte amanhã para o próximo bônus.',
         time: U.timeAgo(S.lastBonusDate), route: '#/inicio'
       });
     } else {
       list.push({
-        id: bonusId, icon: 'gift', tone: 'gold', priority: 100,
+        id: bonusId, icon: 'gift', tone: 'gold', priority: 100, at: now,
         title: 'Bônus diário disponível',
         text: 'Seu bônus de ' + fmt(H.bonusAmount(S)) + ' FG está esperando por você.',
         time: 'Agora', route: '#/inicio'
@@ -311,7 +311,7 @@
     (S.auxGrants || []).slice(0, 8).forEach(function (g) {
       if (g.to !== u.nick) return;
       list.push({
-        id: 'n-aux-' + g.at, icon: 'gift', tone: 'gold', priority: 92,
+        id: 'n-aux-' + g.at, icon: 'gift', tone: 'gold', priority: 92, at: g.at,
         title: 'Você recebeu uma distribuição',
         text: (g.fg ? fmt(g.fg) + ' FG ' : '') + (g.spins ? fmt(g.spins) + ' giro(s) ' : '') + 'de ' + g.from + '.',
         time: U.timeAgo(g.at), route: '#/membro'
@@ -321,7 +321,7 @@
     /* 14) Prêmios recebidos */
     (S.myPrizes || []).slice(0, 8).forEach(function (p) {
       list.push({
-        id: 'n-prize-' + p.id, icon: p.type === 'spins' ? 'wheel' : 'gift', tone: 'gold', priority: 89,
+        id: 'n-prize-' + p.id, icon: p.type === 'spins' ? 'wheel' : 'gift', tone: 'gold', priority: 89, at: p.at,
         title: 'Prêmio recebido: ' + p.label, text: p.source + '.', time: U.timeAgo(p.at), route: '#/membro'
       });
     });
@@ -332,7 +332,7 @@
       var draw = D.draws.filter(function (d) { return d.id === id; })[0];
       if (!res || res.winner !== u.nick) return;
       list.push({
-        id: 'n-draw-win-' + id + '-' + res.at, icon: 'trophy', tone: 'gold', priority: 97,
+        id: 'n-draw-win-' + id + '-' + res.at, icon: 'trophy', tone: 'gold', priority: 97, at: res.at,
         title: 'Você ganhou um sorteio!', text: (draw ? draw.title : 'Sorteio') + ' • ' + (res.prize || ''),
         time: U.timeAgo(res.at), route: '#/sorteios'
       });
@@ -341,13 +341,18 @@
     /* 16) Premiação da temporada creditada */
     if (S.seasonPayout && S.seasonPayout.season === D.season.number && (S.seasonPayout.total || S.seasonPayout.pending)) {
       list.push({
-        id: 'n-season-payout-' + S.seasonPayout.deadline, icon: 'trophy', tone: 'gold', priority: 94,
+        id: 'n-season-payout-' + S.seasonPayout.deadline, icon: 'trophy', tone: 'gold', priority: 94, at: S.seasonPayout.at || now,
         title: 'Premiação da temporada creditada',
         text: fmt(S.seasonPayout.total) + ' FG recebidos pela colocação.' + (S.seasonPayout.pending ? ' ' + S.seasonPayout.pending + ' prêmio(s) REET/PB Cash para entrega.' : ''),
         time: 'Automático', route: '#/temporada'
       });
     }
 
+    var EVENT_IDS = /^(n-aux-|n-prize-|n-draw-win-|n-season-payout-|n-match-fg-|n-print-|n-bingo-win-|n-bingo-open-)/;
+    list.forEach(function (n) {
+      if (!n.at) n.at = now;
+      if (EVENT_IDS.test(n.id) || (/^n-bonus-/.test(n.id) && U.isSameDay(S.lastBonusDate, now))) n.kind = 'event';
+    });
     list.sort(function (a, b) { return b.priority - a.priority; });
     return list;
   }
@@ -1120,7 +1125,12 @@
     var goldPrice = Number((D.products.filter(function (x) { return x.effect === 'fg-double' && x.active !== false; })[0] || {}).price) || 0;
     var pointsPrice = Number((D.products.filter(function (x) { return x.effect === 'points-double' && x.active !== false; })[0] || {}).price) || 0;
 
-    var notifList = D.notifications.slice(0, 4).map(function (n) {
+    var notifList = D.notifications.slice().sort(function (a, b) {
+      var ea = a.kind === 'event' ? 1 : 0, eb = b.kind === 'event' ? 1 : 0;
+      if (ea !== eb) return eb - ea;
+      if (ea && eb) return (b.at || 0) - (a.at || 0);
+      return b.priority - a.priority;
+    }).slice(0, 4).map(function (n) {
       var read = S.readNotifications.indexOf(n.id) !== -1;
       return '<button class="notif-item' + (n.tone === 'gold' ? ' notif-item--gold' : '') + (read ? ' is-read' : '') + '" type="button" data-action="open-notification" data-id="' + n.id + '" data-route="' + n.route + '">' +
         '<span class="notif-item__icon">' + icon(n.icon) + '</span>' +
@@ -5251,10 +5261,23 @@
      ========================================================================== */
   var lastKnownDay = new Date().toDateString();
   var zeroRefresh = null;
+  var tickCount = 0;
+
+  function syncNotifications() {
+    var fresh = buildNotifications();
+    var oldSig = (D.notifications || []).map(function (n) { return n.id; }).join('|');
+    var newSig = fresh.map(function (n) { return n.id; }).join('|');
+    if (oldSig === newSig) return;
+    D.notifications = fresh;
+    renderHeaderBits();
+    renderNotifPanel();
+    renderRight();
+  }
 
   function tick() {
     var now = Date.now();
     var zeroTriggered = false;
+    tickCount++;
 
     var counters = document.querySelectorAll('[data-deadline]');
     for (var i = 0; i < counters.length; i++) {
@@ -5342,6 +5365,9 @@
       drawBingoBall();
       if (route === 'bingo' || route === 'adm') refresh();
     }
+
+    // Mantém as notificações sincronizadas em tempo real (a cada ~10s).
+    if (tickCount % 10 === 0 && isLoggedIn()) syncNotifications();
   }
 
   /* ==========================================================================
