@@ -166,7 +166,7 @@
       o.topNick = o.playerList[0] ? o.playerList[0].nick : null;
       o.topCount = o.playerList[0] ? o.playerList[0].top1 : 0;
       return o;
-    }).sort(function (a, b) { return b.lastAt - a.lastAt; });
+    }).sort(function (a, b) { return (b.matches - a.matches) || (b.wins - a.wins) || (b.lastAt - a.lastAt); });
   }
 
   /* Detalhe do mapa: header, J/V/D e ranking individual por Top 1. */
@@ -253,19 +253,6 @@
       '</article>';
 
     var mapList = mapSummary(S);
-    var gallery = D.mapGallery || [];
-    var mapGalleryCard =
-      '<div class="map-gallery-block">' +
-        '<div class="map-gallery__head"><span class="map-gallery__label">' + icon('image') + 'Mapas de Destruição</span>' + U.badge(gallery.length + ' mapas', 'muted') + '</div>' +
-        '<div class="map-gallery-marquee" aria-label="Galeria de mapas">' +
-          '<div class="map-gallery-track">' + gallery.concat(gallery).map(function (g, idx) {
-            return '<button class="map-gallery__item" type="button" data-action="open-map" data-map="' + esc(g.name) + '"' + (idx >= gallery.length ? ' aria-hidden="true" tabindex="-1"' : '') + '>' +
-              '<img src="' + g.img + '" alt="' + (idx >= gallery.length ? '' : 'Mapa ' + esc(g.name)) + '" width="156" height="78" loading="lazy">' +
-              '<span class="map-gallery__cap">' + esc(g.name) + '</span>' +
-            '</button>';
-          }).join('') + '</div>' +
-        '</div>' +
-      '</div>';
     var latest =
       '<article class="card anim-in" style="--i:4">' +
         cardHead('Mapas', 'map-pin', mapList.length ? { right: U.badge(mapList.length + ' mapa' + (mapList.length === 1 ? '' : 's'), 'muted') } : {}) +
@@ -289,7 +276,6 @@
               '</button>';
             }).join('') + '</div>'
           : '<div class="empty">' + icon('scan') + '<strong>Nenhuma partida aprovada ainda</strong><span>Envie o print da partida pela Temporada: o mapa, as vitórias/derrotas e o Top 1 aparecem aqui.</span><a class="btn btn--primary btn--sm" style="margin-top:8px" href="#/temporada">' + icon('upload') + 'Enviar print</a></div>') +
-        mapGalleryCard +
       '</article>';
 
     var ranking =
