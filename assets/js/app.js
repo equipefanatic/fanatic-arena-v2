@@ -1891,6 +1891,7 @@
   var printQueue = [];
   var printQueueBusy = false;
   var printJobs = {};
+  var searchDebounce = null;
 
   function hashSeed(str) {
     var h = 2166136261;
@@ -5883,7 +5884,18 @@
     if (!t || !t.dataset) return;
     if (t.dataset.seloText) updateSeloPreview(t.dataset.seloText);
     else if (t.dataset.seloColor) updateSeloPreview(t.dataset.seloColor);
-    else if (t.dataset.tableSearch) {
+    else if (t.dataset.listSearch) {
+      var scope = t.dataset.listSearch;
+      S.admSearch = S.admSearch || {};
+      S.admSearch[scope] = t.value;
+      save();
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(function () {
+        refresh();
+        var el = document.querySelector('[data-list-search="' + scope + '"]');
+        if (el) { el.focus(); var len = el.value.length; try { el.setSelectionRange(len, len); } catch (e2) { } }
+      }, 320);
+    } else if (t.dataset.tableSearch) {
       var q = String(t.value || '').trim().toLowerCase();
       var rows = document.querySelectorAll('[data-table-scope="' + t.dataset.tableSearch + '"] tbody tr');
       for (var i = 0; i < rows.length; i++) {

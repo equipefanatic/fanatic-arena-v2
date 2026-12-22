@@ -1772,10 +1772,12 @@
           U.rankingTable(D.ranking, { compact: false }) +
         '</article>';
     } else if (tab === 'members') {
+      var balQ = String((S.admSearch || {}).members || '').toLowerCase();
+      var balList = D.members.filter(function (m) { return !balQ || (m.nick + ' ' + m.role).toLowerCase().indexOf(balQ) !== -1; });
       var BAL_PER = 10;
-      var balPages = Math.max(1, Math.ceil(D.members.length / BAL_PER));
+      var balPages = Math.max(1, Math.ceil(balList.length / BAL_PER));
       var balPage = Math.min(Math.max(0, Number(S.admMembersPage) || 0), balPages - 1);
-      var balanceRows = D.members.slice(balPage * BAL_PER, balPage * BAL_PER + BAL_PER).map(function (m) {
+      var balanceRows = balList.slice(balPage * BAL_PER, balPage * BAL_PER + BAL_PER).map(function (m) {
         var roleTone = m.role === 'Master' ? 'gold' : (m.role === 'Auxiliar' ? 'online' : 'muted');
         return '<tr>' +
           '<td><div class="cell-user">' + U.avatar(m.initials, m.tone, { size: 30, photo: m.photo || null }) + '<div class="cell-user__meta"><span class="cell-user__name">' + esc(m.nick) + '</span></div></div></td>' +
@@ -1788,24 +1790,27 @@
       content =
         '<article class="card anim-in" style="--i:3">' +
           cardHead('Saldos e giros dos membros', 'wallet', { right: U.badge(U.fmt(totalFg) + ' FG no total • ' + U.fmt(totalBonusSpins) + ' giros bônus', 'gold', 'coins') }) +
-          searchField('members', 'Pesquisar membro por nick ou cargo...') +
+          '<div class="field" style="margin-bottom:10px"><input class="input" type="search" data-list-search="members" value="' + esc((S.admSearch || {}).members || '') + '" placeholder="Pesquisar membro por nick ou cargo..."></div>' +
           '<div class="table-wrap" data-table-scope="members"><table class="table">' +
             '<thead><tr><th>Membro</th><th>Cargo</th><th class="t-right">Saldo FG</th><th class="t-right">Giros bônus</th><th class="t-right">Ação</th></tr></thead>' +
             '<tbody>' + balanceRows + '</tbody>' +
           '</table></div>' +
           '<div class="draw-pager">' +
             '<button class="btn btn--secondary btn--sm" type="button" data-action="adm-members-page" data-page="' + (balPage - 1) + '"' + (balPage <= 0 ? ' disabled' : '') + '>‹ Anterior</button>' +
-            '<span class="txt-sm muted">Página ' + (balPage + 1) + ' de ' + balPages + ' • ' + D.members.length + ' membros</span>' +
+            '<span class="txt-sm muted">Página ' + (balPage + 1) + ' de ' + balPages + ' • ' + balList.length + ' membro' + (balList.length === 1 ? '' : 's') + (balQ ? ' encontrados' : '') + '</span>' +
             '<button class="btn btn--secondary btn--sm" type="button" data-action="adm-members-page" data-page="' + (balPage + 1) + '"' + (balPage >= balPages - 1 ? ' disabled' : '') + '>Próxima ›</button>' +
           '</div>' +
           '<div class="notice" style="margin-top:12px">' + icon('info') + '<span><strong>+ FG</strong> credita FG no saldo do membro (com extrato para a conta logada). <strong>+ Giros</strong> adiciona giros bônus usados primeiro na Roleta. Para definir valores exatos, use <strong>Editar</strong>.</span></div>' +
         '</article>' +
         '<article class="card anim-in" style="--i:4">' +
           cardHead('Carteiras de distribuição', 'life-buoy', { right: U.badge('Auxiliares e Master • renova a cada 30 dias', 'gold', 'clock') }) +
-          searchField('wallets', 'Pesquisar auxiliar...') +
+          '<div class="field" style="margin-bottom:10px"><input class="input" type="search" data-list-search="wallets" value="' + esc((S.admSearch || {}).wallets || '') + '" placeholder="Pesquisar auxiliar..."></div>' +
           '<div class="table-wrap" data-table-scope="wallets"><table class="table">' +
             '<thead><tr><th>Auxiliar</th><th class="t-right">FG</th><th class="t-right">Giros</th><th class="hide-sm">Última recarga</th><th class="t-right hide-xs">Distribuído</th><th class="t-right">Ação</th></tr></thead>' +
-            '<tbody>' + D.members.filter(function (a) { return a.role === 'Auxiliar' || a.role === 'Master'; }).map(function (a) {
+            '<tbody>' + D.members.filter(function (a) {
+              var wq = String((S.admSearch || {}).wallets || '').toLowerCase();
+              return (a.role === 'Auxiliar' || a.role === 'Master') && (!wq || String(a.nick).toLowerCase().indexOf(wq) !== -1);
+            }).map(function (a) {
               var w = (S.auxWallets || {})[a.nick] || { fg: 100, spins: 100, at: Date.now() };
               var grants = (S.auxGrants || []).filter(function (g) { return g.from === a.nick; });
               var totalFg = grants.reduce(function (acc, g) { return acc + (Number(g.fg) || 0); }, 0);
