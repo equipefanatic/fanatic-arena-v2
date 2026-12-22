@@ -519,13 +519,6 @@
     if (bingo.status === 'open' || bingo.status === 'running') {
       list.push({ icon: 'bingo', tone: bingo.status === 'running' ? 'neon' : 'gold', title: bingo.status === 'running' ? 'Bingo em andamento' : 'Bingo aberto', text: (bingo.edition && bingo.edition.name) || 'Bingo FANATIC', href: '#/bingo', cta: 'Participar' });
     }
-    var activeDraw = (D.draws || []).filter(function (dr) { return !dr.closed && (S.deadlines['draw-' + dr.id] || 0) > now; })[0];
-    if (activeDraw) {
-      list.push({ icon: 'ticket', tone: 'neon', title: 'Sorteio ativo', text: activeDraw.title || activeDraw.name || 'Sorteio FANATIC', href: '#/sorteios', cta: 'Ver sorteio' });
-    }
-    if (logged && (Number(S.bonusSpins) || 0) > 0) {
-      list.push({ icon: 'wheel', tone: 'gold', title: 'Você tem ' + U.fmt(S.bonusSpins) + ' giro' + (Number(S.bonusSpins) === 1 ? '' : 's'), text: 'Use na Roleta de FG', href: '#/roleta', cta: 'Girar' });
-    }
     if (!list.length) return '';
     return '<section class="event-strip anim-in" style="--i:1" aria-label="Eventos ativos">' +
       list.slice(0, 4).map(function (ev) {
