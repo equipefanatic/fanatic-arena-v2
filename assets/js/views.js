@@ -1131,9 +1131,12 @@
       '</article>';
     }).join('') + '</div>' : '';
 
-    /* Meus bilhetes comprados */
+    /* Meus bilhetes comprados (só sorteios que continuam abertos) */
     var myTickets = logged
-      ? Object.keys(S.tickets || {}).filter(function (k) { return S.tickets[k] > 0; }).map(function (k) {
+      ? Object.keys(S.tickets || {}).filter(function (k) {
+          var dd = D.draws.filter(function (x) { return x.id === k; })[0];
+          return dd && S.tickets[k] > 0 && drawDeadline(S, dd) > Date.now();
+        }).map(function (k) {
           var dd = D.draws.filter(function (x) { return x.id === k; })[0];
           return { id: k, draw: dd, qty: S.tickets[k], price: dd ? Number(dd.ticketFg) || 0 : 0 };
         })
