@@ -2264,6 +2264,16 @@
   }
 
   function runLocalOcr(id, image, cb) {
+    if (window.FANATIC_READER) {
+      loadTesseract(function (err) {
+        if (err) return cb(null);
+        window.FANATIC_READER.read(image, {
+          nicks: D.members.map(function (m) { return m.nick; }),
+          maps: D.pbMaps || []
+        }).then(function (r) { cb(r.fields); }).catch(function () { cb(null); });
+      });
+      return;
+    }
     if (!image) return cb(null);
     loadTesseract(function (err) {
       if (err) return cb(null);
@@ -2410,14 +2420,10 @@
       };
       var tryLocal = function () {
         runLocalOcr(id, apiImage, function (fields) {
-          finishServer(fields ? { fields: fields, source: 'ocr' } : null);
+          finishServer(fields ? { fields: fields, source: 'leitor' } : null);
         });
       };
-      if (apiEnabled()) {
-        window.FANATIC_API.analyzePrint(apiImage).then(function (r) { finishServer(r || null); }).catch(tryLocal);
-      } else {
-        tryLocal();
-      }
+      tryLocal();
     }
     if (printJobs[id]) clearInterval(printJobs[id]);
     printJobs[id] = setInterval(function () {
@@ -2484,6 +2490,7 @@
     if (!f.map) issues.push('Mapa ilegível');
     if (!f.result) issues.push('Resultado ilegível');
     if (!players.length) issues.push('Nenhum jogador FANATIC identificado');
+    (fields.extraIssues || []).forEach(function (t) { issues.push(t); });
     var legible = 0, total = 0;
     function count(v, weight) { total += weight; if (v !== null && v !== undefined && v !== '') legible += weight; }
     count(f.map, 3); count(f.result, 3); count(f.scoreFanatic, 1); count(f.scoreEnemy, 1);
