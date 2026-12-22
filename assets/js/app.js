@@ -460,7 +460,9 @@
     var A = S.adminData;
 
     D.members = BASE.members.map(function (b) {
-      var m = Object.assign({}, b, A.members[b.nick] || {});
+      var ovm = A.members[b.nick];
+      if (ovm && ovm._deleted) return null;
+      var m = Object.assign({}, b, ovm || {});
       m.fg = Math.max(0, round2(m.fg));
       m.points = toInt(m.points, b.points, 0);
       m.wins = toInt(m.wins, b.wins, 0);
@@ -474,7 +476,7 @@
       m.photo = validPhoto(m.photo);
       if (!m.photo && S.remotePhotos && S.remotePhotos[b.nick]) m.photo = validPhoto(S.remotePhotos[b.nick]);
       return m;
-    });
+    }).filter(Boolean);
 
     /* ---------- Produtos da Loja: base + ajustes + itens adicionados pelo ADM ----------
        Overrides de ids antigos (catálogo demo anterior) que não existem mais são
@@ -5582,6 +5584,7 @@
   function admCollection(kind) {
     var A = S.adminData;
     if (kind === 'product') return { bucket: A.products, list: D.products, keyField: 'id', label: 'Item da Loja' };
+    if (kind === 'member') return { bucket: A.members, list: D.members, keyField: 'nick', label: 'Membro' };
     if (kind === 'draw') return { bucket: A.draws, list: D.draws, keyField: 'id', label: 'Sorteio' };
     if (kind === 'premium') return { bucket: A.premiumPrizes, list: D.premiumPrizes, keyField: 'key', label: 'Prêmio em destaque' };
     if (kind === 'tier') return { bucket: A.seasonTiers, list: D.seasonTiers, keyField: 'key', label: 'Faixa de premiação' };
@@ -5856,6 +5859,10 @@
         return;
       }
       case 'edit-member': openEditMemberModal(el.dataset.nick); return;
+      case 'delete-member':
+        if (el.dataset.nick === SELF_NICK) { toast('Não permitido', 'Você não pode excluir a própria conta.', 'gold'); return; }
+        deleteAdmItem('member', el.dataset.nick);
+        return;
       case 'add-fg': openAddFgModal(el.dataset.nick); return;
       case 'add-spins': openAddSpinsModal(el.dataset.nick); return;
       case 'edit-product': openEditProductModal(el.dataset.id); return;

@@ -1720,6 +1720,7 @@
         '<button class="btn btn--secondary btn--sm" type="button" data-action="edit-member" data-nick="' + esc(nick) + '" title="Editar conta">' + icon('settings') + 'Editar</button>' +
         '<button class="btn btn--gold btn--sm" type="button" data-action="add-fg" data-nick="' + esc(nick) + '" title="Adicionar FG">' + icon('plus') + 'FG</button>' +
         '<button class="btn btn--primary btn--sm" type="button" data-action="add-spins" data-nick="' + esc(nick) + '" title="Adicionar giros bônus">' + icon('plus') + 'Giros</button>' +
+        '<button class="btn btn--ghost btn--sm" type="button" data-action="delete-member" data-nick="' + esc(nick) + '" title="Excluir conta">' + icon('trash') + '</button>' +
       '</div>';
     };
 
@@ -1766,7 +1767,7 @@
       return '<div class="table-wrap"><table class="table">' +
         '<thead><tr><th>Membro</th><th class="hide-sm">Entrada (UTC)</th><th>Cargo</th><th class="hide-xs">Patente</th><th class="t-right hide-sm">FG</th><th class="hide-xs">Status</th>' + (withActions ? '<th class="t-right">Ação</th>' : '') + '</tr></thead>' +
         '<tbody>' + list.map(function (u) {
-          var roleTone = u.role === 'Master' ? 'gold' : (u.role === 'Auxiliar' ? 'online' : 'muted');
+          var roleTone = u.role === 'Master' ? 'gold' : (u.role === 'Auxiliar' ? 'online' : (u.role === 'Banido' ? 'banned' : 'muted'));
           return '<tr>' +
             '<td><div class="cell-user">' + U.avatar(u.initials, u.tone, { size: 30, photo: u.photo || null }) + '<div class="cell-user__meta"><span class="cell-user__name">' + esc(u.nick) + '</span></div></div></td>' +
             '<td class="hide-sm muted txt-sm nowrap">' + esc(U.dateTime(u.createdAt)) + '</td>' +
@@ -1801,7 +1802,7 @@
       var balPages = Math.max(1, Math.ceil(balList.length / BAL_PER));
       var balPage = Math.min(Math.max(0, Number(S.admMembersPage) || 0), balPages - 1);
       var balanceRows = balList.slice(balPage * BAL_PER, balPage * BAL_PER + BAL_PER).map(function (m) {
-        var roleTone = m.role === 'Master' ? 'gold' : (m.role === 'Auxiliar' ? 'online' : 'muted');
+        var roleTone = m.role === 'Master' ? 'gold' : (m.role === 'Auxiliar' ? 'online' : (m.role === 'Banido' ? 'banned' : 'muted'));
         return '<tr>' +
           '<td><div class="cell-user">' + U.avatar(m.initials, m.tone, { size: 30, photo: m.photo || null }) + '<div class="cell-user__meta"><span class="cell-user__name">' + esc(m.nick) + '</span></div></div></td>' +
           '<td>' + U.badge(m.role, roleTone) + '</td>' +

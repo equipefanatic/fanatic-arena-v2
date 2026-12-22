@@ -1127,3 +1127,6 @@ a.card:hover {
 .cell-user__name.is-aux { color: var(--c-neon-hover); }
 .cell-user__name.is-master { color: var(--c-gold-light); }
 .cell-user__name.is-banned { color: #E5484D; }
+
+/* Selo de cargo Banido */
+.badge--banned { background: rgba(229, 72, 77, .14); border-color: rgba(229, 72, 77, .42); color: #FF9B9D; }
