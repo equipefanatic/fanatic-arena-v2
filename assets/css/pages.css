@@ -1175,6 +1175,14 @@
 .print-preview img { display: block; width: 100%; max-height: 320px; object-fit: contain; }
 .print-preview__bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; background: linear-gradient(0deg, rgba(5, 5, 5, .88), transparent); font-size: 11px; color: #C9C9C9; }
 
+/* Vários prints selecionados antes de enviar */
+.print-pending { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
+.print-preview--sm { margin-top: 0; }
+.print-preview--sm img { max-height: 110px; object-fit: contain; }
+.print-preview--sm .print-preview__bar { position: static; background: #0D0D0D; border-top: 1px solid var(--c-border); padding: 5px 8px; }
+.print-preview--sm .print-preview__bar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.print-preview--sm .icon-btn { width: 24px; height: 24px; }
+
 .print-list { display: flex; flex-direction: column; }
 .print-row { display: flex; gap: 11px; padding: 11px 0; border-bottom: 1px solid rgba(37, 37, 37, .7); min-width: 0; align-items: flex-start; }
 .print-row:first-child { padding-top: 2px; }

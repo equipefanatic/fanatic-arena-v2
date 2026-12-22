@@ -505,7 +505,7 @@
       var pl = a.players || [];
       var srcLabel = a.source === 'ia' ? 'IA do servidor' : (a.source === 'ocr' ? 'OCR no navegador' : 'leitura local');
       detail =
-        '<details class="print-details"' + (opts && opts.open ? ' open' : '') + '>' +
+        '<details class="print-details" data-print-detail="' + esc(m.id) + '"' + (opts && opts.open ? ' open' : '') + '>' +
           '<summary>' + icon('scan') + 'Análise e resultado</summary>' +
           '<div class="print-details__body">' +
             '<div class="kv-list">' +

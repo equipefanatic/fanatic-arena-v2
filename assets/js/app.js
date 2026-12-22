@@ -268,7 +268,7 @@
           title: 'FG de partida para resgatar',
           text: claimablePrints.length + ' partida' + (claimablePrints.length > 1 ? 's' : '') + ' aprovada' + (claimablePrints.length > 1 ? 's' : '') + ' • +' + fmt(fgTotal) + ' FG. Resgate antes do prazo expirar.',
           time: 'Resgatar em ' + shortRemaining(nearest - now),
-          deadline: nearest, timePrefix: 'Resgatar em ', route: '#/temporada'
+          deadline: nearest, timePrefix: 'Resgatar em ', route: '#/membro'
         });
       }
       if (pendingPrints && isMaster()) {
@@ -284,18 +284,18 @@
         if (m.status === 'rejected') {
           list.push({
             id: 'n-print-rej-' + m.id, icon: 'x-circle', tone: 'muted', priority: 80,
-            at: m.reviewedAt || m.at, kind: 'event',
+            at: m.reviewedAt || m.at, kind: 'event', printId: m.id,
             title: 'Print recusado',
-            text: (m.rejectNote || 'A partida não foi aceita.') + ' Envie um print válido.',
-            time: U.timeAgo(m.reviewedAt || m.at), route: '#/temporada'
+            text: (m.rejectNote || 'A partida não foi aceita.') + ' Toque para ver o print.',
+            time: U.timeAgo(m.reviewedAt || m.at), route: '#/membro'
           });
         } else if (m.status === 'approved' && !(m.fgAmount > 0)) {
           list.push({
             id: 'n-print-ok-' + m.id, icon: 'check-circle', tone: 'neon', priority: 74,
-            at: m.approvedAt || m.at, kind: 'event',
+            at: m.approvedAt || m.at, kind: 'event', printId: m.id,
             title: 'Print aprovado',
-            text: 'Partida validada e pontos distribuídos.',
-            time: U.timeAgo(m.approvedAt || m.at), route: '#/temporada'
+            text: 'Partida validada e pontos distribuídos. Toque para ver o print.',
+            time: U.timeAgo(m.approvedAt || m.at), route: '#/membro'
           });
         }
       });
@@ -1070,7 +1070,7 @@
     var unread = unreadNotifications().length;
     var items = D.notifications.map(function (n) {
       var read = S.readNotifications.indexOf(n.id) !== -1;
-      return '<button class="notif-item' + (n.tone === 'gold' ? ' notif-item--gold' : '') + (read ? ' is-read' : '') + '" type="button" data-action="open-notification" data-id="' + n.id + '" data-route="' + n.route + '">' +
+      return '<button class="notif-item' + (n.tone === 'gold' ? ' notif-item--gold' : '') + (read ? ' is-read' : '') + '" type="button" data-action="open-notification" data-id="' + n.id + '" data-route="' + n.route + '" data-print="' + esc(n.printId || '') + '">' +
         '<span class="notif-item__icon">' + icon(n.icon) + '</span>' +
         '<span class="notif-item__body"><span class="notif-item__title">' + esc(n.title) + '</span><span class="notif-item__text">' + esc(n.text) + '</span>' + notifTimeHtml(n) + '</span>' +
         '<span class="notif-item__unread" aria-hidden="true"></span>' +
@@ -1228,7 +1228,7 @@
       return b.priority - a.priority;
     }).slice(0, 4).map(function (n) {
       var read = S.readNotifications.indexOf(n.id) !== -1;
-      return '<button class="notif-item' + (n.tone === 'gold' ? ' notif-item--gold' : '') + (read ? ' is-read' : '') + '" type="button" data-action="open-notification" data-id="' + n.id + '" data-route="' + n.route + '">' +
+      return '<button class="notif-item' + (n.tone === 'gold' ? ' notif-item--gold' : '') + (read ? ' is-read' : '') + '" type="button" data-action="open-notification" data-id="' + n.id + '" data-route="' + n.route + '" data-print="' + esc(n.printId || '') + '">' +
         '<span class="notif-item__icon">' + icon(n.icon) + '</span>' +
         '<span class="notif-item__body"><span class="notif-item__title">' + esc(n.title) + '</span><span class="notif-item__text">' + esc(n.text) + '</span>' + notifTimeHtml(n) + '</span>' +
         '<span class="notif-item__unread" aria-hidden="true"></span>' +
@@ -1884,7 +1884,9 @@
      Leitura local por referências (simulada neste protótipo), validação,
      antifraude por assinatura, aprovação automática e revisão pelo ADM.
      ========================================================================== */
-  var pendingPrint = null;
+  var pendingPrints = [];
+  var printQueue = [];
+  var printQueueBusy = false;
   var printJobs = {};
 
   function hashSeed(str) {
@@ -1968,20 +1970,30 @@
 
   function pickPrintFile(file) {
     processPrintFile(file, function (info) {
-      pendingPrint = info;
-      var box = document.querySelector('[data-print-preview]');
-      if (box) {
-        box.innerHTML = '<div class="print-preview">' +
-          '<img src="' + info.thumb + '" alt="Pré-visualização do print selecionado">' +
-          '<div class="print-preview__bar"><span>' + esc(info.name) + ' • ' + info.w + '×' + info.h + ' • ' + (info.bytes / 1024).toFixed(0) + ' KB</span><span>Pronto para enviar</span></div>' +
-        '</div>';
-      }
+      pendingPrints.push(info);
+      renderPendingPrints();
     });
+  }
+
+  function renderPendingPrints() {
+    var box = document.querySelector('[data-print-preview]');
+    if (!box) return;
+    box.innerHTML = pendingPrints.length
+      ? '<div class="print-pending">' + pendingPrints.map(function (info, i) {
+          return '<div class="print-preview print-preview--sm">' +
+            '<img src="' + info.thumb + '" alt="Print ' + (i + 1) + ' selecionado">' +
+            '<div class="print-preview__bar"><span>' + esc(info.name) + '</span>' +
+              '<button class="icon-btn" type="button" data-action="remove-pending-print" data-index="' + i + '" aria-label="Remover print ' + (i + 1) + '">' + icon('x') + '</button>' +
+            '</div>' +
+          '</div>';
+        }).join('') + '</div>' +
+        '<p class="txt-xs muted" style="margin-top:8px">' + pendingPrints.length + ' print' + (pendingPrints.length > 1 ? 's' : '') + ' selecionado' + (pendingPrints.length > 1 ? 's' : '') + '. Cada imagem é analisada separadamente.</p>'
+      : '';
   }
 
   function openPrintUploadModal() {
     if (!requireLogin('enviar o print da partida')) return;
-    pendingPrint = null;
+    pendingPrints = [];
     openModal({
       title: 'Enviar print da partida',
       eyebrow: 'Temporada • Leitura automática do placar',
@@ -1990,9 +2002,9 @@
       body:
         '<form id="printUploadForm" novalidate>' +
           '<label class="print-drop" data-print-drop for="printFile">' + icon('upload') +
-            '<strong>Selecione ou arraste o print do placar</strong>' +
-            '<span>PNG, JPG ou WEBP do placar final da partida de Point Blank. O placar é lido de cima para baixo, na ordem original.</span>' +
-            '<input id="printFile" data-print-file type="file" accept="image/*" required>' +
+            '<strong>Selecione ou arraste os prints do placar</strong>' +
+            '<span>Pode enviar várias imagens de uma vez (PNG, JPG ou WEBP). O placar é lido de cima para baixo, na ordem original.</span>' +
+            '<input id="printFile" data-print-file type="file" accept="image/*" multiple>' +
           '</label>' +
           '<div data-print-preview></div>' +
           '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>O site identifica os nicks FANATIC, brasão/TAG, mapa, placar e estatísticas. Campos ilegíveis retornam <strong>null</strong> (nunca inventados) e a partida vai para conferência do ADM. O processamento roda em segundo plano.</span></div>' +
@@ -2433,6 +2445,7 @@
       applyAdminData();
       refresh();
       toast('Print recusado', rec.rejectNote, 'muted');
+      releasePrintQueue();
       return;
     }
     var analysis = null;
@@ -2478,40 +2491,58 @@
     } else {
       toast('Print enviado para conferência', 'O ADM vai revisar os dados inconclusivos. A imagem foi preservada.', 'muted');
     }
+    releasePrintQueue();
   }
 
   function submitPrintUpload(form) {
     if (!requireLogin('enviar o print da partida')) return;
-    if (!pendingPrint) {
-      toast('Nenhum print selecionado', 'Escolha a imagem do placar antes de enviar.', 'gold');
+    if (!pendingPrints.length) {
+      toast('Nenhum print selecionado', 'Escolha uma ou mais imagens do placar antes de enviar.', 'gold');
       return;
     }
-    var info = pendingPrint;
-    pendingPrint = null;
-    var rec = {
-      id: 'pm' + Date.now().toString(36) + Math.floor(Math.random() * 90 + 10),
-      at: Date.now(),
-      mine: true,
-      thumb: info.thumb,
-      imgW: info.w, imgH: info.h, bytes: info.bytes, fileName: info.name,
-      seed: info.seed,
-      imageSig: 'img-' + info.seed + '-' + info.bytes,
-      status: 'processing',
-      progress: 0,
-      stage: 'Preparando imagem',
-      analysis: null,
-      pointsTable: JSON.parse(JSON.stringify(D.matchPoints || {})),
-      fgRules: Object.assign({}, D.matchFg || {}),
-      fgAmount: 0,
-      fgClaimed: false
-    };
-    S.matchPrints.unshift(rec);
-    if (S.matchPrints.length > 12) S.matchPrints.length = 12;
+    var infos = pendingPrints.slice();
+    pendingPrints = [];
+    var created = [];
+    infos.forEach(function (info) {
+      var rec = {
+        id: 'pm' + Date.now().toString(36) + Math.floor(Math.random() * 900 + 100),
+        at: Date.now(),
+        mine: true,
+        thumb: info.thumb,
+        imgW: info.w, imgH: info.h, bytes: info.bytes, fileName: info.name,
+        seed: info.seed,
+        imageSig: 'img-' + info.seed + '-' + info.bytes,
+        status: 'processing',
+        progress: 0,
+        stage: 'Preparando imagem',
+        analysis: null,
+        pointsTable: JSON.parse(JSON.stringify(D.matchPoints || {})),
+        fgRules: Object.assign({}, D.matchFg || {}),
+        fgAmount: 0,
+        fgClaimed: false
+      };
+      S.matchPrints.unshift(rec);
+      while (S.matchPrints.length > 12) S.matchPrints.pop();
+      created.push({ id: rec.id, image: info.apiImage });
+    });
     save();
     closeModal();
     refresh();
-    toast('Print recebido!', 'A leitura roda em segundo plano. Você pode continuar usando o site.', 'neon');
-    startPrintAnalysis(rec.id, info.apiImage);
+    toast(infos.length > 1 ? 'Prints recebidos!' : 'Print recebido!', infos.length + ' imagem(ns) na fila de leitura em segundo plano. Você pode continuar usando o site.', 'neon');
+    created.forEach(function (c) { printQueue.push(c); });
+    pumpPrintQueue();
+  }
+
+  function pumpPrintQueue() {
+    if (printQueueBusy || !printQueue.length) return;
+    printQueueBusy = true;
+    var job = printQueue.shift();
+    startPrintAnalysis(job.id, job.image);
+  }
+
+  function releasePrintQueue() {
+    printQueueBusy = false;
+    pumpPrintQueue();
   }
 
   function matchFgState(m) {
@@ -5303,8 +5334,18 @@
         }
         renderHeaderBits(); renderNotifPanel(); renderRight();
         var href = el.dataset.route || '#/inicio';
+        var printId = el.dataset.print || '';
         closePanels();
         if (location.hash === href) refresh(); else location.hash = href;
+        if (printId) {
+          setTimeout(function () {
+            var det = document.querySelector('[data-print-detail="' + printId + '"]');
+            if (det) {
+              det.open = true;
+              if (det.scrollIntoView) det.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          }, 380);
+        }
         return 'keep';
       }
       case 'claim-bonus': claimBonus(); return;
@@ -5410,6 +5451,10 @@
       case 'claim-all-match-fg': claimAllMatchFg(); return;
       case 'reset-learning': resetLearning(); return;
       case 'clear-photo': applyPhotoPreview(el.dataset.photoClear, ''); return;
+      case 'remove-pending-print':
+        pendingPrints.splice(parseInt(el.dataset.index, 10), 1);
+        renderPendingPrints();
+        return;
       case 'add-product': openEditProductModal(null); return;
       case 'toggle-product': toggleAdmItem('product', el.dataset.id); return;
       case 'delete-product': deleteAdmItem('product', el.dataset.id); return;
@@ -5488,9 +5533,9 @@
         toast('Foto carregada', 'Pré-visualização atualizada. Salve o formulário para confirmar.', 'neon');
       });
     } else if (t.matches('[data-print-file]')) {
-      var pf = t.files && t.files[0];
+      var files = t.files ? Array.prototype.slice.call(t.files) : [];
       t.value = '';
-      if (pf) pickPrintFile(pf);
+      files.forEach(function (f) { pickPrintFile(f); });
     } else if (t.dataset.drawPreset) {
       var target = document.getElementById(t.dataset.drawPreset);
       if (target && t.value) target.value = t.value;
@@ -5850,8 +5895,8 @@
       if (!dz) return;
       e.preventDefault();
       dz.classList.remove('is-over');
-      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (f) pickPrintFile(f);
+      var files = e.dataTransfer && e.dataTransfer.files ? Array.prototype.slice.call(e.dataTransfer.files) : [];
+      files.forEach(function (f) { pickPrintFile(f); });
     });
     window.addEventListener('hashchange', function () { handleRouteChange(false); });
     window.addEventListener('resize', function () {
