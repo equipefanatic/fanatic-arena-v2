@@ -304,6 +304,37 @@
       'Bunker', 'Cracked', 'Piazza', 'Sub Base', 'Lighthouse', 'Training Camp'
     ],
 
+    /* ---------- Fotos dos mapas de Destruição (galeria da tela inicial) ---------- */
+    mapGallery: [
+      { name: 'Luxville (X-Mas)', img: 'assets/img/maps/luxville-x-mas.png' },
+      { name: 'Villa', img: 'assets/img/maps/villa.png' },
+      { name: 'Downtown', img: 'assets/img/maps/downtown.png' },
+      { name: 'Luxville', img: 'assets/img/maps/luxville.png' },
+      { name: 'Blowcity', img: 'assets/img/maps/blowcity.png' },
+      { name: 'Stormtube', img: 'assets/img/maps/stormtube.png' },
+      { name: 'Sentrybase', img: 'assets/img/maps/sentrybase.png' },
+      { name: 'SandStorm', img: 'assets/img/maps/sandstorm.png' },
+      { name: 'Shopping Center', img: 'assets/img/maps/shopping-center.png' },
+      { name: 'Outpost', img: 'assets/img/maps/outpost.png' },
+      { name: 'Hospital', img: 'assets/img/maps/hospital.png' },
+      { name: 'Midtown', img: 'assets/img/maps/midtown.png' },
+      { name: 'Cargoship', img: 'assets/img/maps/cargoship.png' },
+      { name: 'Airport', img: 'assets/img/maps/airport.png' },
+      { name: 'SafeHouse', img: 'assets/img/maps/safehouse.png' },
+      { name: 'FalluCity', img: 'assets/img/maps/fallucity.png' },
+      { name: 'Marine Wave', img: 'assets/img/maps/marine-wave.png' },
+      { name: 'Antiga Doca', img: 'assets/img/maps/antiga-doca.png' },
+      { name: 'Broken Alley', img: 'assets/img/maps/broken-alley.png' },
+      { name: 'Provence', img: 'assets/img/maps/provence.png' },
+      { name: 'Forte Santiago', img: 'assets/img/maps/forte-santiago.png' },
+      { name: 'Estrada', img: 'assets/img/maps/estrada.png' },
+      { name: 'Cemitério', img: 'assets/img/maps/cemiterio.png' },
+      { name: 'Midtown2', img: 'assets/img/maps/midtown2.png' },
+      { name: 'Gustav', img: 'assets/img/maps/gustav.png' },
+      { name: 'Fábrica de Alum', img: 'assets/img/maps/fabrica-de-alum.png' },
+      { name: 'Mansão Secreta', img: 'assets/img/maps/mansao-secreta.png' }
+    ],
+
     /* ---------- TAGs oficiais usadas para reconhecer a equipe FANATIC ---------- */
     matchTags: ['FANATIC', 'FNTC'],
 

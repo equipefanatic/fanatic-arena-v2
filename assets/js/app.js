@@ -18,6 +18,7 @@
   var STATE_VERSION = 2;
   var HOUR = 3600000;
   var DAY = 86400000;
+  var seasonResetJustNow = false;
 
   /* ==========================================================================
      BASE + EDITOR ADM
@@ -890,6 +891,7 @@
       rankingPeriod: 'season',
       rankingFull: false,
       admPrintPage: 0,
+      admPrintPendingPage: 0,
       session: null,
       accounts: {},
       profiles: {},
@@ -1015,13 +1017,9 @@
           merged.customRooms = [];
         }
         merged.matchPrints = Array.isArray(merged.matchPrints) ? merged.matchPrints.slice(0, 40) : [];
-        merged.matchPrints.forEach(function (m) {
-          if (m && m.status === 'processing') {
-            m.status = 'pending';
-            m.progress = 100;
-            m.statusNote = 'Análise interrompida ao recarregar • confira ou reenvie';
-          }
-        });
+        // Prints em análise continuam como "processing": a fila local (IndexedDB)
+        // é retomada após a página carregar. Sem imagem local, resumePrintQueue()
+        // marca o envio como interrompido para conferência do ADM.
         merged.learning = merged.learning && typeof merged.learning === 'object' ? merged.learning : { nickAliases: {} };
         if (!merged.learning.nickAliases || typeof merged.learning.nickAliases !== 'object') merged.learning.nickAliases = {};
         merged.seasonPayout = merged.seasonPayout && typeof merged.seasonPayout === 'object' ? merged.seasonPayout : null;
@@ -1382,6 +1380,57 @@
   /* ==========================================================================
      LAYOUT COMPARTILHADO — SIDEBAR DIREITA
      ========================================================================== */
+  /* Card lateral com o print em análise (miniatura + progresso + resultado).
+     Aparece só enquanto existe print sendo analisado e some ao terminar. */
+  function printLiveCardHtml() {
+    if (!isLoggedIn()) return '';
+    var mine = (S.matchPrints || []).filter(function (m) { return m && (m.owner || SELF_NICK) === SELF_NICK; });
+    var processing = mine.filter(function (m) { return m.status === 'processing'; });
+    if (!processing.length && !printQueue.length) return '';
+    var cur = null;
+    processing.forEach(function (m) { if (m.id === printCurrentId) cur = m; });
+    if (!cur) {
+      var ordered = processing.slice().sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
+      cur = ordered[0] || null;
+    }
+    var recent = mine.filter(function (m) {
+      var doneAt = m.reviewedAt || m.approvedAt || 0;
+      return m.status !== 'processing' && doneAt && Date.now() - doneAt < 10 * 60000;
+    }).sort(function (a, b) {
+      return ((b.reviewedAt || b.approvedAt) || 0) - ((a.reviewedAt || a.approvedAt) || 0);
+    }).slice(0, 3);
+
+    var results = recent.map(function (m) {
+      var f = (m.analysis && m.analysis.fields) || {};
+      var label = m.status === 'approved' ? 'Aprovada' : (m.status === 'rejected' ? 'Recusada' : 'Conferência');
+      var tone = m.status === 'approved' ? 'online' : (m.status === 'rejected' ? 'muted' : 'live');
+      var ic = m.status === 'approved' ? 'check-circle' : (m.status === 'rejected' ? 'x-circle' : 'clock');
+      var title = f.map ? esc(f.map) : 'Print ' + esc(String(m.id || '').slice(-4).toUpperCase());
+      if (f.scoreFanatic != null && f.scoreEnemy != null) title += ' ' + f.scoreFanatic + 'x' + f.scoreEnemy;
+      return '<div class="print-live__result">' +
+        '<span class="print-live__result-title">' + U.badge(label, tone, ic) + '<span>' + title + '</span></span>' +
+        (m.status === 'approved' && m.fgAmount > 0 ? '<span class="print-live__result-fg">+' + fmt(m.fgAmount) + ' FG</span>' : '') +
+      '</div>';
+    }).join('');
+
+    return '<section class="card print-live-card" aria-label="Prints em análise">' +
+      '<div class="print-live-card__head">' +
+        '<span class="print-live-card__title">' + icon('scan') + 'Prints em análise</span>' +
+        U.badge(Math.max(processing.length, printQueue.length) + ' na fila', 'gold', 'cpu') +
+      '</div>' +
+      (cur
+        ? '<div class="print-live-card__thumb">' + (cur.thumb ? '<img src="' + cur.thumb + '" alt="Print em análise">' : icon('image')) + '</div>' +
+          '<div class="print-live-card__name">' + esc(cur.fileName || ('Print ' + String(cur.id || '').slice(-4).toUpperCase())) + '</div>' +
+          '<div class="scan-bar">' +
+            '<span class="scan-bar__txt" data-print-card-txt="' + esc(cur.id) + '">' + Math.round(cur.progress || 0) + '%</span>' +
+            '<span style="flex:1" data-print-card-bar="' + esc(cur.id) + '">' + U.progress(Math.max(3, cur.progress || 3), { sm: true }) + '</span>' +
+          '</div>' +
+          '<div class="print-live-card__stage" data-print-card-stage="' + esc(cur.id) + '">' + esc(cur.stage || 'Preparando imagem') + '</div>'
+        : '') +
+      (results ? '<div class="print-live-card__results"><span class="print-live-card__label">Resultado</span>' + results + '</div>' : '') +
+    '</section>';
+  }
+
   function renderRight() {
     var logged = isLoggedIn();
     var active = H.goldActive(S);
@@ -1490,7 +1539,7 @@
         '<div class="goal-card__foot"><span>' + fmt(clanState.xp) + ' XP' + (clanLv.next != null ? ' • faltam ' + fmt(clanLv.toNext) : '') + '</span><span>' + (clanState.rank ? 'TOP ' + clanState.rank : icon('rocket')) + '</span></div>' +
       '</section>';
 
-    document.getElementById('rightSidebar').innerHTML = goalCard + (logged ? notifs : '') + ev + (logged ? doubleCard + pointsCard : '');
+    document.getElementById('rightSidebar').innerHTML = printLiveCardHtml() + goalCard + (logged ? notifs : '') + ev + (logged ? doubleCard + pointsCard : '');
   }
 
   function fmtRemaining(ms) {
@@ -2064,7 +2113,59 @@
   var printQueue = [];
   var printQueueBusy = false;
   var printJobs = {};
+  var printQueueResumed = false;
+  var printCurrentId = null;
   var searchDebounce = null;
+
+  /* ---------- Fila de análise persistente (IndexedDB) ----------
+     As imagens em alta resolução usadas pela IA não cabem no localStorage.
+     Guardamos cada trabalho (id do print + imagem) no IndexedDB do próprio
+     navegador e apagamos quando a análise termina. Ao recarregar a página a
+     fila é retomada de onde parou. */
+  var PRINT_QUEUE_DB = 'fanaticArenaPrintQueue';
+  var PRINT_QUEUE_STORE = 'jobs';
+  var printQueueDb = null;
+
+  function pqOpen(cb) {
+    if (printQueueDb) return cb(printQueueDb);
+    if (!window.indexedDB) return cb(null);
+    var req;
+    try { req = window.indexedDB.open(PRINT_QUEUE_DB, 1); } catch (e) { return cb(null); }
+    req.onupgradeneeded = function () {
+      var db = req.result;
+      if (!db.objectStoreNames.contains(PRINT_QUEUE_STORE)) db.createObjectStore(PRINT_QUEUE_STORE, { keyPath: 'id' });
+    };
+    req.onsuccess = function () { printQueueDb = req.result; cb(printQueueDb); };
+    req.onerror = function () { cb(null); };
+    req.onblocked = function () { cb(null); };
+  }
+
+  function pqPut(job) {
+    if (!job || !job.id || !job.image) return;
+    pqOpen(function (db) {
+      if (!db) return;
+      try { db.transaction(PRINT_QUEUE_STORE, 'readwrite').objectStore(PRINT_QUEUE_STORE).put({ id: job.id, image: job.image, at: job.at || Date.now() }); } catch (e) { }
+    });
+  }
+
+  function pqDelete(id) {
+    if (!id) return;
+    pqOpen(function (db) {
+      if (!db) return;
+      try { db.transaction(PRINT_QUEUE_STORE, 'readwrite').objectStore(PRINT_QUEUE_STORE)['delete'](id); } catch (e) { }
+    });
+  }
+
+  function pqAll(cb) {
+    pqOpen(function (db) {
+      if (!db) return cb([]);
+      try {
+        var req = db.transaction(PRINT_QUEUE_STORE, 'readonly').objectStore(PRINT_QUEUE_STORE).getAll();
+        req.onsuccess = function () { cb(Array.isArray(req.result) ? req.result : []); };
+        req.onerror = function () { cb([]); };
+      } catch (e) { cb([]); }
+    });
+  }
 
   function hashSeed(str) {
     var h = 2166136261;
@@ -2361,8 +2462,10 @@
   }
 
   function applyPrintAwards(rec) {
+    if (rec.awarded) return rec.awards || [];
     var awards = printAwardsFor(rec);
     rec.awards = awards;
+    rec.awarded = true;
     var win = rec.analysis && rec.analysis.fields && rec.analysis.fields.result === 'win';
     awards.forEach(function (w) {
       var cur = getMember(w.nick) || (isDirectoryOnlyPlayer(w.nick) ? {
@@ -2606,6 +2709,12 @@
       if (txt) txt.textContent = Math.round(m.progress) + '%';
       var bar = document.querySelector('[data-print-progress-bar="' + id + '"]');
       if (bar) bar.innerHTML = U.progress(Math.max(3, m.progress), { sm: true });
+      var cardTxt = document.querySelector('[data-print-card-txt="' + id + '"]');
+      if (cardTxt) cardTxt.textContent = Math.round(m.progress) + '%';
+      var cardBar = document.querySelector('[data-print-card-bar="' + id + '"]');
+      if (cardBar) cardBar.innerHTML = U.progress(Math.max(3, m.progress), { sm: true });
+      var cardStage = document.querySelector('[data-print-card-stage="' + id + '"]');
+      if (cardStage && m.stage) cardStage.textContent = m.stage;
       if (m.progress >= 100) {
         clearInterval(printJobs[id]);
         delete printJobs[id];
@@ -2674,8 +2783,12 @@
   }
 
   function finishPrintAnalysis(id, srv) {
+    pqDelete(id);
+    unmarkLocalPrint(id);
     var rec = findPrint(id);
     if (!rec) return;
+    // Já decidido (ex.: duas chamadas ao mesmo tempo): não pontua duas vezes.
+    if (rec.status !== 'processing') return;
     if (srv && srv.duplicate) {
       rec.progress = 100;
       rec.status = 'rejected';
@@ -2796,6 +2909,8 @@
       };
       S.matchPrints.unshift(rec);
       trimPrintList();
+      markLocalPrint(rec.id);
+      if (info.apiImage) pqPut({ id: rec.id, image: info.apiImage, at: rec.at });
       created.push({ id: rec.id, image: info.apiImage });
     });
     adminLog(SELF_NICK + ' enviou ' + infos.length + ' print' + (infos.length > 1 ? 's' : '') + ' de partida para ' + (infos.length > 1 ? 'análise' : 'a análise') + '.', 'INFO', 'neon');
@@ -2820,16 +2935,90 @@
     }
   }
 
+  /* ---------- Fila local de análise (persistida no navegador) ---------- */
+  var LOCAL_PRINT_IDS_KEY = 'fanaticArenaV2.localPrintIds';
+
+  function localPrintIds() {
+    try {
+      var list = JSON.parse(localStorage.getItem(LOCAL_PRINT_IDS_KEY) || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch (e) { return []; }
+  }
+  function setLocalPrintIds(list) {
+    try { localStorage.setItem(LOCAL_PRINT_IDS_KEY, JSON.stringify((list || []).slice(0, 80))); } catch (e) { }
+  }
+  function markLocalPrint(id) {
+    var list = localPrintIds();
+    if (list.indexOf(id) === -1) { list.push(id); setLocalPrintIds(list); }
+  }
+  function unmarkLocalPrint(id) {
+    var list = localPrintIds();
+    var i = list.indexOf(id);
+    if (i !== -1) { list.splice(i, 1); setLocalPrintIds(list); }
+  }
+
+  function enqueuePrintJob(job) {
+    if (!job || !job.id || !job.image) return;
+    if (printJobs[job.id]) return;
+    if (printQueue.some(function (q) { return q.id === job.id; })) return;
+    printQueue.push(job);
+  }
+
   function pumpPrintQueue() {
     if (printQueueBusy || !printQueue.length) return;
     printQueueBusy = true;
     var job = printQueue.shift();
+    printCurrentId = job.id;
+    // O card lateral acompanha o print que está sendo analisado.
+    try { renderRight(); } catch (eCard) { }
     startPrintAnalysis(job.id, job.image);
   }
 
   function releasePrintQueue() {
     printQueueBusy = false;
     pumpPrintQueue();
+  }
+
+  /* Retoma a fila depois de recarregar a página: os prints em análise são
+     reenfileirados com a imagem guardada no IndexedDB. Só marca como
+     interrompido quando a imagem não existe mais neste navegador. */
+  function resumePrintQueue() {
+    if (printQueueResumed || !isLoggedIn()) return;
+    printQueueResumed = true;
+    pqAll(function (jobs) {
+      var byId = {};
+      jobs.forEach(function (j) { if (j && j.id && j.image) byId[j.id] = j; });
+      var localIds = localPrintIds();
+      var keptIds = [];
+      var changed = false;
+      (S.matchPrints || []).forEach(function (m) {
+        if (!m || !m.id) return;
+        var isMine = (m.owner || SELF_NICK) === SELF_NICK;
+        if (m.status !== 'processing') {
+          if (byId[m.id]) { pqDelete(m.id); delete byId[m.id]; }
+          if (localIds.indexOf(m.id) !== -1) unmarkLocalPrint(m.id);
+          return;
+        }
+        if (!isMine) return;
+        var job = byId[m.id];
+        if (job) {
+          enqueuePrintJob({ id: m.id, image: job.image, at: job.at });
+          keptIds.push(m.id);
+          delete byId[m.id];
+        } else if (localIds.indexOf(m.id) !== -1) {
+          m.status = 'pending';
+          m.progress = 100;
+          m.statusNote = 'Análise interrompida ao recarregar • confira ou reenvie';
+          unmarkLocalPrint(m.id);
+          changed = true;
+        }
+      });
+      Object.keys(byId).forEach(function (id) { pqDelete(id); });
+      setLocalPrintIds(localIds.filter(function (id) { return keptIds.indexOf(id) !== -1; }));
+      if (changed) save();
+      pumpPrintQueue();
+      try { renderRight(); } catch (eCard) { }
+    });
   }
 
   function matchFgState(m) {
@@ -2893,6 +3082,8 @@
         '<p class="txt-sm muted">Depois disso a mesma foto pode ser enviada novamente.</p>',
       onConfirm: function () {
         if (m.serverSig && apiEnabled()) window.FANATIC_API.forgetPrint(m.serverSig).catch(function () { });
+        pqDelete(id);
+        unmarkLocalPrint(id);
         S.matchPrints = (S.matchPrints || []).filter(function (x) { return x.id !== id; });
         save();
         applyAdminData();
@@ -3096,6 +3287,7 @@
         }
         m.credited = {};
         m.awards = [];
+        m.awarded = false;
         m.fgAmount = 0;
         m.fgClaimed = false;
         m.fgCredited = false;
@@ -3632,6 +3824,7 @@
       closeModal();
       applyAdminData();
       refresh();
+      resumePrintQueue();
       toast('Bem-vindo!', 'Sessão iniciada como ' + nick + '. Seus dados foram carregados.', 'neon');
     });
   }
@@ -3655,30 +3848,60 @@
 
   function applySharedSite(data) {
     if (!data || typeof data !== 'object') return;
+    var localPrints = Array.isArray(S.matchPrints) ? S.matchPrints.slice() : [];
     SHARED_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
+    // Rede lenta/recarga imediata: preserva os prints do próprio membro que
+    // estão em análise localmente (ou que já terminaram antes do envio ao servidor).
+    if (isLoggedIn() && Array.isArray(S.matchPrints)) {
+      var serverList = S.matchPrints.slice();
+      var byId = {};
+      serverList.forEach(function (p) { if (p && p.id) byId[p.id] = p; });
+      localPrints.forEach(function (lp) {
+        if (!lp || !lp.id) return;
+        if ((lp.owner || SELF_NICK) !== SELF_NICK) return;
+        var sp = byId[lp.id];
+        if (!sp) {
+          if (lp.status === 'processing') {
+            serverList.push(lp);
+            byId[lp.id] = lp;
+          }
+          return;
+        }
+        // Cópia do servidor ainda "processing": a local é mais nova (progresso,
+        // resultado ou fila retomada) e vale para os prints do próprio membro.
+        if (sp.status === 'processing') {
+          var idx = serverList.indexOf(sp);
+          if (idx !== -1) serverList[idx] = lp;
+          byId[lp.id] = lp;
+        }
+      });
+      S.matchPrints = serverList;
+    }
     sanitizeOrdersFor(S);
     S.ownedItems = cleanOwnedItems(S.ownedItems);
     sharedSavedHash = sharedHashNow();
   }
 
   function loadSharedSite() {
-    if (!apiEnabled()) return;
-    fetch('/api/site', { credentials: 'same-origin', cache: 'no-store' })
+    if (!apiEnabled()) return Promise.resolve();
+    return fetch('/api/site', { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (out) {
-        if (!out || !out.ok) return;
+        if (!out || !out.ok) { applyAdminData(); refresh(); return; }
         sharedVersion = out.updatedAt || null;
         var data = out.data || {};
         if (!Object.keys(data).length) {
           // Primeira vez: publica o que está neste navegador (só o Master consegue).
           if (isLoggedIn()) { sharedSavedHash = 'seed'; saveSharedSite(); }
+          applyAdminData();
+          refresh();
           return;
         }
         applySharedSite(data);
         if (autoCreditOwnPrints()) save();
         applyAdminData();
         refresh();
-      }).catch(function () { });
+      }).catch(function () { try { applyAdminData(); refresh(); } catch (e) {} });
   }
 
   function pollSharedSite() {
@@ -3749,7 +3972,7 @@
             if (list[idx].status === 'approved') return;
             list.splice(idx, 1);
           }
-          applyPrintAwards(k);
+          if (!k.awarded) applyPrintAwards(k);
           k.status = 'approved';
           k.statusNote = 'Aprovada automaticamente';
           k.autoPending = true;
@@ -6308,6 +6531,10 @@
         S.admPrintPage = Math.max(0, parseInt(el.dataset.page, 10) || 0);
         save(); refresh();
         return;
+      case 'adm-print-pending-page':
+        S.admPrintPendingPage = Math.max(0, parseInt(el.dataset.page, 10) || 0);
+        save(); refresh();
+        return;
       case 'approve-print': approvePrintQuick(el.dataset.id); return;
       case 'reject-print': askRejectPrint(el.dataset.id); return;
       case 'revoke-print': revokePrint(el.dataset.id); return;
@@ -6728,6 +6955,9 @@
 
   /* Print travado em "processando" (fila interrompida) volta para pendente. */
   function healStalePrints() {
+    // Enquanto a fila persistida não foi retomada, não decide nada: a imagem
+    // pode estar no IndexedDB e a análise continua após o carregamento.
+    if (!printQueueResumed && isLoggedIn()) return;
     var now = Date.now();
     var changed = false;
     (S.matchPrints || []).forEach(function (m) {
@@ -6814,7 +7044,15 @@
     route = currentRoute();
     applyAdminData();
     route = currentRoute();
-    refresh(true);
+    if (!apiEnabled()) {
+      refresh(true);
+      // Fila de análise de prints: retoma o que ficou em andamento antes de recarregar.
+      resumePrintQueue();
+    } else {
+      // Evita flicker (pontos locais/base -> pontos do servidor): renderiza após sync.
+      var _view = document.getElementById('view');
+      if (_view) _view.innerHTML = '<div class="muted" style="padding:28px 8px;text-align:center">Carregando...</div>';
+    }
     document.title = TITLES[route] + ' — FANATIC Arena 2.0';
     tick();
     setInterval(tick, 1000);
@@ -6841,7 +7079,9 @@
           save();
           refresh();
         }
-        loadSharedSite();
+        return loadSharedSite();
+      }).then(function () {
+        resumePrintQueue();
       });
       window.FANATIC_API.players().then(function (out) {
         S.remotePhotos = {};

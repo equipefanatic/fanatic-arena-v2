@@ -128,6 +128,18 @@
     String(name || '').split('').forEach(function (ch) { h = (h * 31 + ch.charCodeAt(0)) % 360; });
     return h;
   }
+  /* Foto oficial do mapa (galeria salva em data.js), quando existir. */
+  function mapArt(name) {
+    var gallery = D.mapGallery || [];
+    var want = String(name || '').trim().toLowerCase();
+    var norm = function (v) {
+      return String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    };
+    var hit = gallery.filter(function (m) { return String(m.name).toLowerCase() === want; })[0];
+    if (!hit) hit = gallery.filter(function (m) { return norm(m.name) === norm(name) && norm(m.name).indexOf('x mas') === -1; })[0];
+    if (!hit) hit = gallery.filter(function (m) { return norm(m.name) === norm(name); })[0];
+    return hit ? hit.img : '';
+  }
   function mapSummary(S) {
     var out = {};
     (S.matchPrints || []).forEach(function (m) {
@@ -241,13 +253,24 @@
       '</article>';
 
     var mapList = mapSummary(S);
+    var gallery = D.mapGallery || [];
+    var mapGalleryCard =
+      '<div class="map-gallery-block">' +
+        '<div class="map-gallery__head"><span class="map-gallery__label">' + icon('image') + 'Mapas de Destruição</span>' + U.badge(gallery.length + ' mapas', 'muted') + '</div>' +
+        '<div class="map-gallery">' + gallery.map(function (g) {
+          return '<figure class="map-gallery__item">' +
+            '<img src="' + g.img + '" alt="Mapa ' + esc(g.name) + '" width="156" height="78" loading="lazy">' +
+            '<figcaption>' + esc(g.name) + '</figcaption>' +
+          '</figure>';
+        }).join('') + '</div>' +
+      '</div>';
     var latest =
       '<article class="card anim-in" style="--i:4">' +
         cardHead('Mapas', 'map-pin', mapList.length ? { right: U.badge(mapList.length + ' mapa' + (mapList.length === 1 ? '' : 's'), 'muted') } : {}) +
         (mapList.length
           ? '<div class="map-list">' + mapList.slice(0, 5).map(function (o) {
               return '<button class="map-line" type="button" data-action="open-map" data-map="' + esc(o.map) + '">' +
-                '<span class="map-thumb map-thumb--lg" style="--h:' + mapHue(o.map) + '" aria-hidden="true"><span>' + esc(mapInitials(o.map)) + '</span></span>' +
+                '<span class="map-thumb map-thumb--lg' + (mapArt(o.map) ? ' map-thumb--photo' : '') + '" style="--h:' + mapHue(o.map) + '" aria-hidden="true">' + (mapArt(o.map) ? '<img src="' + esc(mapArt(o.map)) + '" alt="">' : '<span>' + esc(mapInitials(o.map)) + '</span>') + '</span>' +
                 '<span class="map-line__body">' +
                   '<span class="map-line__title">' + esc(o.map) + '</span>' +
                   '<span class="map-line__sub"><span class="map-line__j">J: ' + o.matches + '</span><span class="map-line__w">V: ' + o.wins + '</span><span class="map-line__l">D: ' + o.losses + '</span></span>' +
@@ -259,6 +282,7 @@
               '</button>';
             }).join('') + '</div>'
           : '<div class="empty">' + icon('scan') + '<strong>Nenhuma partida aprovada ainda</strong><span>Envie o print da partida pela Temporada: o mapa, as vitórias/derrotas e o Top 1 aparecem aqui.</span><a class="btn btn--primary btn--sm" style="margin-top:8px" href="#/temporada">' + icon('upload') + 'Enviar print</a></div>') +
+        mapGalleryCard +
       '</article>';
 
     var ranking =
@@ -2028,8 +2052,19 @@
       var approvedCount = prints.filter(function (m) { return m.status === 'approved'; }).length;
       var rejectedCount = prints.filter(function (m) { return m.status === 'rejected'; }).length;
 
-      var pendingList = '<div class="print-list">' + pending.map(function (m) { return printRowHtml(m, true); }).join('') +
-        (pending.length ? '' : '<div class="empty">' + icon('check-circle') + '<strong>Nenhuma partida aguardando conferência</strong><span>Prints aprovados automaticamente não precisam de revisão.</span></div>') + '</div>';
+      var pendPerPage = 10;
+      var pendTotalPages = Math.max(1, Math.ceil(pending.length / pendPerPage));
+      var pendPage = Math.min(Math.max(0, Number(S.admPrintPendingPage) || 0), pendTotalPages - 1);
+      var pendItems = pending.slice(pendPage * pendPerPage, pendPage * pendPerPage + pendPerPage);
+      var pendingList = '<div class="print-list">' + pendItems.map(function (m) { return printRowHtml(m, true); }).join('') +
+        (pending.length ? '' : '<div class="empty">' + icon('check-circle') + '<strong>Nenhuma partida aguardando conferência</strong><span>Prints aprovados automaticamente não precisam de revisão.</span></div>') + '</div>' +
+        (pending.length > pendPerPage
+          ? '<div class="draw-pager">' +
+              '<button class="btn btn--secondary btn--sm" type="button" data-action="adm-print-pending-page" data-page="' + (pendPage - 1) + '"' + (pendPage <= 0 ? ' disabled' : '') + '>‹ Anterior</button>' +
+              '<span class="txt-sm muted">Página ' + (pendPage + 1) + ' de ' + pendTotalPages + ' • ' + pending.length + ' pendentes</span>' +
+              '<button class="btn btn--secondary btn--sm" type="button" data-action="adm-print-pending-page" data-page="' + (pendPage + 1) + '"' + (pendPage >= pendTotalPages - 1 ? ' disabled' : '') + '>Próxima ›</button>' +
+            '</div>'
+          : '');
 
       var allPrints = prints.filter(function (m) { return m.status !== 'pending'; });
       var perPage = 10;
