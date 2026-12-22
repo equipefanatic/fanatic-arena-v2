@@ -4855,6 +4855,12 @@ function openPrintImageModal(id) {
   }
 
 
+  function fmtDateTime(ts) {
+    var d = new Date(Number(ts) || Date.now());
+    if (isNaN(d.getTime())) return '-';
+    return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  }
+
   function openMemberHistory(nick) {
     nick = String(nick || '').trim();
     if (!nick) return;
@@ -4873,17 +4879,19 @@ function openPrintImageModal(id) {
     var rank = rankRow ? rankRow.rank : ((member && member.rank) || '-');
     var role = (member && member.role) || dir.tag || 'Membro';
 
+    function printNick(p) { return (p && (p.matchedNick || p.nick || p.name)) || ''; }
+    function printPlayers(m) { return (m.analysis && m.analysis.players) || m.players || []; }
     var approved = (S.matchPrints || []).filter(function (m) {
       if (!m || m.status !== 'approved') return false;
       if ((m.owner || '') === nick) return true;
-      var pls = (m.analysis && m.analysis.players) || m.players || [];
-      return pls.some(function (p) { return p && p.nick === nick; });
+      if (printPlayers(m).some(function (p) { return printNick(p) === nick; })) return true;
+      return (m.awards || []).some(function (a) { return a && a.nick === nick; });
     }).sort(function (a,b){ return (b.approvedAt||b.at||0)-(a.approvedAt||a.at||0); });
 
     var posCounts = {1:0,2:0,3:0,4:0,5:0,6:0,7:0,8:0};
     approved.forEach(function (m) {
-      var pls = (m.analysis && m.analysis.players) || m.players || [];
-      var me = pls.filter(function (p) { return p && p.nick === nick; })[0];
+      var pls = printPlayers(m);
+      var me = pls.filter(function (p) { return printNick(p) === nick; })[0];
       if (me && me.order >= 1 && me.order <= 8) posCounts[me.order]++;
     });
 
@@ -4898,7 +4906,7 @@ function openPrintImageModal(id) {
       var pts = 0, fgGain = 0;
       awards.forEach(function (x) { if (x.type === 'points') pts += Number(x.amount)||0; if (x.type === 'fg') fgGain += Number(x.amount)||0; });
       var score = (f.scoreFanatic != null && f.scoreEnemy != null) ? (f.scoreFanatic + 'x' + f.scoreEnemy) : (m.scoreFanatic != null && m.scoreEnemy != null ? (m.scoreFanatic + 'x' + m.scoreEnemy) : '—');
-      var when = U.fmtDateTime(m.approvedAt || m.at);
+      var when = fmtDateTime(m.approvedAt || m.at);
       var result = (f.result || m.result) === 'win' ? 'Vitória' : ((f.result || m.result) === 'loss' ? 'Derrota' : '—');
       var resCls = (f.result || m.result) === 'win' ? 'rank-win' : ((f.result || m.result) === 'loss' ? 'rank-loss' : '');
       return '<div class="mh-match">' +
