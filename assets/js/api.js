@@ -38,6 +38,7 @@
     putState: function (data) { return call('/api/state', { method: 'PUT', body: { data: data } }); },
     players: function () { return call('/api/players'); },
     auxMembers: function () { return call('/api/auxiliar/members'); },
+    auxSend: function (nick, fg, spins) { return call('/api/auxiliar/members', { method: 'POST', body: { nick: nick, fg: fg, spins: spins } }); },
     changePassword: function (nick, newPassword) { return call('/api/auth/password', { method: 'POST', body: { nick: nick, newPassword: newPassword } }); },
     analyzePrint: function (image) { return call('/api/print/analyze', { method: 'POST', body: { image: image } }); },
     forgetPrint: function (sig) { return call('/api/print/forget', { method: 'POST', body: { sig: sig } }); }

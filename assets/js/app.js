@@ -4249,6 +4249,27 @@
     }
     var m = getMember(target);
     if (!m) return;
+    if (apiEnabled()) {
+      window.FANATIC_API.auxSend(target, fg, spins).then(function (r) {
+        if (r && r.wallet) S.auxWallets[me] = r.wallet;
+        if (r && r.target) {
+          var ovS = Object.assign({}, S.adminData.members[target] || {});
+          ovS.fg = r.target.fg;
+          ovS.bonusSpins = r.target.spins;
+          S.adminData.members[target] = ovS;
+        }
+        S.auxGrants.unshift({ from: me, to: target, fg: fg, spins: spins, at: Date.now() });
+        adminLog('Auxiliar ' + me + ' enviou ' + fmt(fg) + ' FG e ' + fmt(spins) + ' giro(s) para ' + target + '.', 'GOLD', 'gold');
+        save();
+        closeModal();
+        applyAdminData();
+        refresh();
+        toast('Enviado!', (fg ? fmt(fg) + ' FG ' : '') + (spins ? fmt(spins) + ' giro(s) ' : '') + 'para ' + target + '.', 'gold');
+      }).catch(function (e) {
+        toast('Não foi possível enviar', e.message || 'Tente novamente.', 'gold');
+      });
+      return;
+    }
     wallet.fg = Math.max(0, wallet.fg - fg);
     wallet.spins = Math.max(0, wallet.spins - spins);
     var ov = Object.assign({}, S.adminData.members[target] || {});
