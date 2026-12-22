@@ -525,8 +525,9 @@
     D.matchFg.loss = Math.max(0, Number(D.matchFg.loss) || 0);
     D.matchFg.windowMin = Math.max(1, toInt(D.matchFg.windowMin, 60, 1));
 
-    /* ---------- Seções do site (abas que o Master pode desativar) ---------- */
-    D.sections = { brasileirao: !(A.sections && A.sections.brasileirao === false) };
+    /* ---------- Seções do site (abas que o Master pode desativar) ----------
+       Padrão: Brasileirão desativado; o ADM pode reativar quando quiser. */
+    D.sections = { brasileirao: !!(A.sections && A.sections.brasileirao === true) };
 
     D.season = Object.assign({}, BASE.season, A.season || {});
     D.season.prizePool = Math.max(0, toInt(D.season.prizePool, BASE.season.prizePool, 0));
