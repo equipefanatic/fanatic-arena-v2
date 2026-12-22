@@ -488,6 +488,56 @@
     '</section>';
   }
 
+  function myPerformanceCard(S) {
+    if (!(S.session && S.session.nick)) {
+      return '<article class="card perf-card anim-in" style="--i:7">' +
+        cardHead('Seu desempenho', 'user', { right: U.badge('Entre para acompanhar', 'muted') }) +
+        '<div class="empty">' + icon('user') + '<strong>Acompanhe sua evolução na temporada</strong><span>Entre na sua conta para ver posição, pontos, aproveitamento e seus últimos resultados.</span><button class="btn btn--primary btn--sm" type="button" data-action="login-required" data-feature="acompanhar seu desempenho" style="margin-top:8px">' + icon('user') + 'Entrar</button></div>' +
+      '</article>';
+    }
+    var nick = sessionNick(S);
+    var row = (D.ranking || []).filter(function (r) { return r.nick === nick; })[0] || {};
+    var member = memberInfo(nick) || {};
+    var wins = Number(member.wins) || 0;
+    var losses = Number(member.losses) || 0;
+    var matches = wins + losses;
+    var wr = matches ? Math.round((wins / matches) * 100) : 0;
+    var rank = row.rank || member.rank || '-';
+    var pts = row.points != null ? row.points : (member.points || 0);
+    var above = (row && row.rank > 1) ? (D.ranking || []).filter(function (r) { return r.rank === row.rank - 1; })[0] : null;
+    var gap = above ? Math.max(0, (Number(above.points) || 0) - (Number(pts) || 0)) : null;
+    var myApproved = (S.matchPrints || []).filter(function (m) {
+      if (!m || m.status !== 'approved') return false;
+      if ((m.owner || '') === nick) return true;
+      return (m.awards || []).some(function (a) { return a && a.nick === nick; });
+    }).sort(function (a, b) { return (b.approvedAt || b.at || 0) - (a.approvedAt || a.at || 0); }).slice(0, 5);
+    var formDots = myApproved.length
+      ? '<div class="perf-form">' + myApproved.slice().reverse().map(function (m) {
+          var f = (m.analysis && m.analysis.fields) || {};
+          var cls = f.result === 'win' ? 'is-win' : (f.result === 'loss' ? 'is-loss' : '');
+          var lbl = f.result === 'win' ? 'Vitória' : (f.result === 'loss' ? 'Derrota' : 'Partida');
+          return '<span class="perf-dot ' + cls + '" title="' + lbl + (f.map ? ' • ' + esc(f.map) : '') + '"></span>';
+        }).join('') + '<span class="perf-form__lbl">Últimos ' + myApproved.length + ' resultado' + (myApproved.length === 1 ? '' : 's') + '</span></div>'
+      : '<div class="perf-form"><span class="perf-form__lbl">Sem partidas aprovadas ainda</span></div>';
+    return '<article class="card perf-card anim-in" style="--i:7">' +
+      cardHead('Seu desempenho', 'user', { right: U.badge('#' + esc(String(rank)) + ' no ranking', 'gold', 'medal') }) +
+      '<div class="perf-grid">' +
+        '<div class="perf-stat"><span class="perf-stat__l">' + icon('medal') + 'Posição</span><strong class="perf-stat__v gold-value">#' + esc(String(rank)) + '</strong></div>' +
+        '<div class="perf-stat"><span class="perf-stat__l">' + icon('target') + 'Pontos</span><strong class="perf-stat__v">' + U.fmt(pts) + '</strong></div>' +
+        '<div class="perf-stat"><span class="perf-stat__l">' + icon('trending-up') + 'Aproveitamento</span><strong class="perf-stat__v">' + wr + '%</strong></div>' +
+        '<div class="perf-stat"><span class="perf-stat__l">' + icon('gamepad') + 'Partidas</span><strong class="perf-stat__v">' + U.fmt(matches) + '</strong></div>' +
+      '</div>' +
+      (above && gap != null
+        ? '<div class="mh-goal"><div class="progress-head"><span>Distância para o #' + above.rank + ' (' + esc(above.nick) + ')</span><strong>' + U.fmt(gap) + ' pts</strong></div>' + U.progress(Math.max(4, Math.min(100, ((Number(pts) || 0) / Math.max(1, Number(above.points) || 1)) * 100)), { sm: true }) + '</div>'
+        : (row && row.rank === 1 ? '<div class="mh-goal mh-goal--top">' + icon('crown') + '<span>Você é o líder da temporada!</span></div>' : '')) +
+      formDots +
+      '<div class="onboarding-actions">' +
+        '<button class="btn btn--secondary btn--sm" type="button" data-action="open-member" data-nick="' + esc(nick) + '">' + icon('user') + 'Ver meu perfil</button>' +
+        '<a class="btn btn--primary btn--sm" href="#/temporada">' + icon('upload') + 'Enviar print</a>' +
+      '</div>' +
+    '</article>';
+  }
+
   function viewHome(S) {
     var pct = seasonPercent(S);
     var top3 = D.ranking.slice(0, 3);
@@ -582,16 +632,12 @@
       '</article>';
 
     var missionCardHtml = missionCard(S);
-    var feedCard =
-      '<article class="card anim-in" style="--i:7">' +
-        cardHead('Aconteceu na arena', 'history', { link: { label: 'Ver temporada', href: '#/temporada' } }) +
-        activityFeed(S) +
-      '</article>';
+    var performanceCard = myPerformanceCard(S);
 
     return hero + homeEvents(S) + onboardingCard(S) + shortcuts + highlightsCard(S) +
       '<div class="home-mid">' + seasonCard + podiumCard + '</div>' +
       '<div class="grid grid--2">' + latest + ranking + '</div>' +
-      (missionCardHtml ? '<div class="grid grid--2 home-missions-row">' + missionCardHtml + feedCard + '</div>' : '<div class="home-recent-wrap">' + feedCard + '</div>');
+      (missionCardHtml ? '<div class="grid grid--2 home-missions-row">' + missionCardHtml + performanceCard + '</div>' : '<div class="home-recent-wrap">' + performanceCard + '</div>');
   }
 
   /* ==========================================================================
