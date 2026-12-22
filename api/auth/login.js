@@ -1,5 +1,5 @@
 'use strict';
-const { db } = require('../../server/lib/db');
+const { sql } = require('../../server/lib/db');
 const { send, fail, readBody, allowMethods } = require('../../server/lib/http');
 const auth = require('../../server/lib/auth');
 
@@ -12,7 +12,6 @@ module.exports = async function handler(req, res) {
     if (!nick || !password) return fail(res, 400, 'Informe ID e senha');
 
     const key = auth.nickKey(nick);
-    const sql = db();
     const rows = await sql`
       select a.id, a.role, a.pass_salt, a.pass_hash, p.id as player_id, p.nick
       from players p join accounts a on a.player_id = p.id

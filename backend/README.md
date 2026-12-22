@@ -14,7 +14,7 @@ api/
   state.js        GET/PUT /api/state        (dados da conta logada)
   players.js      GET  /api/players         (perfis públicos: nick + foto)
 server/lib/
-  db.js           cliente do banco (DATABASE_URL)
+  db.js           cliente do banco (pg / DATABASE_URL ou POSTGRES_URL)
   auth.js         scrypt + salt, sessões por cookie HttpOnly, chave de nick
   http.js         helpers de resposta/corpo
 backend/schema.sql
@@ -22,19 +22,16 @@ backend/schema.sql
 
 ## Como configurar
 
-1. Crie um banco Postgres (no Vercel: **Storage → Create Database → Postgres/Neon**).
-2. Copie a string de conexão e configure no projeto:
-   - No Vercel: **Settings → Environment Variables** → `DATABASE_URL` = a string do banco.
-3. Rode o schema no banco (SQL Editor do Neon/Supabase ou `psql`):
-   ```
-   psql "$DATABASE_URL" -f backend/schema.sql
-   ```
-4. Publique (push na `main`). O Vercel instala `@neondatabase/serverless` e expõe as funções em `/api/...`.
-5. Ligue a API no front: em `index.html`, mude
+1. **Banco:** conecte o Supabase (ou Neon/Vercel Postgres) ao projeto no Vercel. A integração do Supabase injeta as variáveis `POSTGRES_URL`, `POSTGRES_PRISMA_URL` etc. automaticamente.
+2. **Schema:** abra o **SQL Editor do Supabase** e rode o conteúdo de `backend/schema.sql` (cria jogadores, contas, sessões, estado e extrato).
+3. **Publique** (push na `main`). O Vercel instala o `pg` e expõe as funções em `/api/...`.
+4. **Ligue a API no front:** em `index.html`, mude
    ```html
    window.FANATIC_API_ENABLED = false;
    ```
    para `true` e publique de novo.
+
+> Se o banco estiver em outro provedor, basta definir `DATABASE_URL` (string de conexão Postgres) nas variáveis de ambiente do Vercel.
 
 ## Segurança
 

@@ -1,12 +1,11 @@
 'use strict';
-const { db } = require('../../server/lib/db');
+const { sql } = require('../../server/lib/db');
 const { send, fail, readBody, allowMethods } = require('../../server/lib/http');
 const auth = require('../../server/lib/auth');
 
 module.exports = async function handler(req, res) {
   if (!allowMethods(req, res, ['GET', 'PUT'])) return;
   try {
-    const sql = db();
     const acc = await auth.currentAccount(sql, req);
     if (!acc) return fail(res, 401, 'Entre no site para acessar seus dados');
 

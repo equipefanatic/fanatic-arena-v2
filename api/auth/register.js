@@ -1,5 +1,5 @@
 'use strict';
-const { db } = require('../../server/lib/db');
+const { sql } = require('../../server/lib/db');
 const { send, fail, readBody, allowMethods } = require('../../server/lib/http');
 const auth = require('../../server/lib/auth');
 
@@ -14,7 +14,6 @@ module.exports = async function handler(req, res) {
     if (password.length < 6) return fail(res, 400, 'A senha precisa ter pelo menos 6 caracteres');
 
     const key = auth.nickKey(nick);
-    const sql = db();
 
     let player = (await sql`select id, nick from players where nick_key = ${key} limit 1`)[0] || null;
     if (player) {

@@ -1,5 +1,5 @@
 'use strict';
-const { db } = require('../server/lib/db');
+const { sql } = require('../server/lib/db');
 const { send, fail, allowMethods } = require('../server/lib/http');
 
 /* Perfis públicos: nick oficial + foto de perfil salva na conta.
@@ -7,7 +7,6 @@ const { send, fail, allowMethods } = require('../server/lib/http');
 module.exports = async function handler(req, res) {
   if (!allowMethods(req, res, ['GET'])) return;
   try {
-    const sql = db();
     const rows = await sql`
       select p.nick,
              coalesce(ps.data -> 'profile' ->> 'photo', '') as photo
