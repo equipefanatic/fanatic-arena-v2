@@ -26,6 +26,16 @@ async function ensureTable() {
 module.exports = async function handler(req, res) {
   if (!allowMethods(req, res, ['GET', 'PUT'])) return;
   try {
+    if (req.method === 'GET' && /[?&]health=1/.test(req.url || '')) {
+      // Diagnóstico seguro: nomes das variáveis de banco (nunca os valores).
+      const names = Object.keys(process.env)
+        .filter(function (k) { return /POSTGRES|SUPABASE|DATABASE|^PG/i.test(k); })
+        .sort();
+      let connected = false, error = null;
+      try { const rows = await sql`select 1 as ok`; connected = !!(rows && rows[0]); }
+      catch (e) { error = e.message; }
+      return send(res, 200, { ok: true, connected: connected, error: error, envNames: names });
+    }
     await ensureTable();
     if (req.method === 'GET') {
       if (/[?&]meta=1/.test(req.url || '')) {
