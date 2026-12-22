@@ -4943,6 +4943,11 @@
       }
       adminLog('Senha da conta ' + nick + ' alterada pelo ADM.', 'WARN', 'gold');
     }
+    if (role === 'Auxiliar' && !S.auxWallets[nick]) {
+      // Novo auxiliar já recebe a carteira de distribuição.
+      S.auxWallets[nick] = { fg: 100, spins: 100, at: Date.now() };
+      adminLog('Carteira de distribuição criada para o novo auxiliar ' + nick + ' (100 FG + 100 giros).', 'GOLD', 'gold');
+    }
     adminLog('Conta editada: ' + nick + ' • ' + role + ' • ' + status + ' • ' + fmt(fg) + ' FG • ' + bonusSpins + ' giros bônus.', 'INFO', 'neon');
     save();
     closeModal();
