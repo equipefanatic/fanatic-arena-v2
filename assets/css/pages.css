@@ -1,9 +1,9 @@
-/* ==========================================================================
-   FANATIC ARENA 2.0 — PÁGINAS
+﻿/* ==========================================================================
+   FANATIC ARENA 2.0 â€” PÃGINAS
    ========================================================================== */
 
 /* ==========================================================================
-   INÍCIO — HERO
+   INÃCIO â€” HERO
    ========================================================================== */
 .hero {
   position: relative;
@@ -124,7 +124,7 @@
 .shortcut__arrow { color: #5E6A5E; flex: none; display: inline-flex; transition: transform var(--t-fast), color var(--t-fast); }
 .shortcut__arrow .ico { width: 16px; height: 16px; }
 .shortcut:hover .shortcut__arrow { color: var(--c-neon-hover); transform: translateX(2px); }
-/* Em larguras intermediárias (3 colunas comprimidas) o atalho fica mais enxuto, sem truncar texto */
+/* Em larguras intermediÃ¡rias (3 colunas comprimidas) o atalho fica mais enxuto, sem truncar texto */
 @media (max-width: 1400px) and (min-width: 1181px) {
   :root { --sidebar-l: 222px; --sidebar-r: 288px; --gap: 14px; }
   .sidebar-left .card, .sidebar-right .card { padding: 13px; }
@@ -149,7 +149,7 @@
 .home-mid > .card { display: flex; flex-direction: column; height: 100%; }
 .home-mid .podium { margin-top: auto; padding-top: 20px; }
 
-/* Card Temporada (Início) */
+/* Card Temporada (InÃ­cio) */
 .season-card { overflow: hidden; }
 .season-card::after {
   content: '';
@@ -192,7 +192,7 @@
 
 .podium-finished { font-size: 10.5px; color: var(--c-gray); font-family: var(--f-alt); letter-spacing: .06em; text-transform: uppercase; margin-top: 6px; }
 
-/* Linha de partida (Início) */
+/* Linha de partida (InÃ­cio) */
 .match-line {
   display: flex;
   align-items: center;
@@ -333,7 +333,7 @@
 .match-card--joined { border-color: var(--c-border-green-strong); box-shadow: var(--sh-card), 0 0 24px rgba(22, 201, 0, .09); }
 
 /* ==========================================================================
-   BRASILEIRÃO
+   BRASILEIRÃƒO
    ========================================================================== */
 .league-hero {
   position: relative;
@@ -575,7 +575,7 @@
 .roulette-spinning .wheel-pointer { animation: softGlow .35s ease-in-out infinite alternate; }
 
 /* ==========================================================================
-   PREMIAÇÕES
+   PREMIAÃ‡Ã•ES
    ========================================================================== */
 .ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 12px; }
 .ach {
@@ -746,7 +746,7 @@
 .product__media--gold .product__watermark { color: var(--c-gold); opacity: .1; }
 .product:hover .product__watermark { opacity: .12; transform: rotate(-8deg) scale(1.06); }
 
-/* ---------- Temas por categoria (valem também para itens criados no ADM) ---------- */
+/* ---------- Temas por categoria (valem tambÃ©m para itens criados no ADM) ---------- */
 .product__media--reetfps {
   background:
     radial-gradient(120% 90% at 50% -10%, rgba(164, 120, 255, .3), transparent 62%),
@@ -837,7 +837,7 @@
 }
 .product__media--dobros .product__watermark { color: var(--c-gold); opacity: .12; }
 
-/* Reflexo que atravessa o cartão no hover */
+/* Reflexo que atravessa o cartÃ£o no hover */
 .product__media:not(.product__media--art)::after {
   content: '';
   position: absolute;
@@ -941,7 +941,7 @@
 .step__text { font-size: 12px; color: var(--c-gray); line-height: 1.45; }
 
 /* ==========================================================================
-   ÁREA DO MEMBRO
+   ÃREA DO MEMBRO
    ========================================================================== */
 .profile-card { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; overflow: hidden; }
 .profile-card::before {
@@ -961,7 +961,7 @@
 .profile-card__actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; min-width: 158px; }
 
 /* ==========================================================================
-   ÁREA DO AUXILIAR
+   ÃREA DO AUXILIAR
    ========================================================================== */
 .ticket-row {
   display: flex;
@@ -1046,7 +1046,7 @@
 .dist-item .progress-head { margin-bottom: 5px; }
 
 /* ==========================================================================
-   RESPONSIVO DAS PÁGINAS
+   RESPONSIVO DAS PÃGINAS
    ========================================================================== */
 @media (max-width: 1100px) {
   .season-overview { grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -1132,7 +1132,7 @@
 }
 
 /* ==========================================================================
-   EDITOR ADM — CABEÇALHOS DE LISTA, ESTADO INATIVO
+   EDITOR ADM â€” CABEÃ‡ALHOS DE LISTA, ESTADO INATIVO
    ========================================================================== */
 .adm-head-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .adm-edit-row.is-off .adm-edit-row__title > span:first-child,
@@ -1141,7 +1141,7 @@
 .adm-edit-row.is-off .shortcut__icon { filter: grayscale(.85); opacity: .6; }
 
 /* ==========================================================================
-   EDITOR DE SELO (modelo + cores personalizadas com pré-visualização)
+   EDITOR DE SELO (modelo + cores personalizadas com prÃ©-visualizaÃ§Ã£o)
    ========================================================================== */
 .selo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(37, 37, 37, .7); }
 .selo-row__label { flex: 1 1 100%; }
@@ -1164,7 +1164,7 @@
 .photo-pick__btns { display: flex; flex-direction: column; gap: 8px; }
 
 /* ==========================================================================
-   PRINTS DE PARTIDA — ENVIO, ANÁLISE E REVISÃO
+   PRINTS DE PARTIDA â€” ENVIO, ANÃLISE E REVISÃƒO
    ========================================================================== */
 .print-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 26px 16px; text-align: center; color: var(--c-gray); font-size: 12.5px; border: 1.5px dashed var(--c-border); border-radius: 12px; background: rgba(17, 17, 17, .5); cursor: pointer; transition: border-color .18s, background .18s; }
 .print-drop:hover, .print-drop.is-over { border-color: rgba(22, 201, 0, .55); background: rgba(22, 201, 0, .06); }
@@ -1175,7 +1175,7 @@
 .print-preview img { display: block; width: 100%; max-height: 320px; object-fit: contain; }
 .print-preview__bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; background: linear-gradient(0deg, rgba(5, 5, 5, .88), transparent); font-size: 11px; color: #C9C9C9; }
 
-/* Vários prints selecionados antes de enviar */
+/* VÃ¡rios prints selecionados antes de enviar */
 .print-pending { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
 .print-preview--sm { margin-top: 0; }
 .print-preview--sm img { max-height: 110px; object-fit: contain; }
@@ -1183,7 +1183,7 @@
 .print-preview--sm .print-preview__bar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .print-preview--sm .icon-btn { width: 24px; height: 24px; }
 
-/* Paginação das listas do ADM */
+/* PaginaÃ§Ã£o das listas do ADM */
 .draw-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(37, 37, 37, .7); }
 .draw-pager .txt-sm { text-align: center; flex: 1; }
 
@@ -1209,7 +1209,7 @@
 .print-issues { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
 .print-issues span { font-size: 11.5px; color: var(--c-gold-light); }
 
-/* Card de análise/resultado embaixo de cada print */
+/* Card de anÃ¡lise/resultado embaixo de cada print */
 .print-details { margin-top: 8px; border: 1px solid var(--c-border); border-radius: 9px; background: rgba(10, 10, 10, .5); overflow: hidden; }
 .print-details summary { cursor: pointer; padding: 8px 11px; font-size: 11.5px; font-weight: 600; color: var(--c-gold-light); display: flex; align-items: center; gap: 6px; list-style: none; }
 .print-details summary::-webkit-details-marker { display: none; }
@@ -1218,7 +1218,7 @@
 .print-details__body { padding: 10px 11px; }
 .print-details .kv-row { font-size: 12px; }
 
-/* Barra de progresso da análise em segundo plano */
+/* Barra de progresso da anÃ¡lise em segundo plano */
 .scan-bar { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .scan-bar__txt { font-size: 11px; color: var(--c-gray); flex: none; max-width: 55%; }
 .scan-bar .progress { flex: 1; }
@@ -1286,7 +1286,7 @@
 .bingo-globe__dot:nth-child(2n) { width: 5px; height: 5px; background: rgba(22, 201, 0, .55); box-shadow: 0 0 6px rgba(22, 201, 0, .5); }
 .bingo-globe__dot:nth-child(3n) { width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; }
 
-/* Globo: mistura das bolas durante o sorteio (animação finita: 5 voltas) */
+/* Globo: mistura das bolas durante o sorteio (animaÃ§Ã£o finita: 5 voltas) */
 .bingo-globe.is-animating .bingo-globe__dot {
   animation: bingoOrbit .7s linear 5;
 }
@@ -1417,7 +1417,7 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
 }
 
 /* ==========================================================================
-   ÚLTIMAS PARTIDAS — RESUMO POR MAPA
+   ÃšLTIMAS PARTIDAS â€” RESUMO POR MAPA
    ========================================================================== */
 .map-list { display: flex; flex-direction: column; }
 .map-line {
@@ -1472,7 +1472,7 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
 .map-thumb--photo::before { display: none; }
 .map-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
-/* Galeria dos mapas de Destruição (tela inicial) */
+/* Galeria dos mapas de DestruiÃ§Ã£o (tela inicial) */
 .map-gallery-block { margin-top: 12px; padding-top: 11px; border-top: 1px solid rgba(37, 37, 37, .7); }
 .map-gallery__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .map-gallery__label { display: inline-flex; align-items: center; gap: 6px; font-family: var(--f-alt); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c-gray); }
@@ -1515,7 +1515,7 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
 .map-detail__stat--l strong { color: #D98A8A; }
 @media (max-width: 560px) { .map-thumb--lg { width: 52px; height: 40px; } }
 
-/* Números dos bilhetes de sorteio */
+/* NÃºmeros dos bilhetes de sorteio */
 .ticket-num {
   display: inline-block;
   white-space: nowrap;
@@ -1619,13 +1619,13 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
 .podium-finished { margin-top: 8px; font-size: 11px; color: var(--c-gray); }
 @media (max-width: 430px) { .podium-extra { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* Membro clic�vel (ranking/p�dio) -> hist�rico */
+/* Membro clicável (ranking/pódio) -> histórico */
 .podium__spot { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; width: 100%; }
 .podium__spot:hover .podium__name { text-decoration: underline; }
-.cell-user__namebtn { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; text-align: left; }
+.cell-user__namebtn { border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; text-align: left; -webkit-appearance: none; appearance: none; }
 .cell-user__namebtn:hover { text-decoration: underline; }
 
-/* Hist�rico do jogador (modal) */
+/* Histórico do jogador (modal) */
 .mh-hero { display:flex; align-items:center; gap:14px; margin-bottom:14px; }
 .mh-hero__name { font-size:20px; font-weight:800; color:var(--c-white); line-height:1.1; }
 .mh-hero__sub { margin-top:4px; font-size:12px; color:var(--c-gray); }
@@ -1657,3 +1657,4 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
   .mh-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .mh-pos-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
+

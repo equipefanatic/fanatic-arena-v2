@@ -4852,6 +4852,19 @@ function openPrintImageModal(id) {
       size: 'lg',
       body: '<div class="mh-print-view"><img src="' + m.thumb + '" alt="Print da partida" style="width:100%;border-radius:10px;display:block"></div>'
     });
+  }function openPrintImageModal(id) {
+    var m = (S.matchPrints || []).filter(function (x) { return x && x.id === id; })[0];
+    if (!m || !m.thumb) return;
+    var f = (m.analysis && m.analysis.fields) || {};
+    var title = f.map ? f.map : 'Print da partida';
+    if (f.scoreFanatic != null && f.scoreEnemy != null) title += ' ' + f.scoreFanatic + 'x' + f.scoreEnemy;
+    openModal({
+      title: esc(title),
+      eyebrow: 'Print enviado',
+      icon: 'image',
+      size: 'lg',
+      body: '<div class="mh-print-view"><img src="' + m.thumb + '" alt="Print da partida" style="width:100%;border-radius:10px;display:block"></div>'
+    });
   }  function openMapModal(name) {
     name = String(name || '').trim();
     if (!name) return;
