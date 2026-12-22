@@ -2028,18 +2028,23 @@
 
   function resolveNick(read, memberNicks, aliases) {
     if (!read) return { nick: null, how: 'null' };
-    var exact = memberNicks.filter(function (n) { return n.toLowerCase() === read.toLowerCase(); })[0];
+    var clean = String(read).replace(/[^A-Za-z0-9À-ÿ_.\[\]-]/g, '');
+    if (!clean) return { nick: null, how: 'null' };
+    var exact = memberNicks.filter(function (n) { return n.toLowerCase() === clean.toLowerCase(); })[0];
     if (exact) return { nick: exact, how: 'exato' };
-    if (aliases[read]) {
-      var byAlias = memberNicks.filter(function (n) { return n === aliases[read]; })[0];
+    var aliasTarget = aliases[read] || aliases[clean];
+    if (aliasTarget) {
+      var byAlias = memberNicks.filter(function (n) { return n === aliasTarget; })[0];
       if (byAlias) return { nick: byAlias, how: 'aprendido' };
     }
-    var best = null, bestDist = 3;
+    // Aproximação SÓ para nicks longos e com 1 letra de diferença (evita falso positivo).
+    var best = null, bestDist = 99;
     memberNicks.forEach(function (n) {
-      var d = levenshtein(read.toLowerCase(), n.toLowerCase());
+      var d = levenshtein(clean.toLowerCase(), n.toLowerCase());
       if (d < bestDist) { bestDist = d; best = n; }
     });
-    if (best) return { nick: best, how: 'aproximado', dist: bestDist };
+    var minLen = Math.min(clean.length, best ? best.length : 0);
+    if (best && bestDist === 1 && minLen >= 6) return { nick: best, how: 'aproximado', dist: 1 };
     return { nick: null, how: 'desconhecido' };
   }
 
@@ -2256,17 +2261,18 @@
     var rows = [];
     Object.keys(lineMap).sort(function (a, b) { return Number(a) - Number(b); }).forEach(function (k) {
       var ws = lineMap[k].sort(function (a, b) { return a.x - b.x; });
-      var best = null, bestD = 3;
+      var best = null, bestD = 99;
       ws.forEach(function (w) {
         if (!/[A-Za-zÀ-ÿ]{3,}/.test(w.text)) return;
         var clean = w.text.replace(/[^A-Za-z0-9À-ÿ_.\[\]-]/g, '');
         if (clean.length < 3) return;
         memberNicks.forEach(function (mn) {
           var dist = levenshtein(clean.toLowerCase(), mn.toLowerCase());
-          if (dist < bestD) { bestD = dist; best = { nick: mn, x: w.x }; }
+          if (dist < bestD) { bestD = dist; best = { nick: mn, x: w.x, read: clean }; }
         });
       });
-      if (!best) return;
+      // Aceita só exato ou 1 letra de diferença em nick longo (evita falso positivo).
+      if (!best || bestD > 1 || (bestD === 1 && Math.min(best.read.length, best.nick.length) < 6)) return;
       var nums = [];
       ws.forEach(function (w) {
         var mm = String(w.text).match(/\d+/g);
