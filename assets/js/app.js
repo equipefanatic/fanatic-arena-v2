@@ -798,11 +798,43 @@
     D.storeGoal = Object.assign({}, BASE.storeGoal, A.storeGoal || {});
     D.storeGoal.target = Math.max(1, toInt(D.storeGoal.target, BASE.storeGoal.target, 1));
 
-    if (typeof D.rebuild !== 'function') throw new Error('FANATIC_DATA.rebuild ausente em data.js');
+  function syncRankMovement() {
+    try {
+      var cur = {};
+      (D.ranking || []).forEach(function (r) { cur[r.nick] = r.rank; });
+      var seenRaw = localStorage.getItem('fanaticArenaV2.rankSeen');
+      var prevRaw = localStorage.getItem('fanaticArenaV2.rankPrev');
+      var seen = seenRaw ? JSON.parse(seenRaw) : null;
+      var prev = prevRaw ? JSON.parse(prevRaw) : null;
+      var seenSame = seen && JSON.stringify(seen) === JSON.stringify(cur);
+      if (!seen) {
+        localStorage.setItem('fanaticArenaV2.rankSeen', JSON.stringify(cur));
+        localStorage.setItem('fanaticArenaV2.rankPrev', JSON.stringify(cur));
+        prev = cur;
+      } else if (!seenSame) {
+        localStorage.setItem('fanaticArenaV2.rankPrev', JSON.stringify(seen));
+        localStorage.setItem('fanaticArenaV2.rankSeen', JSON.stringify(cur));
+        prev = seen;
+      } else {
+        prev = prev || seen;
+      }
+      D.rankMove = {};
+      (D.ranking || []).forEach(function (r) {
+        var p = prev && prev[r.nick];
+        if (p == null) { D.rankMove[r.nick] = 'same'; return; }
+        if (p > r.rank) D.rankMove[r.nick] = 'up';
+        else if (p < r.rank) D.rankMove[r.nick] = 'down';
+        else D.rankMove[r.nick] = 'same';
+      });
+    } catch (e) { D.rankMove = {}; }
+  }
+
+      if (typeof D.rebuild !== 'function') throw new Error('FANATIC_DATA.rebuild ausente em data.js');
     // Apelidos/renomeações do catálogo de jogadores feitas pelo ADM.
     D.playerOverrides = A.playerNicks || {};
     D.playerExtras = S.newPlayers || [];
     D.rebuild();
+    syncRankMovement();
 
     // Conta logada (D.user) reflete a própria linha de membro + overrides de perfil.
     D.user = Object.assign({}, BASE.user);

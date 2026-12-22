@@ -281,7 +281,7 @@
     var ranking =
       '<article class="card anim-in" style="--i:5">' +
         cardHead('Ranking Geral', 'medal', { link: { label: 'Ranking completo', href: '#/temporada' } }) +
-        U.rankingTable(D.ranking, { limit: 5, compact: true }) +
+        U.rankingTable(D.ranking, { limit: 6, compact: true }) +
       '</article>';
 
     return hero + shortcuts +

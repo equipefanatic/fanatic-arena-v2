@@ -1662,3 +1662,11 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
 /* Boost em dobro no histórico */
 .mh-match--boost { border-color: rgba(255,196,44,.35); background: rgba(255,196,44,.04); }
 .mh-boost-badge { display:inline-flex; align-items:center; gap:4px; margin-left:8px; padding:2px 8px; border-radius:999px; font-size:10px; font-weight:800; letter-spacing:.03em; color:#1A1400; background:linear-gradient(180deg,#FFD86A,#F4B400); vertical-align:middle; white-space:nowrap; }
+
+/* Movimento de posição no ranking */
+.rank-pos-wrap { display:inline-flex; align-items:center; gap:6px; }
+.rank-move { font-size:11px; line-height:1; font-weight:800; display:inline-flex; align-items:center; justify-content:center; min-width:14px; }
+.rank-move--up { color:#35d46a; }
+.rank-move--down { color:#ff6b6b; }
+.rank-move--same { color:#f2c94c; font-size:12px; }
+.podium__base .rank-move { margin: 0 4px; }
