@@ -307,14 +307,17 @@
       }
     }
 
-    /* 13) FG/giros recebidos de um auxiliar */
+    /* 13) FG/giros recebidos ou enviados por um auxiliar */
     (S.auxGrants || []).slice(0, 8).forEach(function (g) {
-      if (g.to !== u.nick) return;
+      var mine = g.to === u.nick;
+      var sent = g.from === u.nick;
+      if (!mine && !sent) return;
       list.push({
         id: 'n-aux-' + g.at, icon: 'gift', tone: 'gold', priority: 92, at: g.at,
-        title: 'Você recebeu uma distribuição',
-        text: (g.fg ? fmt(g.fg) + ' FG ' : '') + (g.spins ? fmt(g.spins) + ' giro(s) ' : '') + 'de ' + g.from + '.',
-        time: U.timeAgo(g.at), route: '#/membro'
+        kind: 'event',
+        title: mine ? 'Você recebeu uma distribuição' : 'Você enviou uma distribuição',
+        text: (g.fg ? fmt(g.fg) + ' FG ' : '') + (g.spins ? fmt(g.spins) + ' giro(s) ' : '') + (mine ? 'de ' + g.from : 'para ' + g.to) + '.',
+        time: U.timeAgo(g.at), route: mine ? '#/membro' : '#/auxiliar'
       });
     });
 
@@ -339,15 +342,18 @@
     (S.ledger || []).slice(0, 10).forEach(function (t, i) {
       var meta = LEDGER_META[t.type] || LEDGER_META.sistema;
       var amount = Number(t.amount) || 0;
+      var headline = amount > 0 ? 'Você ganhou +' + fmt(amount) + ' FG'
+        : amount < 0 ? 'Você usou -' + fmt(Math.abs(amount)) + ' FG'
+        : (t.type === 'sorteio' ? 'Bilhete registrado' : (t.type === 'bonus' ? 'Bônus recebido' : (t.type === 'loja' ? 'Entrega da Loja' : 'Atualização da conta')));
       list.push({
         id: 'n-ledger-' + t.at + '-' + amount + '-' + String(t.label || '').length,
         icon: meta.icon,
-        tone: amount > 0 ? 'gold' : 'neon',
+        tone: amount < 0 ? 'neon' : 'gold',
         priority: 76 - i,
         at: t.at,
         kind: 'event',
-        title: meta.title + (amount > 0 ? ' • +' + fmt(amount) + ' FG' : (amount < 0 ? ' • -' + fmt(Math.abs(amount)) + ' FG' : '')),
-        text: t.label,
+        title: headline,
+        text: meta.title + ' • ' + t.label,
         time: U.timeAgo(t.at),
         route: meta.route
       });
@@ -1447,6 +1453,7 @@
     if (U.isSameDay(S.lastSpinBonusDate, Date.now())) return;
     S.bonusSpins = Math.round(Number(S.bonusSpins) || 0) + 1;
     S.lastSpinBonusDate = Date.now();
+    addLedger('bonus', 'Bônus diário de giro: +1 giro na Roleta', 0, 'fg');
     save();
     refresh();
     toast('Giro diário resgatado!', '+1 giro bônus na Roleta de FG.', 'gold');
@@ -2568,6 +2575,7 @@
     if (draw.ticketFg === 0) {
       if (tickets >= draw.freeTickets) return;
       S.tickets[draw.id] = tickets + 1;
+      addLedger('sorteio', 'Bilhete grátis: ' + draw.title, 0, 'fg');
       save();
       refresh();
       toast('Bilhete garantido!', 'Você está participando de "' + draw.title + '". Boa sorte!', 'gold');
@@ -3362,7 +3370,7 @@
     if (S.myPrizes.length > 30) S.myPrizes.length = 30;
     if (nick === bingoMyNick()) {
       if (edition.prizeType === 'fg') { S.fg = round2(S.fg + qty); addLedger('sorteio', 'Prêmio do Bingo • ' + edition.name, qty, 'fg'); }
-      if (edition.prizeType === 'spins') { S.bonusSpins = Math.round(Number(S.bonusSpins) || 0) + qty; }
+      if (edition.prizeType === 'spins') { S.bonusSpins = Math.round(Number(S.bonusSpins) || 0) + qty; addLedger('sorteio', 'Prêmio do Bingo: ' + qty + ' giro(s) na Roleta', 0, 'fg'); }
     } else {
       var cur = getMember(nick);
       var ov = Object.assign({}, S.adminData.members[nick] || {});
