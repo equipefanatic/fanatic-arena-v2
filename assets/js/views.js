@@ -1540,7 +1540,12 @@
     var u = D.user;
     var me = u.nick;
     var wallet = (S.auxWallets || {})[me] || { fg: 100, spins: 100, at: Date.now() };
-    var recruited = Object.keys(S.accounts || {}).map(function (k) { return S.accounts[k]; }).filter(function (a) { return a && a.aux === me; });
+    var recruited = Object.keys(S.accounts || {}).map(function (k) { return S.accounts[k]; })
+      .filter(function (a) { return a && a.aux === me; })
+      .concat((S.auxRecruited || []).filter(function (a) { return a && a.nick; }))
+      .filter(function (a, i, arr) {
+        return arr.findIndex(function (x) { return String(x.nick).toLowerCase() === String(a.nick).toLowerCase(); }) === i;
+      });
     var grants = (S.auxGrants || []).filter(function (g) { return g.from === me; });
     var nextAt = (Number(wallet.at) || Date.now()) + 30 * 86400000;
     var refreshIn = Math.max(0, Math.ceil((nextAt - Date.now()) / 86400000));
@@ -1609,8 +1614,8 @@
               return '<tr>' +
                 '<td><div class="cell-user">' + U.avatar(String(a.nick).slice(0, 2).toUpperCase(), m ? m.tone : 'green', { size: 28, photo: m ? m.photo : null }) +
                   '<div class="cell-user__meta"><span class="cell-user__name">' + esc(a.nick) + '</span></div></div></td>' +
-                '<td class="t-right"><strong class="gold-value">' + U.fmt(m ? m.fg : 0) + '</strong></td>' +
-                '<td class="t-right"><strong>' + U.fmt(m ? m.bonusSpins : 0) + '</strong></td>' +
+                '<td class="t-right"><strong class="gold-value">' + U.fmt(m ? m.fg : (a.fg != null ? a.fg : 0)) + '</strong></td>' +
+                '<td class="t-right"><strong>' + U.fmt(m ? m.bonusSpins : (a.spins != null ? a.spins : 0)) + '</strong></td>' +
                 '<td class="t-right">' + (m
                   ? '<button class="btn btn--gold btn--sm" type="button" data-action="aux-send" data-nick="' + esc(a.nick) + '">' + icon('send') + 'Enviar</button>'
                   : U.badge('Sem cadastro', 'muted', 'lock')) + '</td>' +

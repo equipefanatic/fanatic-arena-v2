@@ -6190,6 +6190,12 @@
         applyAdminData();
         refresh();
       }).catch(function () { });
+      window.FANATIC_API.auxMembers().then(function (out) {
+        S.auxRecruited = (out.members || []).map(function (m) {
+          return { nick: m.nick, createdAt: m.at, fg: m.fg, spins: m.spins };
+        });
+        refresh();
+      }).catch(function () { });
       setInterval(pollSharedSite, 5000);
       setInterval(pollAccountState, 5000);
       document.addEventListener('visibilitychange', function () {
