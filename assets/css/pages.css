@@ -1151,6 +1151,11 @@
 .selo-colors .field { margin: 0; min-width: 118px; }
 .input--color { padding: 3px 6px; height: 38px; background: #101010; cursor: pointer; }
 
+/* Checkbox em linha (ex.: salvar ID no login) */
+.check-inline { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #C9C9C9; cursor: pointer; user-select: none; }
+.check-inline input { accent-color: var(--c-neon); width: 15px; height: 15px; flex: none; }
+.check-inline:hover { color: var(--c-white); }
+
 /* ==========================================================================
    SELETOR DE FOTO DE PERFIL
    ========================================================================== */

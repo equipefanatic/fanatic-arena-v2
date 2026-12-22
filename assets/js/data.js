@@ -81,15 +81,17 @@
 
     /* ---------- Temporada ---------- */
     season: {
-      number: '07',
-      year: '2026',
-      name: 'Operação Ômega',
-      startLabel: '01 nov 2026',
-      endLabel: '02 jan 2027',
+      number: '1.1',
+      year: '2026/2027',
+      name: 'FANATIC 1.1',
+      startLabel: '21 dez 2026',
+      endLabel: '21 jan 2027',
+      startAt: '2026-12-21T00:00:00-03:00',
+      endAt: '2027-01-21T23:59:59-03:00',
       prizePool: 250000,
       participants: 23,
       matches: 2080,
-      daysTotal: 62
+      daysTotal: 32
     },
 
     /* ---------- Status da Arena ---------- */

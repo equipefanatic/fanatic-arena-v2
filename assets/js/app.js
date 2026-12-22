@@ -571,8 +571,19 @@
         if (selfRow[k] !== undefined) D.user[k] = selfRow[k];
       });
       D.user.plan = selfRow.role;
+      D.user.role = selfRow.role === 'Master' ? 'master' : (selfRow.role === 'Auxiliar' ? 'auxiliar' : 'membro');
       D.user.initials = selfRow.initials;
       if (SELF_NICK === selfRow.nick) D.user.photo = validPhoto(selfRow.photo);
+    } else {
+      // Conta de acesso sem linha de membro (jogador do catálogo): começa zerada.
+      D.user = Object.assign(D.user, {
+        nick: SELF_NICK,
+        role: 'membro',
+        plan: 'Membro',
+        initials: String(SELF_NICK).slice(0, 2).toUpperCase(),
+        points: 0, wins: 0, losses: 0, matches: 0, kills: 0, deaths: 0, assists: 0,
+        spinsTotal: 0, results: 0, bonusSpins: 0
+      });
     }
     if (S.profile) D.user = Object.assign(D.user, S.profile);
     D.user.photo = validPhoto(D.user.photo);
@@ -595,8 +606,9 @@
      ========================================================================== */
   function resetDeadlines(state, now) {
     var d = {};
-    d.seasonStart = now - 44 * DAY;
-    d.seasonEnd = now + 12 * DAY + 6 * HOUR + 42 * 60000 + 18000;
+    // Temporada oficial: datas fixas definidas pelo Master (data.js).
+    d.seasonStart = Date.parse(D.season.startAt) || (now - 44 * DAY);
+    d.seasonEnd = Date.parse(D.season.endAt) || (now + 12 * DAY + 6 * HOUR + 42 * 60000 + 18000);
     D.draws.forEach(function (dr) { d['draw-' + dr.id] = now + dr.endsInMin * 60000; });
     D.matchRooms.forEach(function (m) { d['match-' + m.id] = m.afterMin ? now + m.afterMin * 60000 : now; });
     state.deadlines = d;
@@ -634,6 +646,8 @@
       rankingFull: false,
       session: { nick: D.user.nick, at: Date.now() },
       accounts: {},
+      profiles: {},
+      savedLoginId: '',
       bingoSound: true,
       myPrizes: [],
       bingo: {
@@ -681,6 +695,24 @@
         if ('gold' in merged) delete merged.gold;
         merged.adminData = normalizeAdminData(parsed.adminData);
         merged.deadlines = Object.assign({}, merged.deadlines, parsed.deadlines || {});
+
+        /* Nova temporada: se a temporada configurada mudou, zera os pontos da
+           temporada de todas as contas e reinicia o período oficial. */
+        var seasonTag = D.season.number + '|' + (D.season.startAt || '') + '|' + (D.season.endAt || '');
+        if (merged.seasonTag !== seasonTag) {
+          merged.seasonTag = seasonTag;
+          merged.deadlines.seasonStart = Date.parse(D.season.startAt) || merged.deadlines.seasonStart;
+          merged.deadlines.seasonEnd = Date.parse(D.season.endAt) || merged.deadlines.seasonEnd;
+          merged.seasonPayout = null;
+          merged.expiredSeasonEnd = null;
+          merged.adminData.season = {};
+          D.members.forEach(function (m) {
+            var ov = merged.adminData.members[m.nick] || {};
+            ov.points = 0;
+            merged.adminData.members[m.nick] = ov;
+          });
+        }
+
         if (!merged.deadlines.seasonEnd || merged.deadlines.seasonEnd < Date.now() + 60 * 60000) {
           // Temporada vencida: guarda a data original para pagar a premiação
           // automática antes de reiniciar o contador da demo.
@@ -725,6 +757,7 @@
         if (!Array.isArray(merged.ownedItems)) merged.ownedItems = [];
         merged.clan = Object.assign(defaultState().clan, merged.clan || {});
         merged.accounts = merged.accounts && typeof merged.accounts === 'object' ? merged.accounts : {};
+        merged.profiles = merged.profiles && typeof merged.profiles === 'object' ? merged.profiles : {};
         merged.newPlayers = Array.isArray(merged.newPlayers) ? merged.newPlayers : [];
         // Sorteios com prazo vencido voltam ao prazo original ao recarregar, para a demo continuar utilizável.
         // Sorteios já realizados (com ganhador) permanecem encerrados.
@@ -751,6 +784,8 @@
 
   var S = loadState();
   S.spinning = false;
+  // A sessão salva define de quem são os dados ativos.
+  if (S.session && S.session.nick) SELF_NICK = S.session.nick;
 
   function save() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(S)); } catch (err) { /* modo privado / cota */ }
@@ -777,11 +812,17 @@
     return getUser().role === 'master';
   }
 
+  function canAccessAux() {
+    var r = getUser().role;
+    return r === 'master' || r === 'auxiliar';
+  }
+
   function currentRoute() {
     var m = (location.hash || '').match(/^#\/([a-z]+)/);
     if (!m || ROUTES.indexOf(m[1]) === -1) return 'inicio';
-    if (MASTER_ROUTES.indexOf(m[1]) !== -1 && !isMaster()) return 'inicio';
-    if ((MASTER_ROUTES.indexOf(m[1]) !== -1 || m[1] === 'membro') && !isLoggedIn()) return 'inicio';
+    if (m[1] === 'adm' && !isMaster()) return 'inicio';
+    if (m[1] === 'auxiliar' && !canAccessAux()) return 'inicio';
+    if ((m[1] === 'adm' || m[1] === 'auxiliar' || m[1] === 'membro') && !isLoggedIn()) return 'inicio';
     if (m[1] === 'brasileirao' && D.sections && D.sections.brasileirao === false) return 'inicio';
     return m[1];
   }
@@ -790,8 +831,8 @@
   function normalizeLegacyHash() {
     var legacy = /^#\/partidas(\/|$|[?#])/.test(location.hash || '');
     var m = (location.hash || '').match(/^#\/([a-z]+)/);
-    var blocked = m && MASTER_ROUTES.indexOf(m[1]) !== -1 && !isMaster();
-    var needsLogin = m && (MASTER_ROUTES.indexOf(m[1]) !== -1 || m[1] === 'membro') && !isLoggedIn();
+    var blocked = m && ((m[1] === 'adm' && !isMaster()) || (m[1] === 'auxiliar' && !canAccessAux()));
+    var needsLogin = m && (m[1] === 'adm' || m[1] === 'auxiliar' || m[1] === 'membro') && !isLoggedIn();
     if (legacy || blocked || needsLogin) {
       try { history.replaceState(null, '', '#/inicio'); } catch (err) { location.hash = '#/inicio'; }
     }
@@ -832,6 +873,10 @@
   }
 
   function renderNotifPanel() {
+    if (!isLoggedIn()) {
+      document.getElementById('notifPanel').innerHTML = '';
+      return;
+    }
     var unread = unreadNotifications().length;
     var items = D.notifications.map(function (n) {
       var read = S.readNotifications.indexOf(n.id) !== -1;
@@ -868,7 +913,6 @@
       '<a class="dropdown__item" href="#/loja" role="menuitem">' + icon('bag') + 'Loja<small>' + (logged ? 'FG ' + fmt(S.fg) : 'Itens e pacotes') + '</small></a>' +
       (isMaster() && logged ? '<a class="dropdown__item" href="#/adm" role="menuitem">' + icon('settings') + 'Painel ADM<small>Admin</small></a>' : '') +
       '<div class="dropdown__sep"></div>' +
-      '<button class="dropdown__item" type="button" role="menuitem" data-action="reset-demo">' + icon('rotate-ccw') + 'Reiniciar dados da demo</button>' +
       (isLoggedIn()
         ? '<button class="dropdown__item" type="button" role="menuitem" data-action="logout-session">' + icon('log-out') + 'Sair<small>Sessão ativa</small></button>'
         : '<button class="dropdown__item" type="button" role="menuitem" data-action="login-required" data-feature="entrar no site">' + icon('user') + 'Entrar<small>Fora da sessão</small></button>');
@@ -892,8 +936,8 @@
     var openAux = D.auxTickets.filter(function (t) { return (S.auxTickets[t.id] || t.status) !== 'done'; }).length;
 
     var navBlock = '';
-    if (isMaster() && logged) {
-      var nav = D.sideNav.map(function (n) {
+    if (logged && (isMaster() || canAccessAux())) {
+      var nav = D.sideNav.filter(function (n) { return n.id !== 'adm' || isMaster(); }).map(function (n) {
         var active = route === n.id;
         var extra = n.id === 'adm' ? '<span class="side-link__tag">ADM</span>' : (n.id === 'auxiliar' ? '<span class="side-link__count">' + openAux + '</span>' : '');
         return '<a class="side-link' + (active ? ' is-active' : '') + '" href="#/' + n.id + '"' + (active ? ' aria-current="page"' : '') + '>' + icon(n.icon) + '<span>' + esc(n.label) + '</span>' + extra + '</a>';
@@ -1107,6 +1151,7 @@
   }
 
   function refresh(animate) {
+    if (!isLoggedIn()) closePanels();
     var autoFg = autoClaimAchievements();
     syncLiveSelf();
     // Notificações sempre reflitam o estado ao vivo do site (saldo, prints,
@@ -1187,7 +1232,7 @@
     var tone = opts.tone === 'gold' ? ' modal--gold' : '';
     var size = opts.size ? ' modal--' + opts.size : '';
     document.getElementById('modalRoot').innerHTML =
-      '<div class="modal-backdrop" data-action="backdrop-close">' +
+      '<div class="modal-backdrop"' + (opts.locked ? '' : ' data-action="backdrop-close"') + '>' +
         '<div class="modal' + tone + size + '" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1">' +
           '<div class="modal__head">' +
             '<div class="modal__heading">' +
@@ -1525,8 +1570,9 @@
      AÇÕES — PREMIAÇÕES
      ========================================================================== */
   function claimAchievement(id) {
+    if (!requireLogin('resgatar a conquista')) return;
     var a = D.achievements.filter(function (x) { return x.id === id; })[0];
-    if (!a) return;
+    if (!a || a.active === false) return;
     var info = U.achievementInfo(a, S);
     if (!info.unlocked || info.claimed) return;
     S.claimedAchievements.push(a.id);
@@ -1538,6 +1584,7 @@
   }
 
   function claimAllAchievements() {
+    if (!requireLogin('resgatar as conquistas')) return;
     var claimed = [];
     var total = 0;
     D.achievements.forEach(function (a) {
@@ -1557,8 +1604,9 @@
     toast('Recompensas resgatadas!', claimed.length + ' conquista' + (claimed.length > 1 ? 's' : '') + ' • +' + fmt(total) + ' FG creditados.', 'gold');
   }
 
-  /* Entrega automática das conquistas desbloqueadas (todas as contas). */
+  /* Entrega automática das conquistas desbloqueadas (somente na conta logada). */
   function autoClaimAchievements() {
+    if (!isLoggedIn()) return 0;
     var total = 0, names = [];
     D.achievements.forEach(function (a) {
       if (a.active === false) return;
@@ -1664,6 +1712,7 @@
   }
 
   function openPrintUploadModal() {
+    if (!requireLogin('enviar o print da partida')) return;
     pendingPrint = null;
     openModal({
       title: 'Enviar print da partida',
@@ -1916,6 +1965,7 @@
   }
 
   function submitPrintUpload(form) {
+    if (!requireLogin('enviar o print da partida')) return;
     if (!pendingPrint) {
       toast('Nenhum print selecionado', 'Escolha a imagem do placar antes de enviar.', 'gold');
       return;
@@ -2466,6 +2516,48 @@
     return !!(S.session && S.session.nick);
   }
 
+  /* ---------- Dados por conta ----------
+     Cada login tem os próprios dados. Ao trocar de conta, os campos abaixo
+     são salvos no perfil da conta atual (S.profiles) e os da próxima são
+     carregados. A identidade exibida acompanha a sessão. */
+  var ACCOUNT_FIELDS = ['fg', 'bonusSpins', 'lastBonusDate', 'lastSpinBonusDate', 'lastBonusAmount', 'bonusStreak',
+    'goldDoubleUntil', 'pointsDoubleUntil', 'spins', 'ledger', 'claimedAchievements', 'ownedItems', 'tickets',
+    'matchPrints', 'myPrizes', 'readNotifications', 'profile'];
+
+  function accountKey(nick) {
+    return D.nickKey ? D.nickKey(nick) : String(nick == null ? '' : nick).toLowerCase();
+  }
+
+  function snapshotAccount() {
+    if (!isLoggedIn()) return;
+    var snap = {};
+    ACCOUNT_FIELDS.forEach(function (f) { snap[f] = S[f]; });
+    S.profiles[accountKey(S.session.nick)] = snap;
+  }
+
+  function freshAccountData(nick) {
+    var member = (D.members || []).filter(function (m) { return m.nick === nick; })[0] || null;
+    return {
+      fg: member ? Number(member.fg) || 0 : 0,
+      bonusSpins: member ? Number(member.bonusSpins) || 0 : 0,
+      lastBonusDate: null, lastSpinBonusDate: null, lastBonusAmount: 0, bonusStreak: 0,
+      goldDoubleUntil: 0, pointsDoubleUntil: 0,
+      spins: [], ledger: [], claimedAchievements: [], ownedItems: [], tickets: {},
+      matchPrints: [], myPrizes: [], readNotifications: [], profile: null
+    };
+  }
+
+  function loadAccountData(nick) {
+    var key = accountKey(nick);
+    S.profiles = S.profiles || {};
+    var snap = S.profiles[key] || freshAccountData(nick);
+    ACCOUNT_FIELDS.forEach(function (f) {
+      if (snap[f] !== undefined) S[f] = snap[f];
+    });
+    SELF_NICK = nick;
+    S.session = { nick: nick, at: Date.now() };
+  }
+
   /* ---------- Hash de senha (PBKDF2 no navegador; nunca texto puro) ---------- */
   function bytesToB64(bytes) {
     var s = '';
@@ -2516,17 +2608,18 @@
   }
 
   function openLoginModal(feature) {
-    var u = getUser();
     var nicks = (D.players || []).map(function (p) { return p.nick; });
     openModal({
       title: 'Entre no site',
       eyebrow: 'Acesso do membro',
       icon: 'user',
+      locked: true,
       body:
         '<form id="loginForm" novalidate>' +
           '<div class="notice" style="margin-bottom:12px">' + icon('lock') + '<span>Para <strong>' + esc(feature || 'continuar') + '</strong> você precisa estar logado no site.</span></div>' +
-          adminField('ID (nick do jogo)', '<input class="input" id="lgNick" name="nick" type="text" value="' + esc(u.nick) + '" list="lgNickList" autocomplete="off" placeholder="Digite seu nick"><datalist id="lgNickList">' + nicks.map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('') + '</datalist>', { full: true, id: 'lgNick' }) +
+          adminField('ID (nick do jogo)', '<input class="input" id="lgNick" name="nick" type="text" value="' + esc(S.savedLoginId || '') + '" list="lgNickList" autocomplete="off" placeholder="Digite seu nick"><datalist id="lgNickList">' + nicks.map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('') + '</datalist>', { full: true, id: 'lgNick' }) +
           adminField('Senha', '<input class="input" id="lgPass" name="password" type="password" autocomplete="current-password" placeholder="Digite sua senha" required>', { full: true, id: 'lgPass' }) +
+          '<label class="check-inline"><input type="checkbox" name="saveId" value="true"' + (S.savedLoginId ? ' checked' : '') + '> <span>Salvar ID para o próximo acesso</span></label>' +
           adminFormFoot('Entrar', 'check') +
         '</form>' +
         '<p class="txt-sm muted" style="margin-top:10px;text-align:center">Ainda não tem conta? ' +
@@ -2557,11 +2650,14 @@
         toast('Senha incorreta', 'Confira sua senha e tente novamente.', 'gold');
         return;
       }
-      S.session = { nick: acc.nick, playerId: acc.playerId || (player ? player.id : null), at: Date.now() };
+      snapshotAccount();
+      loadAccountData(acc.nick);
+      S.savedLoginId = fd.get('saveId') ? acc.nick : '';
       save();
       closeModal();
+      applyAdminData();
       refresh();
-      toast('Bem-vindo!', 'Sessão iniciada como ' + acc.nick + '.', 'neon');
+      toast('Bem-vindo!', 'Sessão iniciada como ' + acc.nick + '. Seus dados foram carregados.', 'neon');
     });
   }
 
@@ -2573,6 +2669,7 @@
       eyebrow: 'Cadastro de membro',
       icon: 'user',
       size: 'lg',
+      locked: true,
       body:
         '<form id="registerForm" data-admin-form="register" novalidate>' +
           '<div class="form-grid">' +
@@ -2581,6 +2678,7 @@
             adminField('Senha', '<input class="input" id="rgPass" name="password" type="password" minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres" required>', { id: 'rgPass' }) +
             adminField('Confirmar senha', '<input class="input" id="rgPass2" name="password2" type="password" minlength="6" autocomplete="new-password" placeholder="Repita a senha" required>', { id: 'rgPass2' }) +
           '</div>' +
+          '<label class="check-inline" style="margin-top:10px"><input type="checkbox" name="saveId" value="true"' + (prefillNick ? ' checked' : '') + '> <span>Salvar ID para o próximo acesso</span></label>' +
           '<div class="notice" style="margin-top:12px">' + icon('shield-check') + '<span>O ID mantém a grafia oficial do catálogo. Sua senha é salva com hash neste navegador.</span></div>' +
           adminFormFoot('Criar conta e entrar', 'check') +
         '</form>'
@@ -2617,16 +2715,19 @@
         iter: hashed.iter,
         createdAt: Date.now()
       };
-      S.session = { nick: S.accounts[key].nick, playerId: player ? player.id : null, at: Date.now() };
+      snapshotAccount();
+      loadAccountData(S.accounts[key].nick);
+      S.savedLoginId = fd.get('saveId') ? S.accounts[key].nick : '';
       save();
       closeModal();
       applyAdminData();
       refresh();
-      toast('Conta criada!', 'Bem-vindo, ' + S.accounts[key].nick + '. Sua sessão já está ativa.', 'gold');
+      toast('Conta criada!', 'Bem-vindo, ' + S.accounts[key].nick + '. Sua sessão já está ativa com os seus dados.', 'gold');
     });
   }
 
   function logoutSession() {
+    snapshotAccount();
     S.session = null;
     save();
     refresh();
@@ -4457,7 +4558,7 @@
       case 'login-required': openLoginModal(el.dataset.feature); return;
       case 'register-account': {
         var lg = document.getElementById('lgNick');
-        openRegisterModal(lg ? lg.value : getUser().nick);
+        openRegisterModal(lg ? lg.value : '');
         return;
       }
       case 'logout-session': logoutSession(); return 'keep';

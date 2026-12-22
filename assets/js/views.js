@@ -819,6 +819,7 @@
   }
 
   function viewPremiacoes(S) {
+    var logged = !!(S.session && S.session.nick);
     var activeAchievements = D.achievements.filter(function (a) { return a.active !== false; });
     var activePremium = D.premiumPrizes.filter(function (p) { return p.active !== false; });
     var items = activeAchievements.map(function (a) { return { a: a, info: U.achievementInfo(a, S) }; });
@@ -829,8 +830,8 @@
       icon('gift') + 'Conquistas & recompensas',
       'Central de <em>Premiações</em>',
       'Desbloqueie conquistas jogando, resgate recompensas em FG e acompanhe os prêmios exclusivos da temporada.',
-      (claimable ? '<button class="btn btn--gold" type="button" data-action="claim-all">' + icon('gift') + 'Resgatar ' + claimable + ' prêmio' + (claimable > 1 ? 's' : '') + '</button>' : '') +
-      U.badge(unlocked + '/' + activeAchievements.length + ' desbloqueadas', 'gold', 'medal')
+      (logged && claimable ? '<button class="btn btn--gold" type="button" data-action="claim-all">' + icon('gift') + 'Resgatar ' + claimable + ' prêmio' + (claimable > 1 ? 's' : '') + '</button>' : '') +
+      (logged ? U.badge(unlocked + '/' + activeAchievements.length + ' desbloqueadas', 'gold', 'medal') : U.badge('Acesso do membro', 'muted', 'lock'))
     );
 
     var premium =
@@ -861,13 +862,19 @@
           : '<div class="empty">' + icon('crown') + '<strong>Nenhum prêmio em destaque ativo</strong><span>Ative ou adicione prêmios no Painel ADM • Premiações.</span></div>') +
       '</article>';
 
-    var achievements =
-      '<article class="card anim-in" style="--i:2">' +
-        cardHead('Suas conquistas', 'medal', { right: '<span class="txt-sm muted">' + unlocked + ' de ' + activeAchievements.length + ' concluídas</span>' }) +
-        (items.length
-          ? '<div class="ach-grid">' + items.map(function (x) { return achievementCard(x.a, x.info); }).join('') + '</div>'
-          : '<div class="empty">' + icon('medal') + '<strong>Nenhuma conquista ativa</strong><span>Ative ou adicione conquistas no Painel ADM • Conquistas.</span></div>') +
-      '</article>';
+    var achievements = logged
+      ? '<article class="card anim-in" style="--i:2">' +
+          cardHead('Suas conquistas', 'medal', { right: '<span class="txt-sm muted">' + unlocked + ' de ' + activeAchievements.length + ' concluídas</span>' }) +
+          (items.length
+            ? '<div class="ach-grid">' + items.map(function (x) { return achievementCard(x.a, x.info); }).join('') + '</div>'
+            : '<div class="empty">' + icon('medal') + '<strong>Nenhuma conquista ativa</strong><span>Ative ou adicione conquistas no Painel ADM • Conquistas.</span></div>') +
+        '</article>'
+      : '<article class="card anim-in" style="--i:2">' +
+          cardHead('Suas conquistas', 'medal') +
+          '<div class="empty">' + icon('lock') + '<strong>Entre para ver suas conquistas</strong><span>O progresso e as recompensas são de cada conta.</span>' +
+            '<button class="btn btn--primary btn--sm" style="margin-top:8px" type="button" data-action="login-required" data-feature="ver suas conquistas">' + icon('user') + 'Entrar ou criar conta</button>' +
+          '</div>' +
+        '</article>';
 
     return head + premium + achievements;
   }
