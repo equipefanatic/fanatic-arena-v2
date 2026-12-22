@@ -353,7 +353,24 @@
         '</article>' +
         '<article class="card anim-in" style="--i:3">' +
           cardHead('Premiações da Temporada', 'gift', { link: { label: 'Ver todas', href: '#/premiacoes' } }) +
-          TIER_LIST_CLASSIC(D.seasonTiers.filter(function (t) { return t.active !== false; }).slice(0, 3)) +
+          (function () {
+            var ativos = D.premiumPrizes.filter(function (p) { return p.active !== false; });
+            if (!ativos.length) return '<div class="empty">' + icon('crown') + '<strong>Nenhum prêmio em destaque ativo</strong><span>Configure em ADM • Premiações.</span></div>';
+            return PREMIUM_PLACES.map(function (place) {
+              var itens = ativos.filter(function (p) { return premiumPlace(p).id === place.id; });
+              if (!itens.length) return '';
+              return '<div class="premium-group premium-group--' + place.id + '">' +
+                '<div class="premium-group__head"><span class="premium-group__rank">' + place.label + '</span>' + U.badge(itens.length + ' prêmio' + (itens.length > 1 ? 's' : ''), 'muted') + '</div>' +
+                itens.map(function (p) {
+                  return '<div class="premium-prize">' +
+                    '<span class="premium-prize__icon">' + icon(p.icon) + '</span>' +
+                    '<div class="premium-prize__body"><div class="premium-prize__title">' + esc(p.title) + '</div><div class="premium-prize__text">' + esc(p.text) + '</div></div>' +
+                    '<div class="premium-prize__tag">' + U.badge(p.tag || 'Prêmio', p.badgeStyle || 'gold', 'medal', p) + '</div>' +
+                  '</div>';
+                }).join('') +
+              '</div>';
+            }).join('');
+          })() +
         '</article>' +
       '</div>';
 
