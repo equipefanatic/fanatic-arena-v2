@@ -1,0 +1,305 @@
+/* ==========================================================================
+   FANATIC ARENA 2.0 — UI HELPERS
+   Funções puras que geram markup padronizado (cards, badges, pódio, etc.).
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  var icon = window.icon;
+  var nf = new Intl.NumberFormat('pt-BR');
+
+  function esc(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function fmt(n) { return nf.format(Number(n) || 0); }
+
+  function fgMark() { return '<span class="fg-mark" aria-hidden="true">FG</span>'; }
+
+  function fgValue(n, cls) {
+    return '<span class="fg-value' + (cls ? ' ' + cls : '') + '">' + fmt(n) + fgMark() + '</span>';
+  }
+
+  function avatar(initials, tone, opts) {
+    opts = opts || {};
+    var classes = ['avatar'];
+    if (tone === 'gold') classes.push('avatar--gold');
+    if (opts.ring) classes.push(opts.ring === 'gold' ? 'avatar--ring' : 'avatar--ring-' + opts.ring);
+    if (opts.status) classes.push('avatar--status');
+    if (opts.photo) classes.push('avatar--photo');
+    if (opts.cls) classes.push(opts.cls);
+    var style = opts.size ? ' style="--av:' + Number(opts.size) + 'px"' : '';
+    var photo = opts.photo
+      ? '<img class="avatar__img" src="' + esc(opts.photo) + '" alt="" loading="lazy" onerror="this.remove()">'
+      : '';
+    return '<span class="' + classes.join(' ') + '"' + style + ' aria-hidden="true">' + esc(initials) + photo + '</span>';
+  }
+
+  function safeHex(v) {
+    var s = String(v == null ? '' : v).trim();
+    return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(s) ? s : '';
+  }
+
+  // O 4º parâmetro aceita { badgeBg, badgeText, badgeBorder } para cores personalizadas do selo.
+  function badge(text, variant, iconName, style) {
+    style = style || {};
+    var rules = [];
+    var bg = safeHex(style.badgeBg), tx = safeHex(style.badgeText), bd = safeHex(style.badgeBorder);
+    if (bg) { rules.push('background:' + bg); rules.push('background-image:none'); }
+    if (tx) { rules.push('color:' + tx); rules.push('text-shadow:none'); }
+    if (bd) rules.push('border-color:' + bd);
+    return '<span class="badge badge--' + (variant || 'muted') + '"' + (rules.length ? ' style="' + rules.join(';') + '"' : '') + '>' + (iconName ? icon(iconName) : '') + esc(text) + '</span>';
+  }
+
+  function countdownParts(deadline) {
+    var diff = Math.max(0, Number(deadline || 0) - Date.now());
+    var s = Math.floor(diff / 1000);
+    var d = Math.floor(s / 86400);
+    var h = Math.floor((s % 86400) / 3600);
+    var m = Math.floor((s % 3600) / 60);
+    var sec = s % 60;
+    function pad(v) { return (v < 10 ? '0' : '') + v; }
+    return { d: pad(d), h: pad(h), m: pad(m), s: pad(sec) };
+  }
+
+  function countdown(deadline, opts) {
+    opts = opts || {};
+    var p = countdownParts(deadline);
+    var cls = 'countdown' + (opts.sm ? ' countdown--sm' : '') + (opts.gold ? ' countdown--gold' : '');
+    var cells = [
+      ['d', 'dias'], ['h', 'horas'], ['m', 'min'], ['s', 'seg']
+    ].map(function (c) {
+      return '<span class="countdown__cell"><span class="countdown__value" data-unit="' + c[0] + '">' + p[c[0]] + '</span><span class="countdown__label">' + c[1] + '</span></span>';
+    }).join('');
+    return '<div class="' + cls + '" data-deadline="' + Number(deadline || 0) + '" role="timer" aria-label="' + esc(opts.label || 'Tempo restante') + '">' + cells + '</div>';
+  }
+
+  function progress(pct, opts) {
+    opts = opts || {};
+    var val = Math.max(0, Math.min(100, Number(pct) || 0));
+    var cls = 'progress' + (opts.gold ? ' progress--gold' : '') + (opts.sm ? ' progress--sm' : '') + (opts.lg ? ' progress--lg' : '') + (opts.muted ? ' progress--muted' : '');
+    return '<div class="' + cls + '" role="progressbar" aria-valuenow="' + Math.round(val) + '" aria-valuemin="0" aria-valuemax="100"' + (opts.label ? ' aria-label="' + esc(opts.label) + '"' : '') + '><span class="progress__bar" style="--val:' + val + '%"></span></div>';
+  }
+
+  function progressBlock(label, pct, valueText, opts) {
+    opts = opts || {};
+    return '<div class="progress-block">' +
+      '<div class="progress-head"><span>' + esc(label) + '</span><strong>' + esc(valueText != null ? valueText : Math.round(pct) + '%') + '</strong></div>' +
+      progress(pct, opts) +
+      '</div>';
+  }
+
+  function pageHead(eyebrow, titleHtml, desc, actionsHtml) {
+    return '<div class="page-head">' +
+      '<div class="page-head__main">' +
+        '<div class="page-head__eyebrow eyebrow">' + eyebrow + '</div>' +
+        '<h1 class="page-title">' + titleHtml + '</h1>' +
+        (desc ? '<p class="page-desc">' + desc + '</p>' : '') +
+      '</div>' +
+      (actionsHtml ? '<div class="page-actions">' + actionsHtml + '</div>' : '') +
+    '</div>';
+  }
+
+  function statTile(iconName, value, label, opts) {
+    opts = opts || {};
+    var cls = 'stat-tile' + (opts.gold ? ' stat-tile--gold' : '') + (opts.wide ? ' stat-tile--wide' : '') + (opts.cls ? ' ' + opts.cls : '');
+    return '<div class="' + cls + '">' +
+      '<span class="stat-tile__icon">' + icon(iconName) + '</span>' +
+      '<span class="stat-tile__body"><span class="stat-tile__value">' + value + '</span><span class="stat-tile__label">' + esc(label) + '</span></span>' +
+    '</div>';
+  }
+
+  function podium(top3) {
+    var places = { 1: 'Campeão', 2: 'Vice-campeão', 3: '3º lugar' };
+    return '<div class="podium" role="list" aria-label="Pódio da temporada">' + top3.map(function (p) {
+      var size = p.rank === 1 ? 68 : (p.rank === 2 ? 54 : 50);
+      return '<div class="podium__spot podium__spot--' + p.rank + '" role="listitem">' +
+        '<div class="podium__avatar-wrap">' +
+          (p.rank === 1 ? '<span class="podium__crown">' + icon('crown') + '</span>' : '') +
+          avatar(p.initials, p.tone || 'green', { size: size, ring: 'gold', photo: p.photo || null }) +
+        '</div>' +
+        '<div class="podium__name" title="' + esc(p.nick) + '">' + esc(p.nick) + '</div>' +
+        '<div class="podium__pts">' + fmt(p.points) + ' pts</div>' +
+        '<div class="podium__base"><span class="podium__rank">' + p.rank + '</span><span class="podium__place">' + places[p.rank] + '</span></div>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  function rankingTable(list, opts) {
+    opts = opts || {};
+    var compact = !!opts.compact;
+    var season = !!opts.season;
+    var rows = list.slice(0, opts.limit || list.length).map(function (r, i) {
+      var pos = r.rank || (i + 1);
+      var cls = pos <= 3 ? ' class="is-top' + pos + '"' : '';
+      var rankCls = pos <= 3 ? ' rank-' + pos : '';
+      if (season) {
+        var losses = typeof r.losses === 'number' ? r.losses : Math.max(0, (r.matches || 0) - (r.wins || 0));
+        return '<tr' + cls + '>' +
+          '<td><span class="cell-rank' + rankCls + '">' + pos + '</span></td>' +
+          '<td><div class="cell-user">' +
+            avatar(r.initials, r.tone, { size: 26, photo: r.photo || null }) +
+            '<div class="cell-user__meta"><span class="cell-user__name">' + esc(r.nick) + '</span><span class="cell-user__tag">' + esc(r.tag) + '</span></div>' +
+          '</div></td>' +
+          '<td class="t-right"><strong class="gold-value">' + fmt(r.points) + '</strong></td>' +
+          '<td class="t-right hide-sm">' + fmt(r.kills || 0) + '</td>' +
+          '<td class="t-right hide-sm">' + fmt(r.assists || 0) + '</td>' +
+          '<td class="t-right hide-xs">' + fmt(r.matches || 0) + '</td>' +
+          '<td class="t-right"><span class="rank-win">' + fmt(r.wins || 0) + '</span></td>' +
+          '<td class="t-right"><span class="rank-loss">' + fmt(losses) + '</span></td>' +
+        '</tr>';
+      }
+      return '<tr' + cls + '>' +
+        '<td><span class="cell-rank' + rankCls + '">' + pos + '</span></td>' +
+        '<td><div class="cell-user">' +
+          avatar(r.initials, r.tone, { size: compact ? 28 : 30, photo: r.photo || null }) +
+          '<div class="cell-user__meta"><span class="cell-user__name">' + esc(r.nick) + '</span>' + (compact ? '' : '<span class="cell-user__tag">' + esc(r.tag) + '</span>') + '</div>' +
+        '</div></td>' +
+        (compact ? '' : '<td class="t-right hide-sm">' + fmt(r.matches) + '</td><td class="t-right hide-xs">' + fmt(r.wins) + '</td>') +
+        '<td class="t-right"><strong class="gold-value">' + fmt(r.points) + '</strong></td>' +
+        '<td class="t-right"><span class="fg-value">' + fmt(r.fg) + '<span class="fg-mark" aria-hidden="true">FG</span></span></td>' +
+      '</tr>';
+    }).join('');
+    if (season) {
+      return '<div class="table-wrap"><table class="table table--season">' +
+        '<thead><tr><th style="width:34px">#</th><th>Nick</th><th class="t-right">PTS</th><th class="t-right hide-sm">Kills</th><th class="t-right hide-sm">Assist.</th><th class="t-right hide-xs">Partidas</th><th class="t-right">Vitórias</th><th class="t-right">Derrotas</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody>' +
+      '</table></div>';
+    }
+    return '<div class="table-wrap"><table class="table' + (compact ? ' table--compact' : '') + '">' +
+      '<thead><tr><th style="width:34px">#</th><th>Membro</th>' + (compact ? '' : '<th class="t-right hide-sm">Partidas</th><th class="t-right hide-xs">Vitórias</th>') + '<th class="t-right">Pontos</th><th class="t-right">FG</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody>' +
+    '</table></div>';
+  }
+
+  function roomStatus(room, deadline) {
+    if (room.status === 'finished') return 'finished';
+    if (room.status === 'live') return 'live';
+    if (room.status === 'full') return 'full';
+    if (deadline && Number(deadline) <= Date.now()) return 'live';
+    return 'open';
+  }
+
+  function achievementInfo(ach, state) {
+    var progress = ach.progress;
+    if (ach.dynamic === 'spins') progress = state.spins.length;
+    if (ach.dynamic === 'prints') {
+      progress = (state.matchPrints || []).filter(function (m) { return m.status === 'approved'; }).length;
+    }
+    if (ach.dynamic === 'wins') progress = Number(window.FANATIC_DATA.user && window.FANATIC_DATA.user.wins) || 0;
+    if (ach.dynamic === 'kills') progress = Number(window.FANATIC_DATA.user && window.FANATIC_DATA.user.kills) || 0;
+    if (ach.dynamic === 'matches') progress = Number(window.FANATIC_DATA.user && window.FANATIC_DATA.user.matches) || 0;
+    if (ach.dynamic === 'top1' || ach.dynamic === 'top2' || ach.dynamic === 'top10') {
+      var rank = Number(window.FANATIC_DATA.user && window.FANATIC_DATA.user.rank) || 0;
+      progress = ach.dynamic === 'top1' ? (rank === 1 ? 1 : 0)
+        : ach.dynamic === 'top2' ? (rank === 2 ? 1 : 0)
+        : (rank >= 3 && rank <= 10 ? 1 : 0);
+    }
+    // "items" conta compras na Loja (inclusive itens consumíveis) ou itens permanentes, o que for maior.
+    if (ach.dynamic === 'items') {
+      var bought = (state.ledger || []).filter(function (t) {
+        return t.type === 'loja' && /^Compra:/.test(String(t.label || ''));
+      }).length;
+      progress = Math.max(state.ownedItems.length, bought);
+    }
+    if (ach.dynamic === 'draws') {
+      progress = Object.keys(state.tickets).filter(function (k) { return state.tickets[k] > 0; }).length;
+    }
+    var claimed = state.claimedAchievements.indexOf(ach.id) !== -1;
+    var unlocked = progress >= ach.goal;
+    return { progress: Math.min(progress, ach.goal), rawProgress: progress, goal: ach.goal, unlocked: unlocked, claimed: claimed };
+  }
+
+  function isSameDay(ts, ref) {
+    var a = new Date(Number(ts) || 0);
+    var b = new Date(ref || Date.now());
+    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  }
+
+  /* Nível do clã a partir do POP XP (tabela em data.js).
+     O progresso é medido dentro da faixa do nível (ex.: nível 1 = 111M → 115M),
+     igual ao site oficial; a faixa do nível 1 começa 4M abaixo do nível 2. */
+  function clanLevel(xp) {
+    var levels = (window.FANATIC_DATA && window.FANATIC_DATA.clanLevels) || [];
+    var val = Math.max(0, Number(xp) || 0);
+    var level = 1;
+    for (var n = 2; n < levels.length; n++) {
+      if (levels[n] != null && val >= levels[n]) level = n;
+    }
+    var cur = level === 1
+      ? Math.max(0, (levels[2] || 115000000) - 4000000)
+      : (levels[level] || 0);
+    var next = levels[level + 1] != null ? levels[level + 1] : null;
+    var span = next != null ? Math.max(1, next - cur) : 1;
+    var pct = next ? ((val - cur) / span) * 100 : 100;
+    return {
+      level: level, cur: cur, next: next,
+      pct: Math.max(0, Math.min(100, pct)),
+      toNext: next ? Math.max(0, next - val) : 0
+    };
+  }
+
+  function timeAgo(ts) {
+    var diff = Math.max(0, Date.now() - Number(ts || 0));
+    var min = Math.floor(diff / 60000);
+    if (min < 1) return 'Agora';
+    if (min < 60) return 'Há ' + min + ' min';
+    var h = Math.floor(min / 60);
+    if (h < 24) return 'Há ' + h + ' h';
+    var d = Math.floor(h / 24);
+    return 'Há ' + d + (d === 1 ? ' dia' : ' dias');
+  }
+
+  // Converte "AAAA-MM-DD HH:MM" (UTC, como na exportação) para "DD/MM/AAAA HH:MM".
+  function dateTime(value) {
+    if (!value) return '—';
+    var parts = String(value).split(' ');
+    var d = parts[0].split('-');
+    if (d.length !== 3) return String(value);
+    return d[2] + '/' + d[1] + '/' + d[0] + (parts[1] ? ' ' + parts[1] : '');
+  }
+
+  function patenteName(value) {
+    var m = /^pb-(\d+)$/i.exec(String(value == null ? '' : value).trim());
+    if (!m) return value ? String(value) : '—';
+    var map = (window.FANATIC_DATA && window.FANATIC_DATA.pbRanks) || {};
+    var n = parseInt(m[1], 10);
+    return map[n] || ('PB-' + n);
+  }
+
+  function patenteFull(value) {
+    var m = /^pb-(\d+)$/i.exec(String(value == null ? '' : value).trim());
+    if (!m) return value ? String(value) : '—';
+    return patenteName(value) + ' (PB-' + parseInt(m[1], 10) + ')';
+  }
+
+  window.UI = {
+    esc: esc,
+    fmt: fmt,
+    fgMark: fgMark,
+    fgValue: fgValue,
+    avatar: avatar,
+    badge: badge,
+    countdown: countdown,
+    countdownParts: countdownParts,
+    progress: progress,
+    progressBlock: progressBlock,
+    pageHead: pageHead,
+    statTile: statTile,
+    podium: podium,
+    rankingTable: rankingTable,
+    roomStatus: roomStatus,
+    achievementInfo: achievementInfo,
+    isSameDay: isSameDay,
+    clanLevel: clanLevel,
+    timeAgo: timeAgo,
+    dateTime: dateTime,
+    patenteName: patenteName,
+    patenteFull: patenteFull
+  };
+})();

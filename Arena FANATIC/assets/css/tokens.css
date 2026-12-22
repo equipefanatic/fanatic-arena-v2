@@ -1,0 +1,103 @@
+/* ==========================================================================
+   FANATIC ARENA 2.0 — DESIGN TOKENS
+   Fonte única de verdade para cores, tipografia, espaçamento e movimento.
+   ========================================================================== */
+
+:root {
+  /* ---------- Paleta oficial ---------- */
+  --c-black: #080808;
+  --c-black-2: #111111;
+  --c-graphite: #191919;
+  --c-military: #09200A;
+  --c-green-dark: #123414;
+  --c-neon: #16C900;
+  --c-neon-hover: #20E600;
+  --c-gold: #D5A526;
+  --c-gold-light: #F0C94B;
+  --c-white: #F4F4F4;
+  --c-gray: #929292;
+  --c-border: #252525;
+
+  /* ---------- Derivados (somente alfa/tonalidades da paleta) ---------- */
+  --c-card: #0C0C0C;
+  --c-card-2: #0E0E0E;
+  --c-border-green: rgba(22, 201, 0, .15);
+  --c-border-green-strong: rgba(22, 201, 0, .34);
+  --c-border-dark: rgba(37, 37, 37, .85);
+  --c-green-soft: rgba(22, 201, 0, .08);
+  --c-green-soft-2: rgba(22, 201, 0, .14);
+  --c-green-glow: rgba(22, 201, 0, .28);
+  --c-gold-soft: rgba(213, 165, 38, .11);
+  --c-gold-soft-2: rgba(213, 165, 38, .18);
+  --c-gold-border: rgba(213, 165, 38, .36);
+  --c-gold-border-strong: rgba(240, 201, 75, .55);
+  --c-overlay: rgba(4, 6, 4, .78);
+  --c-ink: #0A0A0A;
+
+  /* ---------- Gradientes ---------- */
+  --g-card: linear-gradient(180deg, rgba(25, 25, 25, .5) 0%, rgba(12, 12, 12, 0) 44%);
+  --g-panel: linear-gradient(180deg, #0F0F0F 0%, #0B0B0B 100%);
+  --g-neon: linear-gradient(180deg, #1BD900 0%, #14B300 55%, #0E8C00 100%);
+  --g-neon-bright: linear-gradient(180deg, #20E600 0%, #17C400 55%, #109E00 100%);
+  --g-gold: linear-gradient(135deg, #F0C94B 0%, #D5A526 52%, #A87E12 100%);
+  --g-gold-bright: linear-gradient(135deg, #F6D76A 0%, #E2B433 50%, #BE9118 100%);
+  --g-metal: linear-gradient(180deg, #F0C94B 0%, #D5A526 48%, #8E6A10 100%);
+  --g-green-glass: linear-gradient(180deg, rgba(22, 201, 0, .14) 0%, rgba(22, 201, 0, .03) 100%);
+  --g-gold-glass: linear-gradient(180deg, rgba(213, 165, 38, .14) 0%, rgba(213, 165, 38, .02) 100%);
+
+  /* ---------- Tipografia ---------- */
+  --f-main: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --f-alt: 'Rajdhani', 'Inter', system-ui, sans-serif;
+  --f-display: 'Orbitron', 'Rajdhani', 'Inter', sans-serif;
+
+  /* ---------- Layout ---------- */
+  --header-h: 68px;
+  --sidebar-l: 264px;
+  --sidebar-r: 332px;
+  --shell-max: 1720px;
+  --gap: 20px;
+  --pad-x: 24px;
+
+  /* ---------- Raios ---------- */
+  --r-xs: 6px;
+  --r-sm: 8px;
+  --r-md: 10px;
+  --r-lg: 12px;
+  --r-xl: 14px;
+  --r-2xl: 16px;
+  --r-pill: 999px;
+
+  /* ---------- Sombras ---------- */
+  --sh-card: inset 0 1px 0 rgba(255, 255, 255, .025), 0 10px 28px rgba(0, 0, 0, .38);
+  --sh-card-hover: inset 0 1px 0 rgba(255, 255, 255, .04), 0 14px 34px rgba(0, 0, 0, .5), 0 0 0 1px rgba(22, 201, 0, .32), 0 0 28px rgba(22, 201, 0, .09);
+  --sh-neon: 0 6px 20px rgba(22, 201, 0, .26);
+  --sh-neon-hover: 0 8px 26px rgba(22, 201, 0, .42), 0 0 0 1px rgba(32, 230, 0, .35) inset;
+  --sh-gold: 0 6px 20px rgba(213, 165, 38, .22);
+  --sh-gold-hover: 0 8px 26px rgba(213, 165, 38, .36);
+  --sh-dropdown: 0 22px 52px rgba(0, 0, 0, .62), 0 0 0 1px rgba(22, 201, 0, .16);
+  --sh-modal: 0 30px 80px rgba(0, 0, 0, .72), 0 0 0 1px rgba(22, 201, 0, .22), 0 0 60px rgba(22, 201, 0, .06);
+
+  /* ---------- Movimento ---------- */
+  --ease: cubic-bezier(.22, .61, .36, 1);
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --t-fast: .16s var(--ease);
+  --t: .24s var(--ease);
+  --t-slow: .45s var(--ease-out);
+
+  /* ---------- Camadas ---------- */
+  --z-header: 60;
+  --z-dropdown: 70;
+  --z-overlay: 85;
+  --z-drawer: 90;
+  --z-modal: 100;
+  --z-toast: 120;
+}
+
+@media (max-width: 1500px) {
+  :root {
+    --sidebar-l: 242px;
+    --sidebar-r: 312px;
+    --gap: 16px;
+    --pad-x: 20px;
+  }
+}
