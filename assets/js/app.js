@@ -4194,7 +4194,7 @@
     var changed = false;
     var now = Date.now();
     D.members.forEach(function (m) {
-      if (m.role !== 'Auxiliar') return;
+      if (m.role !== 'Auxiliar' && m.role !== 'Master') return;
       var w = S.auxWallets[m.nick];
       if (!w) {
         S.auxWallets[m.nick] = { fg: AUX_START_FG, spins: AUX_START_SPINS, at: now };

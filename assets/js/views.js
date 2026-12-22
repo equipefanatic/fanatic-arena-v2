@@ -1785,10 +1785,10 @@
           '<div class="notice" style="margin-top:12px">' + icon('info') + '<span><strong>+ FG</strong> credita FG no saldo do membro (com extrato para a conta logada). <strong>+ Giros</strong> adiciona giros bônus usados primeiro na Roleta. Para definir valores exatos, use <strong>Editar</strong>.</span></div>' +
         '</article>' +
         '<article class="card anim-in" style="--i:4">' +
-          cardHead('Carteiras dos auxiliares', 'life-buoy', { right: U.badge('Renova a cada 30 dias', 'gold', 'clock') }) +
+          cardHead('Carteiras de distribuição', 'life-buoy', { right: U.badge('Auxiliares e Master • renova a cada 30 dias', 'gold', 'clock') }) +
           '<div class="table-wrap"><table class="table">' +
             '<thead><tr><th>Auxiliar</th><th class="t-right">FG</th><th class="t-right">Giros</th><th class="hide-sm">Última recarga</th><th class="t-right hide-xs">Distribuído</th><th class="t-right">Ação</th></tr></thead>' +
-            '<tbody>' + D.members.filter(function (a) { return a.role === 'Auxiliar'; }).map(function (a) {
+            '<tbody>' + D.members.filter(function (a) { return a.role === 'Auxiliar' || a.role === 'Master'; }).map(function (a) {
               var w = (S.auxWallets || {})[a.nick] || { fg: 100, spins: 100, at: Date.now() };
               var grants = (S.auxGrants || []).filter(function (g) { return g.from === a.nick; });
               var totalFg = grants.reduce(function (acc, g) { return acc + (Number(g.fg) || 0); }, 0);
