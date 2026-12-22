@@ -4852,20 +4852,99 @@ function openPrintImageModal(id) {
       size: 'lg',
       body: '<div class="mh-print-view"><img src="' + m.thumb + '" alt="Print da partida" style="width:100%;border-radius:10px;display:block"></div>'
     });
-  }function openPrintImageModal(id) {
-    var m = (S.matchPrints || []).filter(function (x) { return x && x.id === id; })[0];
-    if (!m || !m.thumb) return;
-    var f = (m.analysis && m.analysis.fields) || {};
-    var title = f.map ? f.map : 'Print da partida';
-    if (f.scoreFanatic != null && f.scoreEnemy != null) title += ' ' + f.scoreFanatic + 'x' + f.scoreEnemy;
-    openModal({
-      title: esc(title),
-      eyebrow: 'Print enviado',
-      icon: 'image',
-      size: 'lg',
-      body: '<div class="mh-print-view"><img src="' + m.thumb + '" alt="Print da partida" style="width:100%;border-radius:10px;display:block"></div>'
+  }
+
+
+  function openMemberHistory(nick) {
+    nick = String(nick || '').trim();
+    if (!nick) return;
+    var member = (D.members || []).filter(function (m) { return m.nick === nick; })[0] || null;
+    var dir = (typeof D.findPlayer === 'function' ? D.findPlayer(nick) : null) || {};
+    var initials = (member && member.initials) || (nick.slice(0,2).toUpperCase());
+    var tone = (member && member.tone) || 'green';
+    var photo = (member && member.photo) || '';
+    var points = member ? (Number(member.points) || 0) : 0;
+    var wins = member ? (Number(member.wins) || 0) : 0;
+    var losses = member ? (Number(member.losses) || 0) : 0;
+    var kills = member ? (Number(member.kills) || 0) : 0;
+    var matchesCount = wins + losses;
+    var fg = member ? (Number(member.fg) || 0) : 0;
+    var rankRow = (D.ranking || []).filter(function (r) { return r.nick === nick; })[0];
+    var rank = rankRow ? rankRow.rank : ((member && member.rank) || '-');
+    var role = (member && member.role) || dir.tag || 'Membro';
+
+    var approved = (S.matchPrints || []).filter(function (m) {
+      if (!m || m.status !== 'approved') return false;
+      if ((m.owner || '') === nick) return true;
+      var pls = (m.analysis && m.analysis.players) || m.players || [];
+      return pls.some(function (p) { return p && p.nick === nick; });
+    }).sort(function (a,b){ return (b.approvedAt||b.at||0)-(a.approvedAt||a.at||0); });
+
+    var posCounts = {1:0,2:0,3:0,4:0,5:0,6:0,7:0,8:0};
+    approved.forEach(function (m) {
+      var pls = (m.analysis && m.analysis.players) || m.players || [];
+      var me = pls.filter(function (p) { return p && p.nick === nick; })[0];
+      if (me && me.order >= 1 && me.order <= 8) posCounts[me.order]++;
     });
-  }  function openMapModal(name) {
+
+    var posCards = [1,2,3,4,5,6,7,8].map(function (p) {
+      return '<div class="mh-pos"><span class="mh-pos__n">' + p + 'º</span><span class="mh-pos__v">' + posCounts[p] + '</span></div>';
+    }).join('');
+
+    var rows = approved.slice(0, 30).map(function (m) {
+      var f = (m.analysis && m.analysis.fields) || {};
+      var map = f.map || m.map || 'Partida';
+      var awards = (m.awards || []).filter(function (x) { return x && x.nick === nick; });
+      var pts = 0, fgGain = 0;
+      awards.forEach(function (x) { if (x.type === 'points') pts += Number(x.amount)||0; if (x.type === 'fg') fgGain += Number(x.amount)||0; });
+      var score = (f.scoreFanatic != null && f.scoreEnemy != null) ? (f.scoreFanatic + 'x' + f.scoreEnemy) : (m.scoreFanatic != null && m.scoreEnemy != null ? (m.scoreFanatic + 'x' + m.scoreEnemy) : '—');
+      var when = U.fmtDateTime(m.approvedAt || m.at);
+      var result = (f.result || m.result) === 'win' ? 'Vitória' : ((f.result || m.result) === 'loss' ? 'Derrota' : '—');
+      var resCls = (f.result || m.result) === 'win' ? 'rank-win' : ((f.result || m.result) === 'loss' ? 'rank-loss' : '');
+      return '<div class="mh-match">' +
+        '<div class="mh-match__main">' +
+          '<div class="mh-match__title">' + esc(map) + ' <span class="mh-match__score">' + esc(String(score)) + '</span></div>' +
+          '<div class="mh-match__meta">' + when + ' • por ' + esc(m.owner || '—') + '</div>' +
+        '</div>' +
+        '<div class="mh-match__stats">' +
+          '<span class="' + resCls + '">' + result + '</span>' +
+          '<span class="gold-value">+' + U.fmt(pts) + ' pts</span>' +
+          (fgGain > 0 ? '<span class="mh-match__fg">+' + U.fmt(fgGain) + ' FG</span>' : '<span class="muted">0 FG</span>') +
+        '</div>' +
+        (m.thumb ? '<button class="btn btn--secondary btn--sm" type="button" data-action="view-print-image" data-id="' + esc(m.id) + '">' + icon('image') + 'Ver print</button>' : '') +
+      '</div>';
+    }).join('');
+
+    var body = '' +
+      '<div class="mh-hero">' +
+        U.avatar(initials, tone, { size: 62, ring: 'gold', photo: photo }) +
+        '<div class="mh-hero__meta">' +
+          '<div class="mh-hero__name">' + esc(nick) + '</div>' +
+          '<div class="mh-hero__sub">' + esc(role) + ' • #' + esc(String(rank)) + ' no ranking</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="mh-stats">' +
+        '<div class="mh-stat"><span class="mh-stat__v gold-value">' + U.fmt(points) + '</span><span class="mh-stat__l">Pontos</span></div>' +
+        '<div class="mh-stat"><span class="mh-stat__v">' + U.fmt(fg) + '</span><span class="mh-stat__l">CFs</span></div>' +
+        '<div class="mh-stat"><span class="mh-stat__v rank-win">' + U.fmt(wins) + '</span><span class="mh-stat__l">Vitórias</span></div>' +
+        '<div class="mh-stat"><span class="mh-stat__v rank-loss">' + U.fmt(losses) + '</span><span class="mh-stat__l">Derrotas</span></div>' +
+        '<div class="mh-stat"><span class="mh-stat__v">' + U.fmt(matchesCount) + '</span><span class="mh-stat__l">Partidas</span></div>' +
+        '<div class="mh-stat"><span class="mh-stat__v">' + U.fmt(kills) + '</span><span class="mh-stat__l">Abates</span></div>' +
+      '</div>' +
+      '<div class="mh-block"><div class="mh-block__title">' + icon('target') + 'Posições nas partidas</div><div class="mh-pos-grid">' + posCards + '</div></div>' +
+      '<div class="mh-block"><div class="mh-block__title">' + icon('swords') + 'Partidas aprovadas</div>' +
+        (rows ? '<div class="mh-matches">' + rows + '</div>' : '<div class="empty">' + icon('scan') + '<strong>Nenhuma partida aprovada</strong><span>Quando este membro aparecer em prints aprovados, o histórico aparece aqui.</span></div>') +
+      '</div>';
+
+    openModal({
+      title: esc(nick),
+      eyebrow: 'Histórico do jogador • Temporada',
+      icon: 'user',
+      size: 'lg',
+      body: body
+    });
+  }
+  function openMapModal(name) {
     name = String(name || '').trim();
     if (!name) return;
     var stats = (H.mapSummary ? H.mapSummary(S) : []).filter(function (x) { return x.map === name; })[0];
