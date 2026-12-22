@@ -3234,7 +3234,7 @@
         '<div class="print-review-layout">' +
         '<div class="print-review-layout__media"><div class="print-preview print-zoom"><img src="' + (m.preview || m.thumb || m.image) + '" alt="Print enviado pelo membro" data-zoom-src="' + (m.preview || m.image || m.thumb) + '"><span class="print-zoom__hint">' + icon('zoom-in') + ' Passe o mouse para ampliar</span>' +
           '<div class="print-preview__bar"><span>' + esc(m.fileName || 'print.png') + ' â€¢ ' + (m.imgW || '?') + 'Ã—' + (m.imgH || '?') + '</span><span>' + esc(m.statusNote || '') + '</span></div>' +
-        '</div></div></div>' +
+        '</div></div>' +
         '<div class="print-review-layout__form"><form id="adminPrintForm" data-admin-form="printreview" data-id="' + esc(m.id) + '" novalidate>' +
           '<div class="form-grid">' +
             adminField('Mapa', '<input class="input" name="map" type="text" maxlength="40" value="' + esc(f.map || '') + '"' + (pending ? '' : ' disabled') + '>', { id: 'prMap' }) +
