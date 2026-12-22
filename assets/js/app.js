@@ -2169,21 +2169,148 @@
     return awards;
   }
 
+  /* ---------- Leitura local do print (OCR no próprio navegador) ---------- */
+  function loadTesseract(cb) {
+    if (window.Tesseract) return cb(null);
+    var existing = document.getElementById('tesseractScript');
+    function done() { cb(window.Tesseract ? null : new Error('OCR indisponível')); }
+    if (existing) {
+      existing.addEventListener('load', done);
+      existing.addEventListener('error', done);
+      return;
+    }
+    var s = document.createElement('script');
+    s.id = 'tesseractScript';
+    s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    s.onload = done;
+    s.onerror = done;
+    document.head.appendChild(s);
+  }
+
+  function runLocalOcr(id, image, cb) {
+    if (!image) return cb(null);
+    loadTesseract(function (err) {
+      if (err) return cb(null);
+      var cur = findPrint(id);
+      if (cur) { cur.stage = 'Lendo o print no navegador...'; save(); }
+      try {
+        window.Tesseract.recognize(image, 'eng')
+          .then(function (res) { cb(parseOcrResult(res && res.data)); })
+          .catch(function () { cb(null); });
+      } catch (e) { cb(null); }
+    });
+  }
+
+  /* Converte o texto lido do placar em campos internos (nunca inventa valores). */
+  function parseOcrResult(data) {
+    if (!data) return null;
+    var words = [];
+    (data.blocks || []).forEach(function (bl) {
+      (bl.paragraphs || []).forEach(function (pg) {
+        (pg.lines || []).forEach(function (ln) {
+          (ln.words || []).forEach(function (wd) {
+            if (wd && wd.text && wd.bbox) words.push({ text: String(wd.text).trim(), x: wd.bbox.x0, y: wd.bbox.y0 });
+          });
+        });
+      });
+    });
+    if (!words.length && Array.isArray(data.words)) {
+      words = data.words.filter(function (w) { return w && w.text && w.bbox; }).map(function (w) { return { text: String(w.text).trim(), x: w.bbox.x0, y: w.bbox.y0 }; });
+    }
+    if (!words.length && data.text) {
+      String(data.text).split(/\r?\n/).forEach(function (line, i) {
+        line.split(/\s+/).filter(Boolean).forEach(function (tk, j) { words.push({ text: tk, x: j * 40, y: i * 20 }); });
+      });
+    }
+    if (!words.length) return null;
+
+    var width = words.reduce(function (mx, w) { return Math.max(mx, w.x); }, 1) + 1;
+    var memberNicks = D.members.map(function (m) { return m.nick; });
+    var lineMap = {};
+    words.forEach(function (w) { var k = Math.round(w.y / 14); (lineMap[k] = lineMap[k] || []).push(w); });
+
+    var rows = [];
+    Object.keys(lineMap).sort(function (a, b) { return Number(a) - Number(b); }).forEach(function (k) {
+      var ws = lineMap[k].sort(function (a, b) { return a.x - b.x; });
+      var best = null, bestD = 3;
+      ws.forEach(function (w) {
+        if (!/[A-Za-zÀ-ÿ]{3,}/.test(w.text)) return;
+        var clean = w.text.replace(/[^A-Za-z0-9À-ÿ_.\[\]-]/g, '');
+        if (clean.length < 3) return;
+        memberNicks.forEach(function (mn) {
+          var dist = levenshtein(clean.toLowerCase(), mn.toLowerCase());
+          if (dist < bestD) { bestD = dist; best = { nick: mn, x: w.x }; }
+        });
+      });
+      if (!best) return;
+      var nums = [];
+      ws.forEach(function (w) {
+        var mm = String(w.text).match(/\d+/g);
+        if (mm) mm.forEach(function (n) { nums.push(parseInt(n, 10)); });
+      });
+      rows.push({ nick: best.nick, x: best.x, nums: nums, dist: bestD });
+    });
+    if (!rows.length) return null;
+
+    var leftCount = rows.filter(function (r) { return r.x < width / 2; }).length;
+    var side = leftCount >= rows.length - leftCount ? 'left' : 'right';
+    var fanaticRows = rows.filter(function (r) { return side === 'left' ? r.x < width / 2 : r.x >= width / 2; });
+
+    var players = fanaticRows.map(function (r, i) {
+      var n = r.nums;
+      // Colunas do PB: K / A / D / Objetivo / Headshot / Dano
+      return {
+        nick: r.nick, order: i + 1,
+        kills: n[0] != null ? n[0] : null,
+        assists: n[1] != null ? n[1] : null,
+        deaths: n[2] != null ? n[2] : null,
+        objectives: n[3] != null ? n[3] : null,
+        headshots: n[4] != null ? n[4] : null,
+        damage: n[5] != null ? n[5] : null,
+        patente: null
+      };
+    });
+
+    var fullLower = words.map(function (w) { return w.text; }).join(' ').toLowerCase();
+    var map = null;
+    (D.pbMaps || []).forEach(function (name) {
+      if (!map && fullLower.indexOf(String(name).toLowerCase()) !== -1) map = name;
+    });
+    var result = null;
+    if (/vit[óo]ria/.test(fullLower)) {
+      var winnerSide = /azul/.test(fullLower) ? 'right' : (/vermelh/.test(fullLower) ? 'left' : null);
+      if (winnerSide) result = winnerSide === side ? 'win' : 'loss';
+    }
+    return {
+      map: map, result: result, scoreFanatic: null, scoreEnemy: null,
+      teamSize: players.length, enemySize: Math.max(0, rows.length - players.length),
+      side: side, players: players
+    };
+  }
+
   function startPrintAnalysis(id, apiImage) {
     var rec = findPrint(id);
     if (!rec) return;
     var stages = ['Preparando imagem', 'Localizando o placar', 'Lendo nicks FANATIC', 'Cruzando brasões e TAGs', 'Extraindo estatísticas', 'Validando duplicidade'];
-    var serverDone = !(apiEnabled() && apiImage);
+    var serverDone = !apiImage;
     var serverResult = null;
     if (!serverDone) {
-      window.FANATIC_API.analyzePrint(apiImage).then(function (r) {
+      var finishServer = function (r) {
+        if (serverDone) return;
         serverResult = r || null;
-      }).catch(function (err) {
-        serverResult = { error: err && err.message };
-      }).then(function () {
         serverDone = true;
         maybeFinishPrint(id, serverResult);
-      });
+      };
+      var tryLocal = function () {
+        runLocalOcr(id, apiImage, function (fields) {
+          finishServer(fields ? { fields: fields, source: 'ocr' } : null);
+        });
+      };
+      if (apiEnabled()) {
+        window.FANATIC_API.analyzePrint(apiImage).then(function (r) { finishServer(r || null); }).catch(tryLocal);
+      } else {
+        tryLocal();
+      }
     }
     if (printJobs[id]) clearInterval(printJobs[id]);
     printJobs[id] = setInterval(function () {
@@ -2252,9 +2379,11 @@
     if (!f.result) issues.push('Resultado ilegível');
     if (!players.length) issues.push('Nenhum jogador FANATIC identificado');
     var legible = 0, total = 0;
-    ['map', 'result', 'scoreFanatic', 'scoreEnemy'].forEach(function (k) { total++; if (f[k] != null) legible++; });
+    function count(v, weight) { total += weight; if (v !== null && v !== undefined && v !== '') legible += weight; }
+    count(f.map, 3); count(f.result, 3); count(f.scoreFanatic, 1); count(f.scoreEnemy, 1);
     players.forEach(function (p) {
-      [p.kills, p.deaths, p.assists, p.headshots, p.damage, p.objectives, p.patente].forEach(function (v) { total++; if (v != null) legible++; });
+      count(p.kills, 3); count(p.deaths, 3); count(p.assists, 1);
+      count(p.headshots, 1); count(p.damage, 1); count(p.objectives, 1); count(p.patente, 1);
     });
     var confidence = Math.round((legible / Math.max(1, total)) * 100);
     if (issues.length) confidence = Math.min(confidence, 58);
@@ -2279,7 +2408,7 @@
     }
     var analysis = null;
     if (srv && srv.fields) {
-      try { analysis = buildServerAnalysis(srv.fields); } catch (errIa) { analysis = null; }
+      try { analysis = buildServerAnalysis(srv.fields); if (analysis && srv.source) analysis.source = srv.source; } catch (errIa) { analysis = null; }
     }
     if (!analysis) analysis = makePrintAnalysis(rec);
     rec.analysis = analysis;

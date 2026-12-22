@@ -292,6 +292,7 @@
 
     /* ---------- Mapas de Point Blank (referência para leitura dos prints) ---------- */
     pbMaps: [
+      'Luxville', 'SandStorm', 'Broken Alley', 'Midtown', 'SafeHouse', 'Downtown',
       'Red Rock', 'Crimson Creek', 'Shattered', 'Burnville', 'Sandbox', 'Cargo',
       'Mist', 'District', 'Hallway', 'Pit', 'Ruin', 'Factory', 'Outpost', 'Steel Yard',
       'Bunker', 'Cracked', 'Piazza', 'Sub Base', 'Lighthouse', 'Training Camp'
