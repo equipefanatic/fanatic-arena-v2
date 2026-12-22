@@ -1719,3 +1719,9 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
 .mh-boost__text strong { font-size:11px; }
 .mh-boost__text small { font-size:9px; }
 .mh-match .btn--sm { padding:6px 10px; font-size:11px; }
+
+.print-zoom { position: relative; overflow: hidden; cursor: zoom-in; }
+.print-zoom img { transition: transform .08s ease-out; transform-origin: center center; will-change: transform; }
+.print-zoom.is-zooming img { transition: transform .02s linear; }
+.print-zoom__hint { position:absolute; right:10px; bottom:10px; background:rgba(0,0,0,.62); color:#fff; padding:6px 10px; border-radius:999px; font-size:11px; display:inline-flex; gap:6px; align-items:center; pointer-events:none; }
+.print-zoom.is-zooming .print-zoom__hint { opacity:0; }

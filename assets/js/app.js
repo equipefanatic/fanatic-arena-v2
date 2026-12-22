@@ -1,7 +1,7 @@
-/* ==========================================================================
-   FANATIC ARENA 2.0 — APLICAÇÃO
+﻿/* ==========================================================================
+   FANATIC ARENA 2.0 â€” APLICAÃ‡ÃƒO
    Estado (localStorage), roteamento por hash, layout compartilhado,
-   modais, toasts, roleta e todas as interações do protótipo.
+   modais, toasts, roleta e todas as interaÃ§Ãµes do protÃ³tipo.
    ========================================================================== */
 (function () {
   'use strict';
@@ -22,8 +22,8 @@
 
   /* ==========================================================================
      BASE + EDITOR ADM
-     O painel ADM salva alterações em S.adminData (sobreposições ao conteúdo
-     original). Toda vez que o estado muda, D é remontado a partir da base.
+     O painel ADM salva alteraÃ§Ãµes em S.adminData (sobreposiÃ§Ãµes ao conteÃºdo
+     original). Toda vez que o estado muda, D Ã© remontado a partir da base.
      ========================================================================== */
   var SELF_NICK = D.user.nick;
   function cloneList(list) { return list.map(function (item) { return Object.assign({}, item); }); }
@@ -43,8 +43,8 @@
     storeGoal: Object.assign({}, D.storeGoal)
   };
 
-  /* Jogadores do clã sem conta no site (catálogo histórico): contam como
-     membros do clã nas partidas (pontos), mas não recebem FG/giros. */
+  /* Jogadores do clÃ£ sem conta no site (catÃ¡logo histÃ³rico): contam como
+     membros do clÃ£ nas partidas (pontos), mas nÃ£o recebem FG/giros. */
   var BASE_MEMBER_NICKS = {};
   BASE.members.forEach(function (m) { BASE_MEMBER_NICKS[D.nickKey ? D.nickKey(m.nick) : String(m.nick).toLowerCase()] = true; });
   var DIRECTORY_ONLY = (function () {
@@ -101,7 +101,7 @@
   }
 
   /* ==========================================================================
-     NOTIFICAÇÕES DINÂMICAS (derivadas do estado atual do site)
+     NOTIFICAÃ‡Ã•ES DINÃ‚MICAS (derivadas do estado atual do site)
      ========================================================================== */
   function dayStamp(ts) {
     var d = new Date(ts || Date.now());
@@ -141,38 +141,38 @@
     var list = [];
     var u = D.user;
 
-    /* 1) Bônus diário (disponível x resgatado hoje) */
+    /* 1) BÃ´nus diÃ¡rio (disponÃ­vel x resgatado hoje) */
     var bonusId = 'n-bonus-' + dayStamp(now);
     if (U.isSameDay(S.lastBonusDate, now)) {
       list.push({
         id: bonusId, icon: 'gift', tone: 'neon', priority: 60, at: S.lastBonusDate,
-        title: 'Bônus diário resgatado',
-        text: 'Você garantiu +' + fmt(S.lastBonusAmount || H.bonusAmount(S)) + ' FG hoje. Volte amanhã para o próximo bônus.',
+        title: 'BÃ´nus diÃ¡rio resgatado',
+        text: 'VocÃª garantiu +' + fmt(S.lastBonusAmount || H.bonusAmount(S)) + ' FG hoje. Volte amanhÃ£ para o prÃ³ximo bÃ´nus.',
         time: U.timeAgo(S.lastBonusDate), route: '#/inicio'
       });
     } else {
       list.push({
         id: bonusId, icon: 'gift', tone: 'gold', priority: 100, at: now,
-        title: 'Bônus diário disponível',
-        text: 'Seu bônus de ' + fmt(H.bonusAmount(S)) + ' FG está esperando por você.',
+        title: 'BÃ´nus diÃ¡rio disponÃ­vel',
+        text: 'Seu bÃ´nus de ' + fmt(H.bonusAmount(S)) + ' FG estÃ¡ esperando por vocÃª.',
         time: 'Agora', route: '#/inicio'
       });
     }
 
-    /* 2) Posição no ranking da temporada */
+    /* 2) PosiÃ§Ã£o no ranking da temporada */
     var selfRow = D.ranking.filter(function (r) { return r.nick === SELF_NICK; })[0];
     if (selfRow) {
       var pos = selfRow.rank, pts = selfRow.points, leader = D.ranking[0];
       var rankTitle, rankText;
       if (pos === 1) {
-        rankTitle = 'Você lidera o ranking!';
-        rankText = u.nick + ' está em 1º lugar na Temporada ' + D.season.number + ' com ' + fmt(pts) + ' pontos.';
+        rankTitle = 'VocÃª lidera o ranking!';
+        rankText = u.nick + ' estÃ¡ em 1Âº lugar na Temporada ' + D.season.number + ' com ' + fmt(pts) + ' pontos.';
       } else if (pos <= 3) {
-        rankTitle = 'Você está no pódio!';
-        rankText = u.nick + ' ocupa o ' + pos + 'º lugar com ' + fmt(pts) + ' pontos, a ' + fmt(Math.max(0, (leader ? leader.points : pts) - pts)) + ' pts do líder.';
+        rankTitle = 'VocÃª estÃ¡ no pÃ³dio!';
+        rankText = u.nick + ' ocupa o ' + pos + 'Âº lugar com ' + fmt(pts) + ' pontos, a ' + fmt(Math.max(0, (leader ? leader.points : pts) - pts)) + ' pts do lÃ­der.';
       } else {
-        rankTitle = 'Sua posição no ranking';
-        rankText = 'Você está em ' + pos + 'º lugar com ' + fmt(pts) + ' pontos. O pódio começa com ' + fmt(D.ranking[2] ? D.ranking[2].points : pts) + ' pts.';
+        rankTitle = 'Sua posiÃ§Ã£o no ranking';
+        rankText = 'VocÃª estÃ¡ em ' + pos + 'Âº lugar com ' + fmt(pts) + ' pontos. O pÃ³dio comeÃ§a com ' + fmt(D.ranking[2] ? D.ranking[2].points : pts) + ' pts.';
       }
       list.push({
         id: 'n-rank-' + pos + '-' + pts, icon: pos <= 3 ? 'trending-up' : 'target',
@@ -181,7 +181,7 @@
       });
     }
 
-    /* 3) Conquistas desbloqueadas e ainda não resgatadas (apenas ativas) */
+    /* 3) Conquistas desbloqueadas e ainda nÃ£o resgatadas (apenas ativas) */
     D.achievements.forEach(function (a) {
       if (a.active === false) return;
       var info = U.achievementInfo(a, S);
@@ -189,8 +189,8 @@
         list.push({
           id: 'n-ach-' + a.id, icon: 'medal', tone: 'gold', priority: 95,
           title: 'Conquista pronta: ' + a.name,
-          text: 'Resgate +' + fmt(a.reward) + ' FG em Premiações.',
-          time: 'Disponível agora', route: '#/premiacoes'
+          text: 'Resgate +' + fmt(a.reward) + ' FG em PremiaÃ§Ãµes.',
+          time: 'DisponÃ­vel agora', route: '#/premiacoes'
         });
       }
     });
@@ -202,19 +202,19 @@
     activeDraws.forEach(function (x, i) {
       var d = x.d, tickets = toInt(S.tickets[d.id], 0, 0);
       var ticketTxt = d.ticketFg === 0
-        ? 'Bilhete grátis (até ' + fmt(d.freeTickets) + ' por membro)' + (tickets ? ' • Você já garantiu ' + tickets : '')
-        : 'Bilhete por ' + fmt(d.ticketFg) + ' FG' + (tickets ? ' • Seus bilhetes: ' + tickets : '');
+        ? 'Bilhete grÃ¡tis (atÃ© ' + fmt(d.freeTickets) + ' por membro)' + (tickets ? ' â€¢ VocÃª jÃ¡ garantiu ' + tickets : '')
+        : 'Bilhete por ' + fmt(d.ticketFg) + ' FG' + (tickets ? ' â€¢ Seus bilhetes: ' + tickets : '');
       list.push({
         id: 'n-draw-' + d.id, icon: 'ticket', tone: d.tone === 'gold' ? 'gold' : 'neon',
         priority: 86 - Math.min(i, 6),
         title: d.title,
-        text: d.prizeLabel + ' • ' + ticketTxt + '.',
+        text: d.prizeLabel + ' â€¢ ' + ticketTxt + '.',
         time: 'Encerra em ' + shortRemaining(x.dl - now),
         deadline: x.dl, timePrefix: 'Encerra em ', route: '#/sorteios'
       });
     });
 
-    /* 5) Gold em Dobro (ativo x disponível) */
+    /* 5) Gold em Dobro (ativo x disponÃ­vel) */
     if (H.goldActive(S)) {
       list.push({
         id: 'n-gold-active-' + S.goldDoubleUntil, icon: 'sparkles', tone: 'gold', priority: 78,
@@ -225,9 +225,9 @@
     } else {
       list.push({
         id: 'n-gold-available', icon: 'sparkles', tone: 'gold', priority: 72,
-        title: 'Gold em Dobro disponível',
+        title: 'Gold em Dobro disponÃ­vel',
         text: 'Ative o multiplicador e dobre seus ganhos em FG por 24 horas.',
-        time: 'Disponível agora', route: '#/loja'
+        time: 'DisponÃ­vel agora', route: '#/loja'
       });
     }
 
@@ -236,33 +236,33 @@
       list.push({
         id: 'n-points-active-' + S.pointsDoubleUntil, icon: 'trending-up', tone: 'gold', priority: 70,
         title: 'Pontos em Dobro ativo',
-        text: 'Seus pontos em partidas estão sendo dobrados. Termina em ' + shortRemaining(S.pointsDoubleUntil - now) + '.',
+        text: 'Seus pontos em partidas estÃ£o sendo dobrados. Termina em ' + shortRemaining(S.pointsDoubleUntil - now) + '.',
         time: 'Ativo agora', route: '#/temporada'
       });
     }
 
-    /* 7) Giros bônus disponíveis */
+    /* 7) Giros bÃ´nus disponÃ­veis */
     var spins = toInt(S.bonusSpins, 0, 0);
     if (spins > 0) {
       list.push({
         id: 'n-spins', icon: 'wheel', tone: 'neon', priority: 62,
-        title: 'Giros bônus disponíveis',
-        text: 'Você tem ' + fmt(spins) + ' giro' + (spins > 1 ? 's' : '') + ' bônus na Roleta de FG, usados antes do saldo em FG.',
-        time: 'Disponível agora', route: '#/roleta'
+        title: 'Giros bÃ´nus disponÃ­veis',
+        text: 'VocÃª tem ' + fmt(spins) + ' giro' + (spins > 1 ? 's' : '') + ' bÃ´nus na Roleta de FG, usados antes do saldo em FG.',
+        time: 'DisponÃ­vel agora', route: '#/roleta'
       });
     }
 
-    /* 8) Meta do Clã (POP XP) */
+    /* 8) Meta do ClÃ£ (POP XP) */
     var clanNotif = S.clan || { xp: 0, rank: null };
     var clanNotifLv = U.clanLevel(clanNotif.xp);
     list.push({
       id: 'n-clan-' + clanNotifLv.level, icon: 'crown', tone: 'gold', priority: 58,
-      title: 'Meta do Clã • Nível ' + clanNotifLv.level,
-      text: fmt(clanNotif.xp) + ' XP' + (clanNotifLv.next != null ? ' • faltam ' + fmt(clanNotifLv.toNext) + ' XP para o nível ' + (clanNotifLv.level + 1) : ' • nível máximo') + (clanNotif.rank ? ' • TOP ' + clanNotif.rank + ' no ranking' : '') + '.',
+      title: 'Meta do ClÃ£ â€¢ NÃ­vel ' + clanNotifLv.level,
+      text: fmt(clanNotif.xp) + ' XP' + (clanNotifLv.next != null ? ' â€¢ faltam ' + fmt(clanNotifLv.toNext) + ' XP para o nÃ­vel ' + (clanNotifLv.level + 1) : ' â€¢ nÃ­vel mÃ¡ximo') + (clanNotif.rank ? ' â€¢ TOP ' + clanNotif.rank + ' no ranking' : '') + '.',
       time: 'Atualizado agora', route: '#/inicio'
     });
 
-    /* 9) Temporada (nome, número, prêmios e dias restantes) */
+    /* 9) Temporada (nome, nÃºmero, prÃªmios e dias restantes) */
     var seasonLeft = Math.max(0, (S.deadlines.seasonEnd || now) - now);
     var seasonDays = Math.ceil(seasonLeft / DAY);
     var seasonTitle = seasonDays > 3 ? 'Temporada ' + D.season.number + ' em andamento'
@@ -270,21 +270,21 @@
     list.push({
       id: 'n-season-' + D.season.number, icon: 'trophy', tone: 'gold', priority: 40,
       title: seasonTitle,
-      text: D.season.name + ' • ' + fmt(D.season.prizePool) + ' FG em prêmios' +
-        (seasonDays > 0 ? ' • termina em ' + seasonDays + (seasonDays === 1 ? ' dia' : ' dias') : ' • encerrada') + '.',
+      text: D.season.name + ' â€¢ ' + fmt(D.season.prizePool) + ' FG em prÃªmios' +
+        (seasonDays > 0 ? ' â€¢ termina em ' + seasonDays + (seasonDays === 1 ? ' dia' : ' dias') : ' â€¢ encerrada') + '.',
       time: seasonDays > 0 ? 'Encerra em ' + shortRemaining(seasonLeft) : 'Encerrada', route: '#/temporada'
     });
 
-    /* 10) Roleta (custo, faixas e prêmio máximo atuais) */
+    /* 10) Roleta (custo, faixas e prÃªmio mÃ¡ximo atuais) */
     var maxSeg = D.roulette.segments.reduce(function (m, s) { return Math.max(m, Number(s.value) || 0); }, 0);
     list.push({
       id: 'n-roulette', icon: 'wheel', tone: 'gold', priority: 30,
-      title: 'Roleta de FG: até ' + fmt(maxSeg) + ' FG',
-      text: 'Cada giro custa ' + fmt(D.roulette.cost) + ' FG e há ' + D.roulette.segments.length + ' faixas de prêmios.',
+      title: 'Roleta de FG: atÃ© ' + fmt(maxSeg) + ' FG',
+      text: 'Cada giro custa ' + fmt(D.roulette.cost) + ' FG e hÃ¡ ' + D.roulette.segments.length + ' faixas de prÃªmios.',
       time: 'Regras atuais', route: '#/roleta'
     });
 
-    /* 11) Prints de partida — análise, FG a resgatar e conferência do ADM */
+    /* 11) Prints de partida â€” anÃ¡lise, FG a resgatar e conferÃªncia do ADM */
     if (S.matchPrints && S.matchPrints.length) {
       var processingPrints = 0, pendingPrints = 0;
       var claimablePrints = [];
@@ -299,7 +299,7 @@
       if (processingPrints) {
         list.push({
           id: 'n-print-processing', icon: 'cpu', tone: 'neon', priority: 97,
-          title: 'Print em análise',
+          title: 'Print em anÃ¡lise',
           text: processingPrints + ' print' + (processingPrints > 1 ? 's' : '') + ' sendo lido' + (processingPrints > 1 ? 's' : '') + ' em segundo plano. Continue usando o site normalmente.',
           time: 'Agora', route: '#/temporada'
         });
@@ -310,7 +310,7 @@
         list.push({
           id: 'n-match-fg', icon: 'coins', tone: 'gold', priority: 98,
           title: 'FG de partida para resgatar',
-          text: claimablePrints.length + ' partida' + (claimablePrints.length > 1 ? 's' : '') + ' aprovada' + (claimablePrints.length > 1 ? 's' : '') + ' • +' + fmt(fgTotal) + ' FG. Resgate antes do prazo expirar.',
+          text: claimablePrints.length + ' partida' + (claimablePrints.length > 1 ? 's' : '') + ' aprovada' + (claimablePrints.length > 1 ? 's' : '') + ' â€¢ +' + fmt(fgTotal) + ' FG. Resgate antes do prazo expirar.',
           time: 'Resgatar em ' + shortRemaining(nearest - now),
           deadline: nearest, timePrefix: 'Resgatar em ', route: '#/membro'
         });
@@ -318,7 +318,7 @@
       if (pendingPrints && isMaster()) {
         list.push({
           id: 'n-print-pending', icon: 'scan', tone: 'gold', priority: 93,
-          title: 'Partidas aguardando conferência',
+          title: 'Partidas aguardando conferÃªncia',
           text: pendingPrints + ' print' + (pendingPrints > 1 ? 's' : '') + ' com dados inconclusivos. Confira na aba Partidas do Painel ADM.',
           time: 'Pendente agora', route: '#/adm'
         });
@@ -330,7 +330,7 @@
             id: 'n-print-rej-' + m.id, icon: 'x-circle', tone: 'muted', priority: 80,
             at: m.reviewedAt || m.at, kind: 'event', printId: m.id,
             title: 'Print recusado',
-            text: (m.rejectNote || 'A partida não foi aceita.') + ' Toque para ver o print.',
+            text: (m.rejectNote || 'A partida nÃ£o foi aceita.') + ' Toque para ver o print.',
             time: U.timeAgo(m.reviewedAt || m.at), route: '#/membro'
           });
         } else if (m.status === 'approved' && !(m.fgAmount > 0)) {
@@ -338,7 +338,7 @@
             id: 'n-print-ok-' + m.id, icon: 'check-circle', tone: 'neon', priority: 74,
             at: m.approvedAt || m.at, kind: 'event', printId: m.id,
             title: 'Print aprovado',
-            text: 'Partida validada e pontos distribuídos. Toque para ver o print.',
+            text: 'Partida validada e pontos distribuÃ­dos. Toque para ver o print.',
             time: U.timeAgo(m.approvedAt || m.at), route: '#/membro'
           });
         }
@@ -351,7 +351,7 @@
         list.push({
           id: 'n-bingo-open-' + S.bingo.round, icon: 'bingo', tone: 'gold', priority: 91,
           title: 'Bingo aberto: escolha sua cartela',
-          text: (S.bingo.edition ? S.bingo.edition.name : 'Bingo') + ' • prêmio ' + (S.bingo.edition && S.bingo.edition.prizeQty != null ? fmt(S.bingo.edition.prizeQty) + ' FG' : 'da edição') + '.',
+          text: (S.bingo.edition ? S.bingo.edition.name : 'Bingo') + ' â€¢ prÃªmio ' + (S.bingo.edition && S.bingo.edition.prizeQty != null ? fmt(S.bingo.edition.prizeQty) + ' FG' : 'da ediÃ§Ã£o') + '.',
           time: 'Agora', route: '#/bingo'
         });
       } else if (S.bingo.status === 'running') {
@@ -365,7 +365,7 @@
       if (S.bingo.winner) {
         list.push({
           id: 'n-bingo-win-' + S.bingo.round + '-' + S.bingo.winner, icon: 'trophy', tone: 'gold', priority: 96,
-          title: S.bingo.winner === u.nick ? 'Você ganhou o Bingo!' : 'Resultado do Bingo',
+          title: S.bingo.winner === u.nick ? 'VocÃª ganhou o Bingo!' : 'Resultado do Bingo',
           text: 'Ganhador: ' + S.bingo.winner + '.', time: 'Resultado', route: '#/bingo'
         });
       }
@@ -379,21 +379,21 @@
       list.push({
         id: 'n-aux-' + g.at, icon: 'gift', tone: 'gold', priority: 92, at: g.at,
         kind: 'event',
-        title: mine ? 'Você recebeu uma distribuição' : 'Você enviou uma distribuição',
+        title: mine ? 'VocÃª recebeu uma distribuiÃ§Ã£o' : 'VocÃª enviou uma distribuiÃ§Ã£o',
         text: (g.fg ? fmt(g.fg) + ' FG ' : '') + (g.spins ? fmt(g.spins) + ' giro(s) ' : '') + (mine ? 'de ' + g.from : 'para ' + g.to) + '.',
         time: U.timeAgo(g.at), route: mine ? '#/membro' : '#/auxiliar'
       });
     });
 
-    /* 14) Prêmios recebidos */
+    /* 14) PrÃªmios recebidos */
     (S.myPrizes || []).slice(0, 8).forEach(function (p) {
       list.push({
         id: 'n-prize-' + p.id, icon: p.type === 'spins' ? 'wheel' : 'gift', tone: 'gold', priority: 89, at: p.at,
-        title: 'Prêmio recebido: ' + p.label, text: p.source + '.', time: U.timeAgo(p.at), route: '#/membro'
+        title: 'PrÃªmio recebido: ' + p.label, text: p.source + '.', time: U.timeAgo(p.at), route: '#/membro'
       });
     });
 
-    /* 14a) Pedidos da Loja: entregas pendentes (ADM) e prêmios entregues/aguardando (membro) */
+    /* 14a) Pedidos da Loja: entregas pendentes (ADM) e prÃªmios entregues/aguardando (membro) */
     var ordersAll = Array.isArray(S.storeOrders) ? S.storeOrders : [];
     var pendingOrdersAll = ordersAll.filter(function (o) { return o && o.status !== 'delivered'; });
     if (isMaster() && pendingOrdersAll.length) {
@@ -401,7 +401,7 @@
         id: 'n-adm-orders-' + pendingOrdersAll.length, icon: 'send', tone: 'gold', priority: 99,
         title: pendingOrdersAll.length + ' pedido' + (pendingOrdersAll.length > 1 ? 's' : '') + ' aguardando entrega',
         text: 'Compras de REETFPS/PB Cash na Loja precisam de KEY ou PIX. Abra a aba Entregas do Painel ADM.',
-        time: 'Ação necessária', route: '#/adm', admTab: 'orders'
+        time: 'AÃ§Ã£o necessÃ¡ria', route: '#/adm', admTab: 'orders'
       });
     }
     ordersAll.forEach(function (o) {
@@ -410,23 +410,23 @@
       if (o.status === 'delivered') {
         list.push({
           id: 'n-order-' + o.id + '-delivered', icon: 'gift', tone: 'gold', priority: 96, at: o.deliveredAt || o.at,
-          kind: 'event', title: 'Prêmio da Loja entregue!',
-          text: o.name + ' • ' + (isCash ? 'PIX' : 'KEY REETFPS') + ' disponível em Meus prêmios.',
+          kind: 'event', title: 'PrÃªmio da Loja entregue!',
+          text: o.name + ' â€¢ ' + (isCash ? 'PIX' : 'KEY REETFPS') + ' disponÃ­vel em Meus prÃªmios.',
           time: U.timeAgo(o.deliveredAt || o.at), route: '#/membro'
         });
       } else {
         list.push({
           id: 'n-order-' + o.id + '-pending', icon: 'bag', tone: 'neon', priority: 82, at: o.at,
           title: 'Pedido na Loja aguardando entrega',
-          text: o.name + ' • o ADM vai enviar ' + (isCash ? 'o PIX' : 'a KEY REETFPS') + '.',
+          text: o.name + ' â€¢ o ADM vai enviar ' + (isCash ? 'o PIX' : 'a KEY REETFPS') + '.',
           time: U.timeAgo(o.at), route: '#/membro'
         });
       }
     });
 
-    /* 14b) Movimentações recentes (roleta, Loja, bônus, conquistas...) */
+    /* 14b) MovimentaÃ§Ãµes recentes (roleta, Loja, bÃ´nus, conquistas...) */
     var LEDGER_META = {
-      bonus: { icon: 'gift', route: '#/inicio', title: 'Bônus diário' },
+      bonus: { icon: 'gift', route: '#/inicio', title: 'BÃ´nus diÃ¡rio' },
       roleta: { icon: 'wheel', route: '#/roleta', title: 'Roleta de FG' },
       loja: { icon: 'bag', route: '#/loja', title: 'Loja FANATIC' },
       conquista: { icon: 'medal', route: '#/premiacoes', title: 'Conquista' },
@@ -437,9 +437,9 @@
     (S.ledger || []).slice(0, 10).forEach(function (t, i) {
       var meta = LEDGER_META[t.type] || LEDGER_META.sistema;
       var amount = Number(t.amount) || 0;
-      var headline = amount > 0 ? 'Você ganhou +' + fmt(amount) + ' FG'
-        : amount < 0 ? 'Você usou -' + fmt(Math.abs(amount)) + ' FG'
-        : (t.type === 'sorteio' ? 'Bilhete registrado' : (t.type === 'bonus' ? 'Bônus recebido' : (t.type === 'loja' ? 'Entrega da Loja' : 'Atualização da conta')));
+      var headline = amount > 0 ? 'VocÃª ganhou +' + fmt(amount) + ' FG'
+        : amount < 0 ? 'VocÃª usou -' + fmt(Math.abs(amount)) + ' FG'
+        : (t.type === 'sorteio' ? 'Bilhete registrado' : (t.type === 'bonus' ? 'BÃ´nus recebido' : (t.type === 'loja' ? 'Entrega da Loja' : 'AtualizaÃ§Ã£o da conta')));
       list.push({
         id: 'n-ledger-' + t.at + '-' + amount + '-' + String(t.label || '').length,
         icon: meta.icon,
@@ -448,7 +448,7 @@
         at: t.at,
         kind: 'event',
         title: headline,
-        text: meta.title + ' • ' + t.label,
+        text: meta.title + ' â€¢ ' + t.label,
         time: U.timeAgo(t.at),
         route: meta.route
       });
@@ -461,18 +461,18 @@
       if (!res || res.winner !== u.nick) return;
       list.push({
         id: 'n-draw-win-' + id + '-' + res.at, icon: 'trophy', tone: 'gold', priority: 97, at: res.at,
-        title: 'Você ganhou um sorteio!', text: (draw ? draw.title : 'Sorteio') + ' • ' + (res.prize || ''),
+        title: 'VocÃª ganhou um sorteio!', text: (draw ? draw.title : 'Sorteio') + ' â€¢ ' + (res.prize || ''),
         time: U.timeAgo(res.at), route: '#/sorteios'
       });
     });
 
-    /* 16) Premiação da temporada creditada */
+    /* 16) PremiaÃ§Ã£o da temporada creditada */
     if (S.seasonPayout && S.seasonPayout.season === D.season.number && (S.seasonPayout.total || S.seasonPayout.pending)) {
       list.push({
         id: 'n-season-payout-' + S.seasonPayout.deadline, icon: 'trophy', tone: 'gold', priority: 94, at: S.seasonPayout.at || now,
-        title: 'Premiação da temporada creditada',
-        text: fmt(S.seasonPayout.total) + ' FG recebidos pela colocação.' + (S.seasonPayout.pending ? ' ' + S.seasonPayout.pending + ' prêmio(s) REET/PB Cash para entrega.' : ''),
-        time: 'Automático', route: '#/temporada'
+        title: 'PremiaÃ§Ã£o da temporada creditada',
+        text: fmt(S.seasonPayout.total) + ' FG recebidos pela colocaÃ§Ã£o.' + (S.seasonPayout.pending ? ' ' + S.seasonPayout.pending + ' prÃªmio(s) REET/PB Cash para entrega.' : ''),
+        time: 'AutomÃ¡tico', route: '#/temporada'
       });
     }
 
@@ -525,7 +525,7 @@
     if (S.adminData.logs.length > 30) S.adminData.logs.length = 30;
   }
 
-  // Espelha saldo, giros bônus e foto da conta logada (S/D.user) nas estruturas exibidas em D.
+  // Espelha saldo, giros bÃ´nus e foto da conta logada (S/D.user) nas estruturas exibidas em D.
   function syncLiveSelf() {
     if (!D.user) return;
     D.user.fg = round2(S.fg);
@@ -564,8 +564,8 @@
       return m;
     }).filter(Boolean);
 
-    /* Membros do clã sem conta que já pontuaram em partidas (ex.: KhanabS):
-       entram no ranking com pontos/estatísticas, sem FG nem giros. */
+    /* Membros do clÃ£ sem conta que jÃ¡ pontuaram em partidas (ex.: KhanabS):
+       entram no ranking com pontos/estatÃ­sticas, sem FG nem giros. */
     Object.keys(A.members).forEach(function (k) {
       var ovm = A.members[k];
       if (!ovm || typeof ovm !== 'object' || ovm._deleted) return;
@@ -591,9 +591,9 @@
     });
 
     /* ---------- Produtos da Loja: base + ajustes + itens adicionados pelo ADM ----------
-       Overrides de ids antigos (catálogo demo anterior) que não existem mais são
+       Overrides de ids antigos (catÃ¡logo demo anterior) que nÃ£o existem mais sÃ£o
        ignorados; itens removidos (base) ficam ocultos via _deleted e podem ser
-       restaurados; itens criados no ADM (custom) são anexados ao final. */
+       restaurados; itens criados no ADM (custom) sÃ£o anexados ao final. */
     function normalizeProduct(p) {
       p.price = Math.max(0, toInt(p.price, 0, 0));
       p.oldPrice = toInt(p.oldPrice, 0, 0);
@@ -621,7 +621,7 @@
     }).filter(Boolean);
     customProducts.forEach(function (p) { p.custom = true; p.key = p.id; D.products.push(p); });
 
-    /* ---------- Sorteios: base + criados no ADM + removidos/restauráveis ---------- */
+    /* ---------- Sorteios: base + criados no ADM + removidos/restaurÃ¡veis ---------- */
     var customDraws = [];
     Object.keys(A.draws).forEach(function (id) {
       var ov = A.draws[id];
@@ -650,7 +650,7 @@
       D.draws.push(d);
     });
 
-    /* ---------- Premiações por colocação: base (chave = índice) + faixas do ADM ---------- */
+    /* ---------- PremiaÃ§Ãµes por colocaÃ§Ã£o: base (chave = Ã­ndice) + faixas do ADM ---------- */
     var tierOv = A.seasonTiers || {};
     var customTiers = [];
     Object.keys(tierOv).forEach(function (k) {
@@ -679,7 +679,7 @@
       D.seasonTiers.push(t);
     });
 
-    /* ---------- Prêmios em destaque: base (chave = índice) + prêmios do ADM ---------- */
+    /* ---------- PrÃªmios em destaque: base (chave = Ã­ndice) + prÃªmios do ADM ---------- */
     var premOv = A.premiumPrizes || {};
     var customPremium = [];
     Object.keys(premOv).forEach(function (k) {
@@ -741,7 +741,7 @@
       D.achievements.push(a);
     });
 
-    /* ---------- Regras de partidas (pontos por colocação + FG) ---------- */
+    /* ---------- Regras de partidas (pontos por colocaÃ§Ã£o + FG) ---------- */
     var mpOv = A.matchPoints || null;
     D.matchPoints = JSON.parse(JSON.stringify(BASE.matchPoints));
     if (mpOv) {
@@ -765,8 +765,8 @@
     D.matchFg.loss = Math.max(0, Number(D.matchFg.loss) || 0);
     D.matchFg.windowMin = Math.max(1, toInt(D.matchFg.windowMin, 60, 1));
 
-    /* ---------- Seções do site (abas que o Master pode desativar) ----------
-       Padrão: Brasileirão desativado; o ADM pode reativar quando quiser. */
+    /* ---------- SeÃ§Ãµes do site (abas que o Master pode desativar) ----------
+       PadrÃ£o: BrasileirÃ£o desativado; o ADM pode reativar quando quiser. */
     D.sections = { brasileirao: !!(A.sections && A.sections.brasileirao === true) };
 
     D.season = Object.assign({}, BASE.season, A.season || {});
@@ -826,12 +826,12 @@
           localStorage.setItem('fanaticArenaV2.rankSeen', JSON.stringify(seen));
           localStorage.setItem('fanaticArenaV2.rankPrev', JSON.stringify(prev));
         } catch (e) {}
-        // Persiste no estado compartilhado para todos os dispositivos/verões.
+        // Persiste no estado compartilhado para todos os dispositivos/verÃµes.
         S.adminData = S.adminData || {};
         S.adminData.rankMove = { seen: seen, prev: prev, at: Date.now() };
         try { save(); } catch (e) {}
       } else {
-        // mantém cache local atualizado
+        // mantÃ©m cache local atualizado
         try {
           localStorage.setItem('fanaticArenaV2.rankSeen', JSON.stringify(seen));
           localStorage.setItem('fanaticArenaV2.rankPrev', JSON.stringify(prev));
@@ -849,13 +849,13 @@
   }
 
       if (typeof D.rebuild !== 'function') throw new Error('FANATIC_DATA.rebuild ausente em data.js');
-    // Apelidos/renomeações do catálogo de jogadores feitas pelo ADM.
+    // Apelidos/renomeaÃ§Ãµes do catÃ¡logo de jogadores feitas pelo ADM.
     D.playerOverrides = A.playerNicks || {};
     D.playerExtras = S.newPlayers || [];
     D.rebuild();
     syncRankMovement();
 
-    // Conta logada (D.user) reflete a própria linha de membro + overrides de perfil.
+    // Conta logada (D.user) reflete a prÃ³pria linha de membro + overrides de perfil.
     D.user = Object.assign({}, BASE.user);
     var selfRow = D.members.filter(function (m) { return m.nick === SELF_NICK; })[0];
     if (selfRow) {
@@ -867,7 +867,7 @@
       D.user.initials = selfRow.initials;
       if (SELF_NICK === selfRow.nick) D.user.photo = validPhoto(selfRow.photo);
     } else {
-      // Conta de acesso sem linha de membro (jogador do catálogo): começa zerada.
+      // Conta de acesso sem linha de membro (jogador do catÃ¡logo): comeÃ§a zerada.
       D.user = Object.assign(D.user, {
         nick: SELF_NICK,
         role: 'membro',
@@ -887,10 +887,10 @@
 
   var ROUTES = ['inicio', 'temporada', 'brasileirao', 'roleta', 'premiacoes', 'loja', 'sorteios', 'bingo', 'membro', 'auxiliar', 'adm'];
   var TITLES = {
-    inicio: 'Início', temporada: 'Temporada', brasileirao: 'Brasileirão',
-    roleta: 'Roleta de FG', premiacoes: 'Premiações', loja: 'Loja', sorteios: 'Sorteios',
+    inicio: 'InÃ­cio', temporada: 'Temporada', brasileirao: 'BrasileirÃ£o',
+    roleta: 'Roleta de FG', premiacoes: 'PremiaÃ§Ãµes', loja: 'Loja', sorteios: 'Sorteios',
     bingo: 'Bingo',
-    membro: 'Área do Membro', auxiliar: 'Área do Auxiliar', adm: 'Painel ADM'
+    membro: 'Ãrea do Membro', auxiliar: 'Ãrea do Auxiliar', adm: 'Painel ADM'
   };
 
   /* ==========================================================================
@@ -983,8 +983,8 @@
     return state;
   }
 
-  /* Pedidos da Loja excluídos pelo ADM e itens manuais legados:
-     REETFPS/PB Cash são entregas/prêmios (KEY/PIX), não itens de "Meus itens". */
+  /* Pedidos da Loja excluÃ­dos pelo ADM e itens manuais legados:
+     REETFPS/PB Cash sÃ£o entregas/prÃªmios (KEY/PIX), nÃ£o itens de "Meus itens". */
   function isManualStoreProduct(id) {
     var p = (D.products || []).filter(function (x) { return x.id === id; })[0];
     return !!(p && (p.category === 'reetfps' || p.category === 'pbcash'));
@@ -1016,7 +1016,7 @@
       var raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         var parsed = JSON.parse(raw);
-        // Estado antigo (antes da importação das contas reais): recomeça com os dados atuais.
+        // Estado antigo (antes da importaÃ§Ã£o das contas reais): recomeÃ§a com os dados atuais.
         if (parsed.v !== STATE_VERSION) {
           var fresh = defaultState();
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh)); } catch (errSave) { /* modo privado / cota */ }
@@ -1028,7 +1028,7 @@
         merged.deadlines = Object.assign({}, merged.deadlines, parsed.deadlines || {});
 
         /* Nova temporada: se a temporada configurada mudou, zera os pontos da
-           temporada de todas as contas e reinicia o período oficial. */
+           temporada de todas as contas e reinicia o perÃ­odo oficial. */
         var seasonTag = D.season.number + '|' + (D.season.startAt || '') + '|' + (D.season.endAt || '');
         if (merged.seasonTag !== seasonTag) {
           merged.seasonTag = seasonTag;
@@ -1044,8 +1044,8 @@
           });
         }
 
-        /* Estatísticas da temporada: partidas, vitórias, derrotas e mortes
-           zeram junto com a temporada. Kills e assistências são acumulativos. */
+        /* EstatÃ­sticas da temporada: partidas, vitÃ³rias, derrotas e mortes
+           zeram junto com a temporada. Kills e assistÃªncias sÃ£o acumulativos. */
         var statsTag = seasonTag + '|stats1';
         if (merged.seasonStatsTag !== statsTag) {
           merged.seasonStatsTag = statsTag;
@@ -1059,8 +1059,8 @@
         }
 
         if (!merged.deadlines.seasonEnd || merged.deadlines.seasonEnd < Date.now() + 60 * 60000) {
-          // Temporada vencida: guarda a data original para pagar a premiação
-          // automática antes de reiniciar o contador da demo.
+          // Temporada vencida: guarda a data original para pagar a premiaÃ§Ã£o
+          // automÃ¡tica antes de reiniciar o contador da demo.
           if (merged.deadlines.seasonEnd && merged.deadlines.seasonEnd <= Date.now()) {
             merged.expiredSeasonEnd = merged.deadlines.seasonEnd;
           }
@@ -1068,9 +1068,9 @@
           merged.customRooms = [];
         }
         merged.matchPrints = Array.isArray(merged.matchPrints) ? merged.matchPrints.slice(0, 40) : [];
-        // Prints em análise continuam como "processing": a fila local (IndexedDB)
-        // é retomada após a página carregar. Sem imagem local, resumePrintQueue()
-        // marca o envio como interrompido para conferência do ADM.
+        // Prints em anÃ¡lise continuam como "processing": a fila local (IndexedDB)
+        // Ã© retomada apÃ³s a pÃ¡gina carregar. Sem imagem local, resumePrintQueue()
+        // marca o envio como interrompido para conferÃªncia do ADM.
         merged.learning = merged.learning && typeof merged.learning === 'object' ? merged.learning : { nickAliases: {} };
         if (!merged.learning.nickAliases || typeof merged.learning.nickAliases !== 'object') merged.learning.nickAliases = {};
         merged.seasonPayout = merged.seasonPayout && typeof merged.seasonPayout === 'object' ? merged.seasonPayout : null;
@@ -1079,7 +1079,7 @@
         merged.bingo.history = Array.isArray(merged.bingo.history) ? merged.bingo.history : [];
         merged.bingo.cards = merged.bingo.cards && typeof merged.bingo.cards === 'object' ? merged.bingo.cards : {};
         merged.bingo.checksUsed = merged.bingo.checksUsed && typeof merged.bingo.checksUsed === 'object' ? merged.bingo.checksUsed : {};
-        // Nada de bingo rodando sozinho ao abrir o site: só o Master inicia.
+        // Nada de bingo rodando sozinho ao abrir o site: sÃ³ o Master inicia.
         if (merged.bingo.status === 'running' || merged.bingo.status === 'open') {
           merged.bingo.status = 'paused';
           merged.bingo.animating = false;
@@ -1087,7 +1087,7 @@
           merged.bingo.nextBallAt = 0;
         }
         if (!merged.bingo.edition) {
-          // Estado antigo do Bingo (antes da edição configurável): migra mantendo o prêmio.
+          // Estado antigo do Bingo (antes da ediÃ§Ã£o configurÃ¡vel): migra mantendo o prÃªmio.
           var oldPrize = Number(merged.bingo.prize) || 5;
           merged.bingo = Object.assign(defaultState().bingo, {
             allowed: merged.bingo.allowed || null,
@@ -1101,7 +1101,7 @@
         merged.clan = Object.assign(defaultState().clan, merged.clan || {});
         merged.ticketNumbers = merged.ticketNumbers && typeof merged.ticketNumbers === 'object' ? merged.ticketNumbers : {};
         merged.ticketSeq = Number(merged.ticketSeq) || 14561;
-        // Formato único F-##### (sem duplicar) e completa bilhetes antigos.
+        // Formato Ãºnico F-##### (sem duplicar) e completa bilhetes antigos.
         (function () {
           var seq = Math.max(14561, Number(merged.ticketSeq) || 14561);
           var seen = {};
@@ -1137,8 +1137,8 @@
         merged.auxGrants = Array.isArray(merged.auxGrants) ? merged.auxGrants : [];
         merged.auxGiven = merged.auxGiven && typeof merged.auxGiven === 'object' ? merged.auxGiven : {};
         merged.newPlayers = Array.isArray(merged.newPlayers) ? merged.newPlayers : [];
-        // Sorteios com prazo vencido voltam ao prazo original ao recarregar, para a demo continuar utilizável.
-        // Sorteios já realizados (com ganhador) permanecem encerrados.
+        // Sorteios com prazo vencido voltam ao prazo original ao recarregar, para a demo continuar utilizÃ¡vel.
+        // Sorteios jÃ¡ realizados (com ganhador) permanecem encerrados.
         D.draws.forEach(function (dr) {
           if (merged.drawResults && merged.drawResults[dr.id]) return;
           if (!merged.deadlines['draw-' + dr.id] || merged.deadlines['draw-' + dr.id] <= Date.now()) {
@@ -1155,19 +1155,19 @@
         return merged;
       }
     } catch (err) {
-      if (window.console) console.warn('Não foi possível carregar o estado salvo:', err);
+      if (window.console) console.warn('NÃ£o foi possÃ­vel carregar o estado salvo:', err);
     }
     return defaultState();
   }
 
   var S = loadState();
   S.spinning = false;
-  // A sessão salva define de quem são os dados ativos.
+  // A sessÃ£o salva define de quem sÃ£o os dados ativos.
   if (S.session && S.session.nick) SELF_NICK = S.session.nick;
 
   function save() {
     // Espelha o saldo da conta logada no registro compartilhado do membro,
-    // para o ranking público mostrar o valor real mesmo sem sessão.
+    // para o ranking pÃºblico mostrar o valor real mesmo sem sessÃ£o.
     try {
       if (isLoggedIn() && S.adminData && S.adminData.members) {
         var selfOv = S.adminData.members[SELF_NICK] || {};
@@ -1181,10 +1181,10 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(S));
       save.warned = false;
     } catch (err) {
-      // Cota cheia / modo privado: avisa uma única vez em vez de falhar em silêncio.
+      // Cota cheia / modo privado: avisa uma Ãºnica vez em vez de falhar em silÃªncio.
       if (!save.warned) {
         save.warned = true;
-        try { toast('Não foi possível salvar', 'O armazenamento do navegador está cheio. Remova prints antigos ou itens para liberar espaço.', 'gold'); } catch (e2) { /* sem DOM */ }
+        try { toast('NÃ£o foi possÃ­vel salvar', 'O armazenamento do navegador estÃ¡ cheio. Remova prints antigos ou itens para liberar espaÃ§o.', 'gold'); } catch (e2) { /* sem DOM */ }
       }
     }
     apiSaveSoon();
@@ -1205,7 +1205,7 @@
      ========================================================================== */
   var route = 'inicio';
 
-  /* Rotas restritas ao Master (membro normal é redirecionado para o Início). */
+  /* Rotas restritas ao Master (membro normal Ã© redirecionado para o InÃ­cio). */
   var MASTER_ROUTES = ['auxiliar', 'adm'];
 
   function isMaster() {
@@ -1227,7 +1227,7 @@
     return m[1];
   }
 
-  /* A aba Partidas foi removida: links antigos (#/partidas) voltam para o Início. */
+  /* A aba Partidas foi removida: links antigos (#/partidas) voltam para o InÃ­cio. */
   function normalizeLegacyHash() {
     var legacy = /^#\/partidas(\/|$|[?#])/.test(location.hash || '');
     var m = (location.hash || '').match(/^#\/([a-z]+)/);
@@ -1239,7 +1239,7 @@
   }
 
   /* ==========================================================================
-     LAYOUT COMPARTILHADO — CABEÇALHO
+     LAYOUT COMPARTILHADO â€” CABEÃ‡ALHO
      ========================================================================== */
   function unreadNotifications() {
     return D.notifications.filter(function (n) { return S.readNotifications.indexOf(n.id) === -1; });
@@ -1260,7 +1260,7 @@
     var logged = isLoggedIn();
 
     document.getElementById('notifBtn').innerHTML = icon('bell') + (unread ? '<span class="icon-btn__count" aria-hidden="true">' + unread + '</span>' : '');
-    document.getElementById('notifBtn').setAttribute('aria-label', unread ? 'Notificações (' + unread + ' não lidas)' : 'Notificações');
+    document.getElementById('notifBtn').setAttribute('aria-label', unread ? 'NotificaÃ§Ãµes (' + unread + ' nÃ£o lidas)' : 'NotificaÃ§Ãµes');
     document.getElementById('notifBtn').hidden = !logged;
 
     document.getElementById('userBtn').innerHTML = logged
@@ -1289,11 +1289,11 @@
 
     document.getElementById('notifPanel').innerHTML =
       '<div class="dropdown__head">' +
-        '<span class="dropdown__title">' + icon('bell') + 'Notificações ' + (unread ? U.badge(unread + ' nova' + (unread > 1 ? 's' : ''), 'gold') : U.badge('Em dia', 'muted')) + '</span>' +
+        '<span class="dropdown__title">' + icon('bell') + 'NotificaÃ§Ãµes ' + (unread ? U.badge(unread + ' nova' + (unread > 1 ? 's' : ''), 'gold') : U.badge('Em dia', 'muted')) + '</span>' +
         (unread ? '<button class="card__link" type="button" data-action="read-all-notifs">' + icon('check') + 'Marcar lidas</button>' : '') +
       '</div>' +
       '<div class="dropdown__body" style="display:flex;flex-direction:column;gap:2px">' +
-        (items || '<div class="empty">' + icon('bell') + '<strong>Nenhuma notificação</strong><span>Elas aparecem conforme você usa a arena.</span></div>') +
+        (items || '<div class="empty">' + icon('bell') + '<strong>Nenhuma notificaÃ§Ã£o</strong><span>Elas aparecem conforme vocÃª usa a arena.</span></div>') +
       '</div>' +
       '<div class="dropdown__foot"><button class="btn btn--secondary btn--sm btn--block" type="button" data-action="close-panels">' + icon('check') + 'Fechar painel</button></div>';
   }
@@ -1304,22 +1304,22 @@
     var unlocked = D.achievements.filter(function (a) { return U.achievementInfo(a, S).unlocked; }).length;
     document.getElementById('userPanel').innerHTML =
       '<div class="dropdown__user">' + (logged ? U.avatar(u.initials, 'gold', { size: 42, ring: 'gold', photo: u.photo || null }) : '<span class="user-chip__avatar" style="width:42px;height:42px">' + icon('user') + '</span>') +
-        '<div style="min-width:0"><div class="dropdown__user-name">' + (logged ? esc(u.nick) : 'Fora da sessão') + '</div><div class="dropdown__user-mail truncate">' + (logged ? esc(u.email) : 'Entre para jogar, girar e resgatar') + '</div>' +
-          (logged && S.session.nick !== u.nick ? '<div class="dropdown__user-mail truncate" style="color:var(--c-gold-light)">Sessão: ' + esc(S.session.nick) + '</div>' : '') +
+        '<div style="min-width:0"><div class="dropdown__user-name">' + (logged ? esc(u.nick) : 'Fora da sessÃ£o') + '</div><div class="dropdown__user-mail truncate">' + (logged ? esc(u.email) : 'Entre para jogar, girar e resgatar') + '</div>' +
+          (logged && S.session.nick !== u.nick ? '<div class="dropdown__user-mail truncate" style="color:var(--c-gold-light)">SessÃ£o: ' + esc(S.session.nick) + '</div>' : '') +
         '</div></div>' +
       '<div class="dropdown__sep"></div>' +
-      (logged ? '<a class="dropdown__item" href="#/membro" role="menuitem">' + icon('user') + 'Área do Membro<small>Perfil</small></a>' : '') +
-      (logged ? '<a class="dropdown__item dropdown__item--gold" href="#/premiacoes" role="menuitem">' + icon('medal') + 'Premiações<small>' + unlocked + '/' + D.achievements.length + '</small></a>' : '') +
+      (logged ? '<a class="dropdown__item" href="#/membro" role="menuitem">' + icon('user') + 'Ãrea do Membro<small>Perfil</small></a>' : '') +
+      (logged ? '<a class="dropdown__item dropdown__item--gold" href="#/premiacoes" role="menuitem">' + icon('medal') + 'PremiaÃ§Ãµes<small>' + unlocked + '/' + D.achievements.length + '</small></a>' : '') +
       '<a class="dropdown__item" href="#/loja" role="menuitem">' + icon('bag') + 'Loja<small>' + (logged ? 'FG ' + fmt(S.fg) : 'Itens e pacotes') + '</small></a>' +
       (isMaster() && logged ? '<a class="dropdown__item" href="#/adm" role="menuitem">' + icon('settings') + 'Painel ADM<small>Admin</small></a>' : '') +
       '<div class="dropdown__sep"></div>' +
       (isLoggedIn()
-        ? '<button class="dropdown__item" type="button" role="menuitem" data-action="logout-session">' + icon('log-out') + 'Sair<small>Sessão ativa</small></button>'
-        : '<button class="dropdown__item" type="button" role="menuitem" data-action="login-required" data-feature="entrar no site">' + icon('user') + 'Entrar<small>Fora da sessão</small></button>');
+        ? '<button class="dropdown__item" type="button" role="menuitem" data-action="logout-session">' + icon('log-out') + 'Sair<small>SessÃ£o ativa</small></button>'
+        : '<button class="dropdown__item" type="button" role="menuitem" data-action="login-required" data-feature="entrar no site">' + icon('user') + 'Entrar<small>Fora da sessÃ£o</small></button>');
   }
 
   /* ==========================================================================
-     LAYOUT COMPARTILHADO — SIDEBAR ESQUERDA
+     LAYOUT COMPARTILHADO â€” SIDEBAR ESQUERDA
      ========================================================================== */
   function renderLeft() {
     var u = getUser();
@@ -1343,8 +1343,8 @@
         return '<a class="side-link' + (active ? ' is-active' : '') + '" href="#/' + n.id + '"' + (active ? ' aria-current="page"' : '') + '>' + icon(n.icon) + '<span>' + esc(n.label) + '</span>' + extra + '</a>';
       }).join('');
       navBlock =
-        '<nav class="card side-nav" aria-label="Navegação lateral">' +
-          '<span class="side-nav__label">Navegação</span>' + nav +
+        '<nav class="card side-nav" aria-label="NavegaÃ§Ã£o lateral">' +
+          '<span class="side-nav__label">NavegaÃ§Ã£o</span>' + nav +
         '</nav>';
     }
 
@@ -1353,7 +1353,7 @@
         ? '<img class="partner__logo" src="' + p.logo + '" alt="' + esc(p.name) + '" width="803" height="193">'
         : icon(p.icon) + esc(p.name);
       return p.href
-        ? '<a class="partner partner--link" href="' + p.href + '" target="_blank" rel="noopener noreferrer" title="' + esc(p.name) + ' — site oficial">' + inner + '</a>'
+        ? '<a class="partner partner--link" href="' + p.href + '" target="_blank" rel="noopener noreferrer" title="' + esc(p.name) + ' â€” site oficial">' + inner + '</a>'
         : '<span class="partner" title="Parceiro oficial FANATIC">' + inner + '</span>';
     }).join('');
 
@@ -1369,26 +1369,26 @@
       navBlock +
 
       (logged
-        ? '<section class="card bonus-card" aria-label="Bônus diário">' +
+        ? '<section class="card bonus-card" aria-label="BÃ´nus diÃ¡rio">' +
             '<div class="bonus-card__head">' +
-              '<span class="bonus-card__title">' + icon('gift') + 'Bônus Diário</span>' +
+              '<span class="bonus-card__title">' + icon('gift') + 'BÃ´nus DiÃ¡rio</span>' +
               U.badge('Dia ' + bonusDay + '/7', 'gold') +
             '</div>' +
             '<div class="bonus-card__value"><strong>+' + fmt(bonus) + '</strong><span>FG</span></div>' +
             '<div class="bonus-card__streak" aria-hidden="true">' + pips + '</div>' +
-            '<p class="bonus-card__hint">' + (claimedToday ? 'Bônus de hoje já resgatado. Volte amanhã para manter a sequência.' : 'Resgate seu bônus diário e mantenha a sequência de ' + S.bonusStreak + ' dias.') + '</p>' +
+            '<p class="bonus-card__hint">' + (claimedToday ? 'BÃ´nus de hoje jÃ¡ resgatado. Volte amanhÃ£ para manter a sequÃªncia.' : 'Resgate seu bÃ´nus diÃ¡rio e mantenha a sequÃªncia de ' + S.bonusStreak + ' dias.') + '</p>' +
             (claimedToday
               ? '<button class="btn btn--secondary btn--sm btn--block" type="button" disabled>' + icon('check') + 'Resgatado hoje</button>'
-              : '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="claim-bonus">' + icon('gift') + 'Resgatar bônus</button>') +
+              : '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="claim-bonus">' + icon('gift') + 'Resgatar bÃ´nus</button>') +
           '</section>' +
 
-          '<section class="card bonus-card" aria-label="Bônus diário de giro">' +
+          '<section class="card bonus-card" aria-label="BÃ´nus diÃ¡rio de giro">' +
             '<div class="bonus-card__head">' +
-              '<span class="bonus-card__title">' + icon('wheel') + 'Bônus Diário de Giro</span>' +
-              U.badge(claimedSpinToday ? 'Resgatado' : 'Disponível', claimedSpinToday ? 'muted' : 'gold') +
+              '<span class="bonus-card__title">' + icon('wheel') + 'BÃ´nus DiÃ¡rio de Giro</span>' +
+              U.badge(claimedSpinToday ? 'Resgatado' : 'DisponÃ­vel', claimedSpinToday ? 'muted' : 'gold') +
             '</div>' +
             '<div class="bonus-card__value"><strong>+1</strong><span>GIRO</span></div>' +
-            '<p class="bonus-card__hint">' + (claimedSpinToday ? 'Giro de hoje já resgatado. Volte amanhã para ganhar outro.' : 'Resgate 1 giro bônus por dia para usar na Roleta de FG.') + '</p>' +
+            '<p class="bonus-card__hint">' + (claimedSpinToday ? 'Giro de hoje jÃ¡ resgatado. Volte amanhÃ£ para ganhar outro.' : 'Resgate 1 giro bÃ´nus por dia para usar na Roleta de FG.') + '</p>' +
             (claimedSpinToday
               ? '<button class="btn btn--secondary btn--sm btn--block" type="button" disabled>' + icon('check') + 'Resgatado hoje</button>'
               : '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="claim-spin-bonus">' + icon('wheel') + 'Resgatar 1 giro</button>') +
@@ -1404,7 +1404,7 @@
           '</section>'
         : '<section class="card side-card" style="text-align:center" aria-label="Entrar no site">' +
             '<span class="shortcut__icon shortcut__icon--gold" style="margin:0 auto 10px">' + icon('user') + '</span>' +
-            '<p class="txt-sm muted" style="margin-bottom:10px">Entre no site para ver saldo, bônus, notificações e as áreas de membro, auxiliar e ADM.</p>' +
+            '<p class="txt-sm muted" style="margin-bottom:10px">Entre no site para ver saldo, bÃ´nus, notificaÃ§Ãµes e as Ã¡reas de membro, auxiliar e ADM.</p>' +
             '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="login-required" data-feature="entrar no site">' + icon('user') + 'Entrar ou criar conta</button>' +
           '</section>') +
 
@@ -1413,7 +1413,7 @@
         '<div class="partners-grid">' + partners + '</div>' +
       '</section>' +
 
-      '<section class="card side-card" aria-label="Grupos oficiais do clã">' +
+      '<section class="card side-card" aria-label="Grupos oficiais do clÃ£">' +
         '<div class="card__head" style="margin-bottom:10px"><h2 class="card__title" style="font-size:13px">' + icon('users') + '<span>Grupos Oficiais</span></h2></div>' +
         '<div class="groups-grid">' + D.groups.map(function (g) {
           return '<a class="group-link" href="' + esc(g.href) + '" target="_blank" rel="noopener noreferrer">' +
@@ -1429,10 +1429,10 @@
   }
 
   /* ==========================================================================
-     LAYOUT COMPARTILHADO — SIDEBAR DIREITA
+     LAYOUT COMPARTILHADO â€” SIDEBAR DIREITA
      ========================================================================== */
-  /* Card lateral com o print em análise (miniatura + progresso + resultado).
-     Aparece só enquanto existe print sendo analisado e some ao terminar. */
+  /* Card lateral com o print em anÃ¡lise (miniatura + progresso + resultado).
+     Aparece sÃ³ enquanto existe print sendo analisado e some ao terminar. */
   function printLiveCardHtml() {
     if (!isLoggedIn()) return '';
     var mine = (S.matchPrints || []).filter(function (m) { return m && (m.owner || SELF_NICK) === SELF_NICK; });
@@ -1453,7 +1453,7 @@
 
     var results = recent.map(function (m) {
       var f = (m.analysis && m.analysis.fields) || {};
-      var label = m.status === 'approved' ? 'Aprovada' : (m.status === 'rejected' ? 'Recusada' : 'Conferência');
+      var label = m.status === 'approved' ? 'Aprovada' : (m.status === 'rejected' ? 'Recusada' : 'ConferÃªncia');
       var tone = m.status === 'approved' ? 'online' : (m.status === 'rejected' ? 'muted' : 'live');
       var ic = m.status === 'approved' ? 'check-circle' : (m.status === 'rejected' ? 'x-circle' : 'clock');
       var title = f.map ? esc(f.map) : 'Print ' + esc(String(m.id || '').slice(-4).toUpperCase());
@@ -1464,13 +1464,13 @@
       '</div>';
     }).join('');
 
-    return '<section class="card print-live-card" aria-label="Prints em análise">' +
+    return '<section class="card print-live-card" aria-label="Prints em anÃ¡lise">' +
       '<div class="print-live-card__head">' +
-        '<span class="print-live-card__title">' + icon('scan') + 'Prints em análise</span>' +
+        '<span class="print-live-card__title">' + icon('scan') + 'Prints em anÃ¡lise</span>' +
         U.badge(Math.max(processing.length, printQueue.length) + ' na fila', 'gold', 'cpu') +
       '</div>' +
       (cur
-        ? '<div class="print-live-card__thumb">' + (cur.thumb ? '<img src="' + cur.thumb + '" alt="Print em análise">' : icon('image')) + '</div>' +
+        ? '<div class="print-live-card__thumb">' + (cur.thumb ? '<img src="' + cur.thumb + '" alt="Print em anÃ¡lise">' : icon('image')) + '</div>' +
           '<div class="print-live-card__name">' + esc(cur.fileName || ('Print ' + String(cur.id || '').slice(-4).toUpperCase())) + '</div>' +
           '<div class="scan-bar">' +
             '<span class="scan-bar__txt" data-print-card-txt="' + esc(cur.id) + '">' + Math.round(cur.progress || 0) + '%</span>' +
@@ -1514,21 +1514,21 @@
     });
     var events = activeDraws.map(function (d) {
       var tickets = toInt(S.tickets[d.id], 0, 0);
-      var ticketTxt = d.ticketFg === 0 ? 'Bilhete grátis' : 'Bilhete ' + fmt(d.ticketFg) + ' FG';
+      var ticketTxt = d.ticketFg === 0 ? 'Bilhete grÃ¡tis' : 'Bilhete ' + fmt(d.ticketFg) + ' FG';
       return '<a class="event-card" href="#/sorteios">' +
         '<img class="event-card__img" src="' + esc(d.art || 'assets/img/art-01.jpg') + '" alt="" width="600" height="338" loading="lazy">' +
         '<div class="event-card__body">' +
           '<div class="event-card__meta">' + U.badge(d.badge || 'Ativo', d.badgeStyle || 'gold', null, d) + '</div>' +
           '<div class="event-card__title">' + esc(d.title) + '</div>' +
-          '<div class="event-card__text">' + esc(d.prizeLabel) + ' • ' + ticketTxt + (tickets ? ' • ' + tickets + ' seu(s)' : '') + '</div>' +
+          '<div class="event-card__text">' + esc(d.prizeLabel) + ' â€¢ ' + ticketTxt + (tickets ? ' â€¢ ' + tickets + ' seu(s)' : '') + '</div>' +
         '</div>' +
       '</a>';
     }).join('');
 
     var notifs =
-      '<section class="card" aria-label="Últimas notificações">' +
+      '<section class="card" aria-label="Ãšltimas notificaÃ§Ãµes">' +
         '<div class="card__head">' +
-          '<h2 class="card__title">' + icon('bell') + '<span>Últimas notificações</span></h2>' +
+          '<h2 class="card__title">' + icon('bell') + '<span>Ãšltimas notificaÃ§Ãµes</span></h2>' +
           '<button class="card__link" type="button" data-action="open-notif-panel">Ver todas' + icon('arrow-right') + '</button>' +
         '</div>' +
         '<div class="notif-list">' + notifList + '</div>' +
@@ -1549,7 +1549,7 @@
       ? '<section class="card double-card double-card--active" aria-label="Gold em Dobro ativo">' +
           '<div class="double-card__compact">' +
             '<span class="double-card__icon">' + icon('sparkles') + '</span>' +
-            '<div style="min-width:0;flex:1"><div class="double-card__title">Gold em Dobro</div><div class="double-card__mini">Ativo • <span data-gold-timer>' + fmtRemaining(S.goldDoubleUntil - Date.now()) + '</span></div></div>' +
+            '<div style="min-width:0;flex:1"><div class="double-card__title">Gold em Dobro</div><div class="double-card__mini">Ativo â€¢ <span data-gold-timer>' + fmtRemaining(S.goldDoubleUntil - Date.now()) + '</span></div></div>' +
             '<span class="double-card__ok">' + icon('check') + '</span>' +
           '</div>' +
         '</section>'
@@ -1558,15 +1558,15 @@
             '<span class="double-card__icon">' + icon('sparkles') + '</span>' +
             '<div><div class="double-card__title">Gold em Dobro</div><div class="eyebrow" style="letter-spacing:.12em;font-size:10.5px">Multiplicador 2x</div></div>' +
           '</div>' +
-          '<p class="double-card__text">Ative o multiplicador e receba <strong class="gold">2x FG</strong> nas vitórias, no bônus diário e nos prêmios da roleta por 24 horas.</p>' +
-          '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="activate-gold">' + icon('sparkles') + (goldPrice > 0 ? 'Ativar • ' + fmt(goldPrice) + ' FG' : 'Ativar agora') + '</button>' +
+          '<p class="double-card__text">Ative o multiplicador e receba <strong class="gold">2x FG</strong> nas vitÃ³rias, no bÃ´nus diÃ¡rio e nos prÃªmios da roleta por 24 horas.</p>' +
+          '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="activate-gold">' + icon('sparkles') + (goldPrice > 0 ? 'Ativar â€¢ ' + fmt(goldPrice) + ' FG' : 'Ativar agora') + '</button>' +
         '</section>';
 
     var pointsCard = pointsOn
       ? '<section class="card double-card double-card--active" aria-label="Pontos em Dobro ativo">' +
           '<div class="double-card__compact">' +
             '<span class="double-card__icon">' + icon('trending-up') + '</span>' +
-            '<div style="min-width:0;flex:1"><div class="double-card__title">Pontos em Dobro</div><div class="double-card__mini">Ativo • <span data-points-timer>' + fmtRemaining(S.pointsDoubleUntil - Date.now()) + '</span></div></div>' +
+            '<div style="min-width:0;flex:1"><div class="double-card__title">Pontos em Dobro</div><div class="double-card__mini">Ativo â€¢ <span data-points-timer>' + fmtRemaining(S.pointsDoubleUntil - Date.now()) + '</span></div></div>' +
             '<span class="double-card__ok">' + icon('check') + '</span>' +
           '</div>' +
         '</section>'
@@ -1576,18 +1576,18 @@
             '<div><div class="double-card__title">Pontos em Dobro</div><div class="eyebrow" style="letter-spacing:.12em;font-size:10.5px">Multiplicador 2x</div></div>' +
           '</div>' +
           '<p class="double-card__text">Ative o multiplicador e receba <strong class="gold">2x pontos</strong> nas partidas da temporada por 24 horas.</p>' +
-          '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="activate-points">' + icon('trending-up') + (pointsPrice > 0 ? 'Ativar • ' + fmt(pointsPrice) + ' FG' : 'Ativar agora') + '</button>' +
+          '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="activate-points">' + icon('trending-up') + (pointsPrice > 0 ? 'Ativar â€¢ ' + fmt(pointsPrice) + ' FG' : 'Ativar agora') + '</button>' +
         '</section>';
 
     var goalCard =
-      '<section class="card" aria-label="Meta do clã">' +
+      '<section class="card" aria-label="Meta do clÃ£">' +
         '<div class="card__head">' +
-          '<h2 class="card__title">' + icon('crown') + '<span>Meta do Clã</span></h2>' +
-          U.badge('Nível ' + clanLv.level, 'gold', 'crown') +
+          '<h2 class="card__title">' + icon('crown') + '<span>Meta do ClÃ£</span></h2>' +
+          U.badge('NÃ­vel ' + clanLv.level, 'gold', 'crown') +
         '</div>' +
-        '<div class="goal-card__value"><strong>' + Math.round(clanLv.pct) + '%</strong><span>' + (clanLv.next != null ? 'para o nível ' + (clanLv.level + 1) : 'nível máximo') + '</span></div>' +
-        U.progress(clanLv.pct, { gold: true, label: 'XP do clã' }) +
-        '<div class="goal-card__foot"><span>' + fmt(clanState.xp) + ' XP' + (clanLv.next != null ? ' • faltam ' + fmt(clanLv.toNext) : '') + '</span><span>' + (clanState.rank ? 'TOP ' + clanState.rank : icon('rocket')) + '</span></div>' +
+        '<div class="goal-card__value"><strong>' + Math.round(clanLv.pct) + '%</strong><span>' + (clanLv.next != null ? 'para o nÃ­vel ' + (clanLv.level + 1) : 'nÃ­vel mÃ¡ximo') + '</span></div>' +
+        U.progress(clanLv.pct, { gold: true, label: 'XP do clÃ£' }) +
+        '<div class="goal-card__foot"><span>' + fmt(clanState.xp) + ' XP' + (clanLv.next != null ? ' â€¢ faltam ' + fmt(clanLv.toNext) : '') + '</span><span>' + (clanState.rank ? 'TOP ' + clanState.rank : icon('rocket')) + '</span></div>' +
       '</section>';
 
     document.getElementById('rightSidebar').innerHTML = printLiveCardHtml() + goalCard + (logged ? notifs : '') + ev + (logged ? doubleCard + pointsCard : '');
@@ -1614,7 +1614,7 @@
   }
 
   function goalShortLabel() {
-    var l = String(D.storeGoal.label || '').replace(/^\s*meta da loja\s*[•\-–:]?\s*/i, '').trim();
+    var l = String(D.storeGoal.label || '').replace(/^\s*meta da loja\s*[â€¢\-â€“:]?\s*/i, '').trim();
     if (!l) l = 'meta atual';
     return 'da ' + (l.charAt(0).toLowerCase() + l.slice(1));
   }
@@ -1625,7 +1625,7 @@
     refreshAuxWallets();
     var autoFg = autoClaimAchievements();
     syncLiveSelf();
-    // Notificações sempre reflitam o estado ao vivo do site (saldo, prints,
+    // NotificaÃ§Ãµes sempre reflitam o estado ao vivo do site (saldo, prints,
     // sorteios, multiplicadores, conquistas, meta da loja, temporada...).
     D.notifications = buildNotifications();
     renderNav();
@@ -1639,7 +1639,7 @@
   }
 
   /* ==========================================================================
-     PAINÉIS (SINO / USUÁRIO)
+     PAINÃ‰IS (SINO / USUÃRIO)
      ========================================================================== */
   function closePanels() {
     var pairs = [['notifPanel', 'notifBtn'], ['userPanel', 'userBtn']];
@@ -1739,7 +1739,7 @@
   function confirmModal(opts) {
     openModal({
       title: opts.title,
-      eyebrow: opts.eyebrow || 'Confirmação',
+      eyebrow: opts.eyebrow || 'ConfirmaÃ§Ã£o',
       icon: opts.icon || 'info',
       tone: opts.tone || 'neon',
       body: opts.body,
@@ -1768,58 +1768,58 @@
   }
 
   /* ==========================================================================
-     AÇÕES — BÔNUS / GOLD EM DOBRO
+     AÃ‡Ã•ES â€” BÃ”NUS / GOLD EM DOBRO
      ========================================================================== */
   function claimBonus() {
-    if (!requireLogin('resgatar o bônus diário')) return;
+    if (!requireLogin('resgatar o bÃ´nus diÃ¡rio')) return;
     if (U.isSameDay(S.lastBonusDate, Date.now())) return;
     var doubled = H.goldActive(S);
     var amount = H.bonusAmount(S);
     S.fg += amount;
     S.bonusStreak = Math.min(7, S.bonusStreak + 1);
     S.lastBonusDate = Date.now();
-    addLedger('bonus', 'Bônus diário' + (doubled ? ' (Gold em Dobro)' : ''), amount, 'fg');
+    addLedger('bonus', 'BÃ´nus diÃ¡rio' + (doubled ? ' (Gold em Dobro)' : ''), amount, 'fg');
     save();
     refresh();
-    toast('Bônus diário resgatado!', '+' + fmt(amount) + ' FG creditados no seu saldo.' + (doubled ? ' Gold em Dobro aplicado (2x).' : ''), 'gold');
+    toast('BÃ´nus diÃ¡rio resgatado!', '+' + fmt(amount) + ' FG creditados no seu saldo.' + (doubled ? ' Gold em Dobro aplicado (2x).' : ''), 'gold');
   }
 
   function claimSpinBonus() {
-    if (!requireLogin('resgatar o bônus de giro')) return;
+    if (!requireLogin('resgatar o bÃ´nus de giro')) return;
     if (U.isSameDay(S.lastSpinBonusDate, Date.now())) return;
     S.bonusSpins = Math.round(Number(S.bonusSpins) || 0) + 1;
     S.lastSpinBonusDate = Date.now();
-    addLedger('bonus', 'Bônus diário de giro: +1 giro na Roleta', 0, 'fg');
+    addLedger('bonus', 'BÃ´nus diÃ¡rio de giro: +1 giro na Roleta', 0, 'fg');
     save();
     refresh();
-    toast('Giro diário resgatado!', '+1 giro bônus na Roleta de FG.', 'gold');
+    toast('Giro diÃ¡rio resgatado!', '+1 giro bÃ´nus na Roleta de FG.', 'gold');
   }
 
   function activateGold() {
     if (!requireLogin('ativar o Gold em Dobro')) return;
     if (H.goldActive(S)) {
-      toast('Gold em Dobro já está ativo', 'Aproveite o multiplicador 2x enquanto o tempo não expira.', 'muted');
+      toast('Gold em Dobro jÃ¡ estÃ¡ ativo', 'Aproveite o multiplicador 2x enquanto o tempo nÃ£o expira.', 'muted');
       return;
     }
     var prod = D.products.filter(function (x) { return x.effect === 'fg-double' && x.active !== false; })[0];
     var price = prod ? Math.max(0, Number(prod.price) || 0) : 0;
     if (price > S.fg) {
-      toast('Saldo insuficiente em FG', 'O Gold em Dobro custa ' + fmt(price) + ' FG e seu saldo é ' + fmt(S.fg) + ' FG.', 'gold');
+      toast('Saldo insuficiente em FG', 'O Gold em Dobro custa ' + fmt(price) + ' FG e seu saldo Ã© ' + fmt(S.fg) + ' FG.', 'gold');
       return;
     }
     if (price <= 0) {
       S.goldDoubleUntil = Date.now() + 24 * HOUR;
       save(); refresh();
-      toast('Gold em Dobro ativado!', 'Seus ganhos em FG serão dobrados pelas próximas 24 horas.', 'gold');
+      toast('Gold em Dobro ativado!', 'Seus ganhos em FG serÃ£o dobrados pelas prÃ³ximas 24 horas.', 'gold');
       return;
     }
     confirmModal({
       tone: 'gold', icon: 'sparkles', eyebrow: 'Multiplicador 2x', title: 'Ativar Gold em Dobro?',
-      confirmLabel: 'Ativar • ' + fmt(price) + ' FG',
+      confirmLabel: 'Ativar â€¢ ' + fmt(price) + ' FG',
       body: '<div class="kv-list">' +
-          '<div class="kv-row"><span>Preço</span><span class="gold">' + fmt(price) + ' FG</span></div>' +
+          '<div class="kv-row"><span>PreÃ§o</span><span class="gold">' + fmt(price) + ' FG</span></div>' +
           '<div class="kv-row"><span>Saldo atual</span><span>' + U.fgValue(S.fg) + '</span></div>' +
-          '<div class="kv-row kv-row--total"><span>Saldo após ativar</span><span>' + U.fgValue(round2(S.fg - price)) + '</span></div>' +
+          '<div class="kv-row kv-row--total"><span>Saldo apÃ³s ativar</span><span>' + U.fgValue(round2(S.fg - price)) + '</span></div>' +
         '</div>' +
         '<p class="txt-sm muted" style="margin-top:10px">O multiplicador 2x de FG fica ativo por 24 horas.</p>',
       onConfirm: function () {
@@ -1828,7 +1828,7 @@
         S.goldDoubleUntil = Date.now() + 24 * HOUR;
         save();
         refresh();
-        toast('Gold em Dobro ativado!', fmt(price) + ' FG descontados • ganhos dobrados por 24 horas.', 'gold');
+        toast('Gold em Dobro ativado!', fmt(price) + ' FG descontados â€¢ ganhos dobrados por 24 horas.', 'gold');
       }
     });
   }
@@ -1836,28 +1836,28 @@
   function activatePoints() {
     if (!requireLogin('ativar os Pontos em Dobro')) return;
     if (H.pointsActive(S)) {
-      toast('Pontos em Dobro já está ativo', 'Aproveite o multiplicador 2x de pontos enquanto o tempo não expira.', 'muted');
+      toast('Pontos em Dobro jÃ¡ estÃ¡ ativo', 'Aproveite o multiplicador 2x de pontos enquanto o tempo nÃ£o expira.', 'muted');
       return;
     }
     var prod = D.products.filter(function (x) { return x.effect === 'points-double' && x.active !== false; })[0];
     var price = prod ? Math.max(0, Number(prod.price) || 0) : 0;
     if (price > S.fg) {
-      toast('Saldo insuficiente em FG', 'Os Pontos em Dobro custam ' + fmt(price) + ' FG e seu saldo é ' + fmt(S.fg) + ' FG.', 'gold');
+      toast('Saldo insuficiente em FG', 'Os Pontos em Dobro custam ' + fmt(price) + ' FG e seu saldo Ã© ' + fmt(S.fg) + ' FG.', 'gold');
       return;
     }
     if (price <= 0) {
       S.pointsDoubleUntil = Date.now() + 24 * HOUR;
       save(); refresh();
-      toast('Pontos em Dobro ativado!', 'Seus pontos em partidas serão dobrados pelas próximas 24 horas.', 'gold');
+      toast('Pontos em Dobro ativado!', 'Seus pontos em partidas serÃ£o dobrados pelas prÃ³ximas 24 horas.', 'gold');
       return;
     }
     confirmModal({
       tone: 'gold', icon: 'trending-up', eyebrow: 'Multiplicador 2x', title: 'Ativar Pontos em Dobro?',
-      confirmLabel: 'Ativar • ' + fmt(price) + ' FG',
+      confirmLabel: 'Ativar â€¢ ' + fmt(price) + ' FG',
       body: '<div class="kv-list">' +
-          '<div class="kv-row"><span>Preço</span><span class="gold">' + fmt(price) + ' FG</span></div>' +
+          '<div class="kv-row"><span>PreÃ§o</span><span class="gold">' + fmt(price) + ' FG</span></div>' +
           '<div class="kv-row"><span>Saldo atual</span><span>' + U.fgValue(S.fg) + '</span></div>' +
-          '<div class="kv-row kv-row--total"><span>Saldo após ativar</span><span>' + U.fgValue(round2(S.fg - price)) + '</span></div>' +
+          '<div class="kv-row kv-row--total"><span>Saldo apÃ³s ativar</span><span>' + U.fgValue(round2(S.fg - price)) + '</span></div>' +
         '</div>' +
         '<p class="txt-sm muted" style="margin-top:10px">O multiplicador 2x de pontos fica ativo por 24 horas.</p>',
       onConfirm: function () {
@@ -1866,26 +1866,26 @@
         S.pointsDoubleUntil = Date.now() + 24 * HOUR;
         save();
         refresh();
-        toast('Pontos em Dobro ativado!', fmt(price) + ' FG descontados • pontos dobrados por 24 horas.', 'gold');
+        toast('Pontos em Dobro ativado!', fmt(price) + ' FG descontados â€¢ pontos dobrados por 24 horas.', 'gold');
       }
     });
   }
 
   /* ==========================================================================
-     AÇÕES — PARTIDAS
+     AÃ‡Ã•ES â€” PARTIDAS
      ========================================================================== */
   function joinRoom(id) {
     var room = H.findRoom(S, id);
     if (!room) return;
     var st = U.roomStatus(room, room.deadline);
     if (st !== 'open') {
-      toast(st === 'live' ? 'Partida já está ao vivo' : st === 'full' ? 'Sala cheia' : 'Partida encerrada', 'Não é possível entrar nesta sala agora.', 'muted');
+      toast(st === 'live' ? 'Partida jÃ¡ estÃ¡ ao vivo' : st === 'full' ? 'Sala cheia' : 'Partida encerrada', 'NÃ£o Ã© possÃ­vel entrar nesta sala agora.', 'muted');
       return;
     }
     if (S.joinedRooms.indexOf(id) !== -1) return;
     if (room.entryFg > 0) {
       if (S.fg < room.entryFg) {
-        toast('Saldo insuficiente em FG', 'A entrada desta sala custa ' + fmt(room.entryFg) + ' FG. Resgate seu bônus diário ou visite a Loja.', 'gold');
+        toast('Saldo insuficiente em FG', 'A entrada desta sala custa ' + fmt(room.entryFg) + ' FG. Resgate seu bÃ´nus diÃ¡rio ou visite a Loja.', 'gold');
         return;
       }
       S.fg -= room.entryFg;
@@ -1894,7 +1894,7 @@
     S.joinedRooms.push(id);
     save();
     refresh();
-    toast('Você entrou na sala!', room.mode + ' • ' + room.map + ' • Sala ' + room.room + '. Boa sorte!', 'neon');
+    toast('VocÃª entrou na sala!', room.mode + ' â€¢ ' + room.map + ' â€¢ Sala ' + room.room + '. Boa sorte!', 'neon');
   }
 
   function leaveRoom(id) {
@@ -1903,7 +1903,7 @@
     S.joinedRooms = S.joinedRooms.filter(function (r) { return r !== id; });
     if (room.entryFg > 0) {
       S.fg += room.entryFg;
-      addLedger('sistema', 'Reembolso da entrada — sala ' + room.room, room.entryFg, 'fg');
+      addLedger('sistema', 'Reembolso da entrada â€” sala ' + room.room, room.entryFg, 'fg');
     }
     if (room.custom) {
       S.customRooms = S.customRooms.filter(function (r) { return r.id !== id; });
@@ -1911,7 +1911,7 @@
     }
     save();
     refresh();
-    toast('Você saiu da sala', 'Sala ' + room.room + ' removida das suas inscrições.', 'muted');
+    toast('VocÃª saiu da sala', 'Sala ' + room.room + ' removida das suas inscriÃ§Ãµes.', 'muted');
   }
 
   function openCreateRoomModal() {
@@ -1919,7 +1919,7 @@
     var mapOpts = D.mapas.map(function (m) { return '<option value="' + esc(m) + '">' + esc(m) + '</option>'; }).join('');
     openModal({
       title: 'Criar sala',
-      eyebrow: 'Partidas • Demonstração',
+      eyebrow: 'Partidas â€¢ DemonstraÃ§Ã£o',
       icon: 'plus',
       body:
         '<form id="createRoomForm" novalidate>' +
@@ -1927,11 +1927,11 @@
             '<div class="field"><label class="field__label" for="crMode">Modo</label><select class="select" id="crMode" name="mode">' + modeOpts + '</select></div>' +
             '<div class="field"><label class="field__label" for="crMap">Mapa</label><select class="select" id="crMap" name="map">' + mapOpts + '</select></div>' +
             '<div class="field"><label class="field__label" for="crSlots">Vagas</label><select class="select" id="crSlots" name="slots"><option value="8">8 jogadores</option><option value="12" selected>12 jogadores</option><option value="16">16 jogadores</option></select></div>' +
-            '<div class="field"><label class="field__label" for="crPrize">Prêmio (FG)</label><input class="input" id="crPrize" name="prize" type="number" min="50" max="5000" step="10" value="240" inputmode="numeric"></div>' +
-            '<div class="field"><label class="field__label" for="crStarts">Começa em</label><select class="select" id="crStarts" name="starts"><option value="15">15 minutos</option><option value="30" selected>30 minutos</option><option value="60">1 hora</option><option value="120">2 horas</option></select></div>' +
+            '<div class="field"><label class="field__label" for="crPrize">PrÃªmio (FG)</label><input class="input" id="crPrize" name="prize" type="number" min="50" max="5000" step="10" value="240" inputmode="numeric"></div>' +
+            '<div class="field"><label class="field__label" for="crStarts">ComeÃ§a em</label><select class="select" id="crStarts" name="starts"><option value="15">15 minutos</option><option value="30" selected>30 minutos</option><option value="60">1 hora</option><option value="120">2 horas</option></select></div>' +
             '<div class="field"><label class="field__label" for="crEntry">Entrada (FG)</label><input class="input" id="crEntry" name="entry" type="number" min="0" max="200" step="5" value="0" inputmode="numeric"></div>' +
           '</div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>A sala será criada em modo <strong>demonstração</strong> e aparecerá no topo da lista de partidas desta sessão.</span></div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>A sala serÃ¡ criada em modo <strong>demonstraÃ§Ã£o</strong> e aparecerÃ¡ no topo da lista de partidas desta sessÃ£o.</span></div>' +
           '<div class="modal__foot" style="padding:16px 0 0;margin-top:14px">' +
             '<button class="btn btn--secondary" type="button" data-action="close-modal">Cancelar</button>' +
             '<button class="btn btn--primary" type="submit">' + icon('plus') + 'Criar sala</button>' +
@@ -1947,7 +1947,7 @@
     var entry = Math.max(0, Math.min(200, parseInt(fd.get('entry'), 10) || 0));
     var starts = parseInt(fd.get('starts'), 10) || 30;
     if (entry > S.fg) {
-      toast('Saldo insuficiente em FG', 'A entrada definida (' + fmt(entry) + ' FG) é maior que o seu saldo atual.', 'gold');
+      toast('Saldo insuficiente em FG', 'A entrada definida (' + fmt(entry) + ' FG) Ã© maior que o seu saldo atual.', 'gold');
       return;
     }
     var now = Date.now();
@@ -1956,7 +1956,7 @@
     var today = new Date(now);
     var sameDay = startDate.getDate() === today.getDate() && startDate.getMonth() === today.getMonth();
     var timeLabel = startDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h');
-    var when = (sameDay ? 'Hoje' : 'Amanhã') + ', ' + timeLabel;
+    var when = (sameDay ? 'Hoje' : 'AmanhÃ£') + ', ' + timeLabel;
     var id = 'cr-' + now.toString(36) + Math.floor(Math.random() * 90 + 10);
     var room = {
       id: id, mode: String(fd.get('mode')), map: String(fd.get('map')), when: when, status: 'open',
@@ -1974,11 +1974,11 @@
     save();
     closeModal();
     refresh();
-    toast('Sala criada com sucesso!', room.mode + ' • ' + room.map + ' • Sala ' + room.room + ' começa em ' + starts + ' min.', 'neon');
+    toast('Sala criada com sucesso!', room.mode + ' â€¢ ' + room.map + ' â€¢ Sala ' + room.room + ' comeÃ§a em ' + starts + ' min.', 'neon');
   }
 
   /* ==========================================================================
-     AÇÕES — ROLETA
+     AÃ‡Ã•ES â€” ROLETA
      ========================================================================== */
   var spinTimeout = null;
 
@@ -2001,7 +2001,7 @@
     if (!wheel) return;
 
     if (!(Number(S.bonusSpins) > 0)) {
-      toast('Sem giros disponíveis', 'Cada giro usa 1 giro bônus. Ganhe giros comprando na Loja, em eventos do ADM, em sorteios, no bônus diário ou em conquistas.', 'gold');
+      toast('Sem giros disponÃ­veis', 'Cada giro usa 1 giro bÃ´nus. Ganhe giros comprando na Loja, em eventos do ADM, em sorteios, no bÃ´nus diÃ¡rio ou em conquistas.', 'gold');
       return;
     }
 
@@ -2017,13 +2017,13 @@
     var jitter = (Math.random() - 0.5) * step * 0.5;
     var newRotation = current + 360 * 6 + delta + jitter;
 
-    // Consome 1 giro bônus (giro não custa FG).
+    // Consome 1 giro bÃ´nus (giro nÃ£o custa FG).
     S.bonusSpins = Math.max(0, Math.round(Number(S.bonusSpins) || 0) - 1);
     S.spinning = true;
     S.wheelRotation = newRotation;
     save();
 
-    // Prepara o DOM para a animação (sem re-render durante o giro)
+    // Prepara o DOM para a animaÃ§Ã£o (sem re-render durante o giro)
     var btn = document.getElementById('spinBtn');
     if (btn) {
       btn.disabled = true;
@@ -2031,16 +2031,16 @@
       btn.innerHTML = icon('rotate-ccw') + 'Girando...';
     }
     var note = document.querySelector('.wheel-actions__note');
-    if (note) note.innerHTML = 'Boa sorte! Calculando seu prêmio...';
+    if (note) note.innerHTML = 'Boa sorte! Calculando seu prÃªmio...';
 
     wheel.classList.remove('is-resetting');
-    void wheel.offsetWidth; // força reflow para iniciar a transição
-    // Com "reduzir animações" no sistema, gira por menos tempo (mas gira).
+    void wheel.offsetWidth; // forÃ§a reflow para iniciar a transiÃ§Ã£o
+    // Com "reduzir animaÃ§Ãµes" no sistema, gira por menos tempo (mas gira).
     var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var spinMs = reduceMotion ? 1600 : 4800;
     wheel.style.transform = 'rotate(' + newRotation + 'deg)';
-    // A regra global de "reduzir animações" zera transições CSS: usa a Web
-    // Animations API para a roda girar de verdade em qualquer configuração.
+    // A regra global de "reduzir animaÃ§Ãµes" zera transiÃ§Ãµes CSS: usa a Web
+    // Animations API para a roda girar de verdade em qualquer configuraÃ§Ã£o.
     try {
       if (wheel.animate) {
         wheel.animate(
@@ -2048,7 +2048,7 @@
           { duration: spinMs, easing: 'cubic-bezier(.12,.72,.08,1)' }
         );
       }
-    } catch (err) { /* mantém o salto para o resultado */ }
+    } catch (err) { /* mantÃ©m o salto para o resultado */ }
     var card = wheel.closest('.wheel-card');
     if (card) card.classList.add('roulette-spinning');
 
@@ -2063,7 +2063,7 @@
     S.fg += prize;
     S.spins.unshift({ value: seg.value, prize: prize, at: Date.now(), doubled: doubled });
     if (S.spins.length > 30) S.spins.length = 30;
-    addLedger('roleta', doubled ? 'Prêmio da roleta (Gold em Dobro 2x)' : 'Prêmio da roleta', prize, 'fg');
+    addLedger('roleta', doubled ? 'PrÃªmio da roleta (Gold em Dobro 2x)' : 'PrÃªmio da roleta', prize, 'fg');
     save();
     refresh();
     openWheelResult(seg.value, prize, doubled);
@@ -2074,13 +2074,13 @@
       tone: 'gold',
       icon: 'trophy',
       eyebrow: 'Roleta FANATIC',
-      title: 'Parabéns, você ganhou!',
+      title: 'ParabÃ©ns, vocÃª ganhou!',
       body:
         '<div class="result-hero">' +
           '<span class="result-hero__icon">' + icon('coins') + '</span>' +
-          '<span class="result-hero__label">' + (doubled ? 'Prêmio em dobro • Gold em Dobro' : 'Prêmio creditado na hora') + '</span>' +
+          '<span class="result-hero__label">' + (doubled ? 'PrÃªmio em dobro â€¢ Gold em Dobro' : 'PrÃªmio creditado na hora') + '</span>' +
           '<span class="result-hero__value">+' + fmt(prize) + ' FG</span>' +
-          '<span class="result-hero__desc">' + (doubled ? 'Prêmio base de ' + fmt(base) + ' FG multiplicado por 2. ' : '') + 'O valor já está disponível no seu saldo.</span>' +
+          '<span class="result-hero__desc">' + (doubled ? 'PrÃªmio base de ' + fmt(base) + ' FG multiplicado por 2. ' : '') + 'O valor jÃ¡ estÃ¡ disponÃ­vel no seu saldo.</span>' +
         '</div>' +
         '<div class="kv-list" style="margin-top:14px">' +
           '<div class="kv-row"><span>Saldo atualizado</span><span class="gold-value">' + fmt(S.fg) + ' FG</span></div>' +
@@ -2093,7 +2093,7 @@
   }
 
   /* ==========================================================================
-     AÇÕES — PREMIAÇÕES
+     AÃ‡Ã•ES â€” PREMIAÃ‡Ã•ES
      ========================================================================== */
   function claimAchievement(id) {
     if (!requireLogin('resgatar a conquista')) return;
@@ -2106,7 +2106,7 @@
     addLedger('conquista', 'Conquista: ' + a.name, a.reward, 'fg');
     save();
     refresh();
-    toast('Conquista resgatada!', a.name + ' • +' + fmt(a.reward) + ' FG creditados no seu saldo.', 'gold');
+    toast('Conquista resgatada!', a.name + ' â€¢ +' + fmt(a.reward) + ' FG creditados no seu saldo.', 'gold');
   }
 
   function claimAllAchievements() {
@@ -2127,13 +2127,13 @@
     addLedger('conquista', claimed.length + ' conquista' + (claimed.length > 1 ? 's' : '') + ' resgatada' + (claimed.length > 1 ? 's' : ''), total, 'fg');
     save();
     refresh();
-    toast('Recompensas resgatadas!', claimed.length + ' conquista' + (claimed.length > 1 ? 's' : '') + ' • +' + fmt(total) + ' FG creditados.', 'gold');
+    toast('Recompensas resgatadas!', claimed.length + ' conquista' + (claimed.length > 1 ? 's' : '') + ' â€¢ +' + fmt(total) + ' FG creditados.', 'gold');
   }
 
-  /* Entrega automática das conquistas desbloqueadas (somente na conta logada). */
+  /* Entrega automÃ¡tica das conquistas desbloqueadas (somente na conta logada). */
   function autoClaimAchievements() {
     if (!isLoggedIn()) return 0;
-    // Só entrega quando o perfil exibido é o mesmo da sessão (evita creditar
+    // SÃ³ entrega quando o perfil exibido Ã© o mesmo da sessÃ£o (evita creditar
     // conquista para a conta errada durante a troca de conta).
     if (D.user.nick !== S.session.nick) return 0;
     var total = 0, names = [];
@@ -2149,16 +2149,16 @@
     if (!names.length) return 0;
     if (total > 0) {
       S.fg = round2(S.fg + total);
-      addLedger('conquista', 'Conquistas automáticas: ' + names.join(', '), total, 'fg');
+      addLedger('conquista', 'Conquistas automÃ¡ticas: ' + names.join(', '), total, 'fg');
     }
     save();
     return total;
   }
 
   /* ==========================================================================
-     AÇÕES — PRINTS DE PARTIDA
-     Leitura local por referências (simulada neste protótipo), validação,
-     antifraude por assinatura, aprovação automática e revisão pelo ADM.
+     AÃ‡Ã•ES â€” PRINTS DE PARTIDA
+     Leitura local por referÃªncias (simulada neste protÃ³tipo), validaÃ§Ã£o,
+     antifraude por assinatura, aprovaÃ§Ã£o automÃ¡tica e revisÃ£o pelo ADM.
      ========================================================================== */
   var pendingPrints = [];
   var printQueue = [];
@@ -2168,11 +2168,11 @@
   var printCurrentId = null;
   var searchDebounce = null;
 
-  /* ---------- Fila de análise persistente (IndexedDB) ----------
-     As imagens em alta resolução usadas pela IA não cabem no localStorage.
-     Guardamos cada trabalho (id do print + imagem) no IndexedDB do próprio
-     navegador e apagamos quando a análise termina. Ao recarregar a página a
-     fila é retomada de onde parou. */
+  /* ---------- Fila de anÃ¡lise persistente (IndexedDB) ----------
+     As imagens em alta resoluÃ§Ã£o usadas pela IA nÃ£o cabem no localStorage.
+     Guardamos cada trabalho (id do print + imagem) no IndexedDB do prÃ³prio
+     navegador e apagamos quando a anÃ¡lise termina. Ao recarregar a pÃ¡gina a
+     fila Ã© retomada de onde parou. */
   var PRINT_QUEUE_DB = 'fanaticArenaPrintQueue';
   var PRINT_QUEUE_STORE = 'jobs';
   var printQueueDb = null;
@@ -2242,18 +2242,18 @@
     return (S.matchPrints || []).filter(function (m) { return m.id === id; })[0] || null;
   }
 
-  /* Reduz o print para uma miniatura legível (economiza o localStorage) e calcula a semente. */
+  /* Reduz o print para uma miniatura legÃ­vel (economiza o localStorage) e calcula a semente. */
   function processPrintFile(file, cb) {
     if (!file || String(file.type || '').indexOf('image/') !== 0) {
-      toast('Arquivo inválido', 'Envie o print em PNG, JPG ou WEBP.', 'gold');
+      toast('Arquivo invÃ¡lido', 'Envie o print em PNG, JPG ou WEBP.', 'gold');
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      toast('Print muito grande', 'Envie uma imagem de até 10 MB.', 'gold');
+      toast('Print muito grande', 'Envie uma imagem de atÃ© 10 MB.', 'gold');
       return;
     }
     var reader = new FileReader();
-    function fail() { toast('Não foi possível ler o print', 'Tente outro arquivo de imagem.', 'gold'); }
+    function fail() { toast('NÃ£o foi possÃ­vel ler o print', 'Tente outro arquivo de imagem.', 'gold'); }
     reader.onerror = fail;
     reader.onload = function () {
       var raw = String(reader.result);
@@ -2269,7 +2269,7 @@
         ctx.fillStyle = '#0B0B0B';
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
-        // Versão maior só para a leitura por IA (não é salva no navegador).
+        // VersÃ£o maior sÃ³ para a leitura por IA (nÃ£o Ã© salva no navegador).
         var apiImage = '';
         try {
           var maxApi = 1600;
@@ -2316,7 +2316,7 @@
             '</div>' +
           '</div>';
         }).join('') + '</div>' +
-        '<p class="txt-xs muted" style="margin-top:8px">' + pendingPrints.length + ' print' + (pendingPrints.length > 1 ? 's' : '') + ' selecionado' + (pendingPrints.length > 1 ? 's' : '') + '. Cada imagem é analisada separadamente.</p>'
+        '<p class="txt-xs muted" style="margin-top:8px">' + pendingPrints.length + ' print' + (pendingPrints.length > 1 ? 's' : '') + ' selecionado' + (pendingPrints.length > 1 ? 's' : '') + '. Cada imagem Ã© analisada separadamente.</p>'
       : '';
   }
 
@@ -2325,24 +2325,24 @@
     pendingPrints = [];
     openModal({
       title: 'Enviar print da partida',
-      eyebrow: 'Temporada • Leitura automática do placar',
+      eyebrow: 'Temporada â€¢ Leitura automÃ¡tica do placar',
       icon: 'scan',
       size: 'lg',
       body:
         '<form id="printUploadForm" novalidate>' +
           '<label class="print-drop" data-print-drop for="printFile">' + icon('upload') +
             '<strong>Selecione ou arraste os prints do placar</strong>' +
-            '<span>Pode enviar várias imagens de uma vez (PNG, JPG ou WEBP). O placar é lido de cima para baixo, na ordem original.</span>' +
+            '<span>Pode enviar vÃ¡rias imagens de uma vez (PNG, JPG ou WEBP). O placar Ã© lido de cima para baixo, na ordem original.</span>' +
             '<input id="printFile" data-print-file type="file" accept="image/*" multiple>' +
           '</label>' +
           '<div data-print-preview></div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>O site identifica os nicks FANATIC, brasão/TAG, mapa, placar e estatísticas. Campos ilegíveis retornam <strong>null</strong> (nunca inventados) e a partida vai para conferência do ADM. O processamento roda em segundo plano.</span></div>' +
-          adminFormFoot('Enviar para análise', 'scan') +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>O site identifica os nicks FANATIC, brasÃ£o/TAG, mapa, placar e estatÃ­sticas. Campos ilegÃ­veis retornam <strong>null</strong> (nunca inventados) e a partida vai para conferÃªncia do ADM. O processamento roda em segundo plano.</span></div>' +
+          adminFormFoot('Enviar para anÃ¡lise', 'scan') +
         '</form>'
     });
   }
 
-  /* ---------- Leitura simulada por referências ---------- */
+  /* ---------- Leitura simulada por referÃªncias ---------- */
   var OCR_CONFUSIONS = [
     function (n) { return n.replace(/l/g, '1'); },
     function (n) { return n.replace(/0/g, 'O'); },
@@ -2377,7 +2377,7 @@
 
   function resolveNick(read, memberNicks, aliases) {
     if (!read) return { nick: null, how: 'null' };
-    var clean = String(read).replace(/[^A-Za-z0-9À-ÿ_.\[\]-]/g, '');
+    var clean = String(read).replace(/[^A-Za-z0-9\u00C0-\u024F_.\[\]\\-]/g, '');
     if (!clean) return { nick: null, how: 'null' };
     var norm = normNick(clean);
     var exact = memberNicks.filter(function (n) { return n.toLowerCase() === clean.toLowerCase(); })[0];
@@ -2389,7 +2389,7 @@
       var byAlias = memberNicks.filter(function (n) { return n === aliasTarget; })[0];
       if (byAlias) return { nick: byAlias, how: 'aprendido' };
     }
-    // OCR costuma cortar o final do nick: aceita prefixo único com 5+ letras.
+    // OCR costuma cortar o final do nick: aceita prefixo Ãºnico com 5+ letras.
     if (norm.length >= 5) {
       var prefixHits = memberNicks.filter(function (n) {
         var nn = normNick(n);
@@ -2397,7 +2397,7 @@
       });
       if (prefixHits.length === 1) return { nick: prefixHits[0], how: 'prefixo' };
     }
-    // Aproximação SÓ para nicks longos e com 1 letra de diferença (evita falso positivo).
+    // AproximaÃ§Ã£o SÃ“ para nicks longos e com 1 letra de diferenÃ§a (evita falso positivo).
     var best = null, bestDist = 99;
     memberNicks.forEach(function (n) {
       var d = levenshtein(norm, normNick(n));
@@ -2436,8 +2436,8 @@
       if (roll < 0.25) readNick = OCR_CONFUSIONS[Math.floor(rng() * OCR_CONFUSIONS.length)](nick);
       else if (roll < 0.31) readNick = nick.toUpperCase().replace(/FANATIC$/, 'FANTIC');
       var res = resolveNick(readNick, memberNicks, aliases);
-      if (!res.nick) issues.push('Nick não cadastrado: ' + readNick);
-      else if (res.how && res.how !== 'exato' && res.how !== 'aprendido') issues.push('Nick incerto: ' + readNick + ' → ' + res.nick + ' (confira)');
+      if (!res.nick) issues.push('Nick nÃ£o cadastrado: ' + readNick);
+      else if (res.how && res.how !== 'exato' && res.how !== 'aprendido') issues.push('Nick incerto: ' + readNick + ' â†’ ' + res.nick + ' (confira)');
 
       var kills = 6 + Math.floor(rng() * 20);
       var deaths = 2 + Math.floor(rng() * 12);
@@ -2461,7 +2461,7 @@
     var fields = {
       map: map, result: result, scoreFanatic: scoreFanatic, scoreEnemy: scoreEnemy,
       teamSize: teamSize, enemySize: enemySize, side: side, clanCrest: 'fanatic',
-      enemyCrest: 'adversário'
+      enemyCrest: 'adversÃ¡rio'
     };
 
     var legible = 0, total = 0;
@@ -2496,8 +2496,8 @@
     (a.players || []).forEach(function (p) {
       if (!p.matchedNick) return;
       pos++;
-      // Pontos da temporada: qualquer membro do clã (brasão) na partida.
-      // FG e giros: só quem tem TAG FNTC/FANATIC no nick e conta no site.
+      // Pontos da temporada: qualquer membro do clÃ£ (brasÃ£o) na partida.
+      // FG e giros: sÃ³ quem tem TAG FNTC/FANATIC no nick e conta no site.
       var noAccount = isDirectoryOnlyPlayer(p.matchedNick);
       p.tagMissing = !hasTag(p.matchedNick) || noAccount;
       var pts = win ? (((table.win || {})[size] || [])[pos - 1] || 0) : (table.lossPoint || 0);
@@ -2529,7 +2529,7 @@
       if (win) {
         var newWins = Math.max(0, (Number(cur.wins) || 0) + 1);
         ov.wins = newWins;
-        // A cada 25 vitórias: 1 giro na roleta (entregue ao dono no resgate).
+        // A cada 25 vitÃ³rias: 1 giro na roleta (entregue ao dono no resgate).
         if (newWins % 25 === 0 && w.tagged !== false) w.spinBonus = true;
       } else {
         ov.losses = Math.max(0, (Number(cur.losses) || 0) + 1);
@@ -2537,7 +2537,7 @@
       ov.kills = Math.max(0, (Number(cur.kills) || 0) + w.kills);
       ov.deaths = Math.max(0, (Number(cur.deaths) || 0) + w.deaths);
       ov.assists = Math.max(0, (Number(cur.assists) || 0) + w.assists);
-      // FG e giros de cada jogador vão para a conta dele (crédito por jogador, ver autoCreditOwnPrints).
+      // FG e giros de cada jogador vÃ£o para a conta dele (crÃ©dito por jogador, ver autoCreditOwnPrints).
       if (w.nick === (rec.owner || SELF_NICK) && rec.boost && rec.boost.gold) w.fg = round2(w.fg * 2);
       S.adminData.members[w.nick] = ov;
     });
@@ -2555,11 +2555,11 @@
     }).join(', ');
   }
 
-  /* ---------- Leitura local do print (OCR no próprio navegador) ---------- */
+  /* ---------- Leitura local do print (OCR no prÃ³prio navegador) ---------- */
   function loadTesseract(cb) {
     if (window.Tesseract) return cb(null);
     var existing = document.getElementById('tesseractScript');
-    function done() { cb(window.Tesseract ? null : new Error('OCR indisponível')); }
+    function done() { cb(window.Tesseract ? null : new Error('OCR indisponÃ­vel')); }
     if (existing) {
       existing.addEventListener('load', done);
       existing.addEventListener('error', done);
@@ -2589,7 +2589,7 @@
       if (err) return cb(null);
       var cur = findPrint(id);
       if (cur) { cur.stage = 'Lendo o print no navegador...'; save(); }
-      // Amplia e realça o contraste: o texto do placar é pequeno.
+      // Amplia e realÃ§a o contraste: o texto do placar Ã© pequeno.
       var prepared = image;
       try {
         var probe = new Image();
@@ -2663,8 +2663,8 @@
       var best = null;
       ws.forEach(function (w) {
         if (best) return;
-        if (!/[A-Za-zÀ-ÿ]{3,}/.test(w.text)) return;
-        var clean = w.text.replace(/[^A-Za-z0-9À-ÿ_.\[\]-]/g, '');
+        if (!/[A-Za-z\u00C0-\u00FF]{3,}/.test(w.text)) return;
+        var clean = w.text.replace(/[^A-Za-z0-9\u00C0-\u00FF_.\[\]-]/g, '');
         if (clean.length < 3) return;
         var res = resolveNick(clean, memberNicks, aliases);
         if (res.nick) best = { nick: res.nick, x: w.x, read: clean };
@@ -2704,7 +2704,7 @@
       if (!map && fullLower.indexOf(String(name).toLowerCase()) !== -1) map = name;
     });
     var result = null;
-    if (/vit[óo]ria/.test(fullLower)) {
+    if (/vit[Ã³o]ria/.test(fullLower)) {
       var winnerSide = /azul/.test(fullLower) ? 'right' : (/vermelh/.test(fullLower) ? 'left' : null);
       if (winnerSide) result = winnerSide === side ? 'win' : 'loss';
     }
@@ -2718,7 +2718,7 @@
   function startPrintAnalysis(id, apiImage) {
     var rec = findPrint(id);
     if (!rec) return;
-    var stages = ['Preparando imagem', 'Localizando o placar', 'Lendo nicks FANATIC', 'Cruzando brasões e TAGs', 'Extraindo estatísticas', 'Validando duplicidade'];
+    var stages = ['Preparando imagem', 'Localizando o placar', 'Lendo nicks FANATIC', 'Cruzando brasÃµes e TAGs', 'Extraindo estatÃ­sticas', 'Validando duplicidade'];
     var serverDone = !apiImage;
     var serverResult = null;
     if (!serverDone) {
@@ -2786,7 +2786,7 @@
   }
 
   /* Converte a leitura da IA (JSON do placar) no formato interno, aplicando
-     as mesmas regras de nicks, TAGs e referências aprendidas. */
+     as mesmas regras de nicks, TAGs e referÃªncias aprendidas. */
   function buildServerAnalysis(fields) {
     fields = fields || {};
     var memberNicks = clanMemberNicks();
@@ -2796,8 +2796,8 @@
       p = p || {};
       var readNick = String(p.nick || '').trim();
       var res = resolveNick(readNick, memberNicks, aliases);
-      if (readNick && !res.nick) issues.push('Nick não cadastrado: ' + readNick);
-      else if (res.how && res.how !== 'exato' && res.how !== 'aprendido') issues.push('Nick incerto: ' + readNick + ' → ' + res.nick + ' (confira)');
+      if (readNick && !res.nick) issues.push('Nick nÃ£o cadastrado: ' + readNick);
+      else if (res.how && res.how !== 'exato' && res.how !== 'aprendido') issues.push('Nick incerto: ' + readNick + ' â†’ ' + res.nick + ' (confira)');
       return {
         order: i + 1, readNick: readNick, matchedNick: res.nick, isFanatic: !!res.nick, teamPos: i + 1,
         kills: numOrNull(p.kills), deaths: numOrNull(p.deaths), assists: numOrNull(p.assists),
@@ -2814,10 +2814,10 @@
       teamSize: matched.length || numOrNull(fields.teamSize) || 0,
       enemySize: numOrNull(fields.enemySize) || 0,
       side: fields.side === 'left' || fields.side === 'right' ? fields.side : null,
-      clanCrest: 'fanatic', enemyCrest: 'adversário'
+      clanCrest: 'fanatic', enemyCrest: 'adversÃ¡rio'
     };
-    if (!f.map) issues.push('Mapa ilegível');
-    if (!f.result) issues.push('Resultado ilegível');
+    if (!f.map) issues.push('Mapa ilegÃ­vel');
+    if (!f.result) issues.push('Resultado ilegÃ­vel');
     if (!players.length) issues.push('Nenhum jogador FANATIC identificado');
     (fields.extraIssues || []).forEach(function (t) { issues.push(t); });
     var legible = 0, total = 0;
@@ -2838,14 +2838,14 @@
     unmarkLocalPrint(id);
     var rec = findPrint(id);
     if (!rec) return;
-    // Já decidido (ex.: duas chamadas ao mesmo tempo): não pontua duas vezes.
+    // JÃ¡ decidido (ex.: duas chamadas ao mesmo tempo): nÃ£o pontua duas vezes.
     if (rec.status !== 'processing') return;
     if (srv && srv.duplicate) {
       rec.progress = 100;
       rec.status = 'rejected';
       rec.reviewedAt = Date.now();
-      rec.rejectNote = 'Partida duplicada: esta imagem já foi enviada por outro membro.';
-      rec.statusNote = 'Recusada • duplicidade comprovada';
+      rec.rejectNote = 'Partida duplicada: esta imagem jÃ¡ foi enviada por outro membro.';
+      rec.statusNote = 'Recusada â€¢ duplicidade comprovada';
       adminLog('Print ' + String(rec.id).toUpperCase() + ' enviado por ' + (rec.owner || SELF_NICK) + ' recusado: ' + rec.rejectNote, 'WARN', 'gold');
       save();
       applyAdminData();
@@ -2860,7 +2860,7 @@
     }
     if (srv && srv.sig) rec.serverSig = srv.sig;
     if (!analysis) analysis = makePrintAnalysis(rec);
-    // Leitura local (OCR heurístico) nunca aprova sozinha: vai para conferência.
+    // Leitura local (OCR heurÃ­stico) nunca aprova sozinha: vai para conferÃªncia.
     if (analysis.source === 'ocr' && !(analysis.issues || []).length) {
       analysis.issues = ['Leitura local (OCR): confira o print antes de aprovar'];
     }
@@ -2868,9 +2868,9 @@
     rec.progress = 100;
     rec.seed = rec.seed;
 
-    // Antifraude: mesma imagem (assinatura) ou mesmo conteúdo lido de uma
-    // partida JÁ APROVADA = duplicada. Prints recusados/pendentes antigos
-    // (inclusive reenvios com correção) não bloqueiam o envio novo.
+    // Antifraude: mesma imagem (assinatura) ou mesmo conteÃºdo lido de uma
+    // partida JÃ APROVADA = duplicada. Prints recusados/pendentes antigos
+    // (inclusive reenvios com correÃ§Ã£o) nÃ£o bloqueiam o envio novo.
     var dup = (S.matchPrints || []).filter(function (m) {
       if (m.id === rec.id || m.status !== 'approved') return false;
       if (rec.imageSig && m.imageSig && m.imageSig === rec.imageSig) return true;
@@ -2880,21 +2880,21 @@
     if (dup) {
       rec.status = 'rejected';
       rec.reviewedAt = Date.now();
-      rec.rejectNote = 'Partida duplicada: já registrada no print ' + String(dup.id).toUpperCase() + '.';
-      rec.statusNote = 'Recusada • duplicidade comprovada';
+      rec.rejectNote = 'Partida duplicada: jÃ¡ registrada no print ' + String(dup.id).toUpperCase() + '.';
+      rec.statusNote = 'Recusada â€¢ duplicidade comprovada';
     } else if (analysis.issues.length || analysis.confidence < 60) {
       rec.status = 'pending';
-      rec.statusNote = analysis.issues[0] || 'Leitura inconclusiva • conferência do ADM';
+      rec.statusNote = analysis.issues[0] || 'Leitura inconclusiva â€¢ conferÃªncia do ADM';
     } else {
       applyPrintAwards(rec);
       if (!(rec.awards || []).length) {
         rec.status = 'pending';
-        rec.statusNote = 'Nenhum jogador FANATIC reconhecido • aguarda o ADM';
+        rec.statusNote = 'Nenhum jogador FANATIC reconhecido â€¢ aguarda o ADM';
       } else {
         rec.status = 'approved';
         rec.statusNote = 'Aprovada automaticamente';
         rec.autoPending = true;
-        // O envio novo substitui cópias pendentes antigas do mesmo envio/dono.
+        // O envio novo substitui cÃ³pias pendentes antigas do mesmo envio/dono.
         S.matchPrints = (S.matchPrints || []).filter(function (m) {
           if (m.id === rec.id || m.status !== 'pending') return true;
           if ((m.owner || '') !== (rec.owner || '')) return true;
@@ -2911,21 +2911,21 @@
     }
     var ownerLog = rec.owner || SELF_NICK;
     if (rec.status === 'approved') {
-      adminLog('Partida ' + String(rec.id).toUpperCase() + ' enviada por ' + ownerLog + ' aprovada' + (rec.autoPending ? ' automaticamente' : ' pelo ADM') + '. Pontos: ' + (printAwardsLogText(rec) || 'sem jogadores') + (rec.fgAmount > 0 ? ' • FG liberado: ' + fmt(rec.fgAmount) : '') + '.', 'GOLD', 'gold');
+      adminLog('Partida ' + String(rec.id).toUpperCase() + ' enviada por ' + ownerLog + ' aprovada' + (rec.autoPending ? ' automaticamente' : ' pelo ADM') + '. Pontos: ' + (printAwardsLogText(rec) || 'sem jogadores') + (rec.fgAmount > 0 ? ' â€¢ FG liberado: ' + fmt(rec.fgAmount) : '') + '.', 'GOLD', 'gold');
     } else if (rec.status === 'rejected') {
-      adminLog('Partida ' + String(rec.id).toUpperCase() + ' enviada por ' + ownerLog + ' recusada: ' + (rec.rejectNote || 'não aceita') + '.', 'WARN', 'gold');
+      adminLog('Partida ' + String(rec.id).toUpperCase() + ' enviada por ' + ownerLog + ' recusada: ' + (rec.rejectNote || 'nÃ£o aceita') + '.', 'WARN', 'gold');
     } else {
-      adminLog('Print ' + String(rec.id).toUpperCase() + ' enviado por ' + ownerLog + ' aguardando conferência do ADM (' + (rec.statusNote || 'leitura inconclusiva') + ').', 'INFO', 'neon');
+      adminLog('Print ' + String(rec.id).toUpperCase() + ' enviado por ' + ownerLog + ' aguardando conferÃªncia do ADM (' + (rec.statusNote || 'leitura inconclusiva') + ').', 'INFO', 'neon');
     }
     save();
     applyAdminData();
     refresh();
     if (rec.status === 'approved') {
-      toast('Partida aprovada automaticamente!', analysis.players.filter(function (p) { return p.matchedNick; }).length + ' jogador(es) pontuaram' + (rec.fgAmount > 0 ? ' • +' + fmt(rec.fgAmount) + ' FG liberados para resgate' : '') + '.', 'gold');
+      toast('Partida aprovada automaticamente!', analysis.players.filter(function (p) { return p.matchedNick; }).length + ' jogador(es) pontuaram' + (rec.fgAmount > 0 ? ' â€¢ +' + fmt(rec.fgAmount) + ' FG liberados para resgate' : '') + '.', 'gold');
     } else if (rec.status === 'rejected') {
       toast('Print recusado', rec.rejectNote, 'muted');
     } else {
-      toast('Print enviado para conferência', 'O ADM vai revisar os dados inconclusivos. A imagem foi preservada.', 'muted');
+      toast('Print enviado para conferÃªncia', 'O ADM vai revisar os dados inconclusivos. A imagem foi preservada.', 'muted');
     }
     releasePrintQueue();
   }
@@ -2964,16 +2964,16 @@
       if (info.apiImage) pqPut({ id: rec.id, image: info.apiImage, at: rec.at });
       created.push({ id: rec.id, image: info.apiImage });
     });
-    adminLog(SELF_NICK + ' enviou ' + infos.length + ' print' + (infos.length > 1 ? 's' : '') + ' de partida para ' + (infos.length > 1 ? 'análise' : 'a análise') + '.', 'INFO', 'neon');
+    adminLog(SELF_NICK + ' enviou ' + infos.length + ' print' + (infos.length > 1 ? 's' : '') + ' de partida para ' + (infos.length > 1 ? 'anÃ¡lise' : 'a anÃ¡lise') + '.', 'INFO', 'neon');
     save();
     closeModal();
     refresh();
-    toast(infos.length > 1 ? 'Prints recebidos!' : 'Print recebido!', infos.length + ' imagem(ns) na fila de leitura em segundo plano. Você pode continuar usando o site.', 'neon');
+    toast(infos.length > 1 ? 'Prints recebidos!' : 'Print recebido!', infos.length + ' imagem(ns) na fila de leitura em segundo plano. VocÃª pode continuar usando o site.', 'neon');
     created.forEach(function (c) { printQueue.push(c); });
     pumpPrintQueue();
   }
 
-  /* Mantém a lista compartilhada leve: prints pendentes nunca saem; os já decididos mais antigos saem primeiro. */
+  /* MantÃ©m a lista compartilhada leve: prints pendentes nunca saem; os jÃ¡ decididos mais antigos saem primeiro. */
   function trimPrintList() {
     var list = S.matchPrints || [];
     while (list.length > 60) {
@@ -2986,7 +2986,7 @@
     }
   }
 
-  /* ---------- Fila local de análise (persistida no navegador) ---------- */
+  /* ---------- Fila local de anÃ¡lise (persistida no navegador) ---------- */
   var LOCAL_PRINT_IDS_KEY = 'fanaticArenaV2.localPrintIds';
 
   function localPrintIds() {
@@ -3020,7 +3020,7 @@
     printQueueBusy = true;
     var job = printQueue.shift();
     printCurrentId = job.id;
-    // O card lateral acompanha o print que está sendo analisado.
+    // O card lateral acompanha o print que estÃ¡ sendo analisado.
     try { renderRight(); } catch (eCard) { }
     startPrintAnalysis(job.id, job.image);
   }
@@ -3030,9 +3030,9 @@
     pumpPrintQueue();
   }
 
-  /* Retoma a fila depois de recarregar a página: os prints em análise são
-     reenfileirados com a imagem guardada no IndexedDB. Só marca como
-     interrompido quando a imagem não existe mais neste navegador. */
+  /* Retoma a fila depois de recarregar a pÃ¡gina: os prints em anÃ¡lise sÃ£o
+     reenfileirados com a imagem guardada no IndexedDB. SÃ³ marca como
+     interrompido quando a imagem nÃ£o existe mais neste navegador. */
   function resumePrintQueue() {
     if (printQueueResumed || !isLoggedIn()) return;
     printQueueResumed = true;
@@ -3059,7 +3059,7 @@
         } else if (localIds.indexOf(m.id) !== -1) {
           m.status = 'pending';
           m.progress = 100;
-          m.statusNote = 'Análise interrompida ao recarregar • confira ou reenvie';
+          m.statusNote = 'AnÃ¡lise interrompida ao recarregar â€¢ confira ou reenvie';
           unmarkLocalPrint(m.id);
           changed = true;
         }
@@ -3117,9 +3117,9 @@
     toast('FG resgatado!', '+' + fmt(total) + ' FG de ' + count + ' partida(s) creditados no seu saldo.', 'gold');
   }
 
-  /* ---------- Revisão do ADM ---------- */
-  /* Exclui um envio do histórico. Depois disso a mesma foto pode ser
-     enviada de novo (a assinatura local e a do banco são liberadas). */
+  /* ---------- RevisÃ£o do ADM ---------- */
+  /* Exclui um envio do histÃ³rico. Depois disso a mesma foto pode ser
+     enviada de novo (a assinatura local e a do banco sÃ£o liberadas). */
   function revertPrintAwards(m) {
     if (!m || !m.awards || !m.awards.length) return;
     var win = m.analysis && m.analysis.fields && m.analysis.fields.result === 'win';
@@ -3139,7 +3139,7 @@
     (m.awards || []).forEach(function (w) { if (w.nick === SELF_NICK) mineFg += (Number(w.fg) || 0); });
     if (m.credited && m.credited[SELF_NICK] && mineFg > 0) {
       S.fg = Math.max(0, round2(S.fg - mineFg));
-      addLedger('sistema', 'Estorno do FG da partida excluída/desfeita', -mineFg, 'fg');
+      addLedger('sistema', 'Estorno do FG da partida excluÃ­da/desfeita', -mineFg, 'fg');
     }
     m.credited = {};
     m.awards = [];
@@ -3154,11 +3154,11 @@
     if (!m) return;
     confirmModal({
       title: 'Excluir este envio?',
-      eyebrow: 'Painel ADM • ' + String(m.id).toUpperCase(),
+      eyebrow: 'Painel ADM â€¢ ' + String(m.id).toUpperCase(),
       icon: 'trash',
       tone: 'gold',
       confirmLabel: 'Excluir print',
-      body: '<p>O print sai do histórico' + (m.status === 'approved' ? ' (os pontos e o FG já creditados <strong>não</strong> são removidos automaticamente — use "Desfazer" antes se quiser estornar)' : '') + '.</p>' +
+      body: '<p>O print sai do histÃ³rico' + (m.status === 'approved' ? ' (os pontos e o FG jÃ¡ creditados <strong>nÃ£o</strong> sÃ£o removidos automaticamente â€” use "Desfazer" antes se quiser estornar)' : '') + '.</p>' +
         '<p class="txt-sm muted">Depois disso a mesma foto pode ser enviada novamente.</p>',
       onConfirm: function () {
         if (m.status === 'approved') revertPrintAwards(m);
@@ -3169,7 +3169,7 @@
         save();
         applyAdminData();
         refresh();
-        toast('Print excluído', 'A foto pode ser enviada novamente.', 'muted');
+        toast('Print excluÃ­do', 'A foto pode ser enviada novamente.', 'muted');
       }
     });
   }
@@ -3179,7 +3179,7 @@
     var tbody = document.getElementById('printPlayersBody');
     if (!tbody) return;
     var idx = tbody.querySelectorAll('[data-print-player]').length;
-    var opts = '<option value="">Adversário / não FANATIC</option>' + D.members.map(function (mm) {
+    var opts = '<option value="">AdversÃ¡rio / nÃ£o FANATIC</option>' + D.members.map(function (mm) {
       return '<option value="' + esc(mm.nick) + '">' + esc(mm.nick) + '</option>';
     }).join('');
     var tr = document.createElement('tr');
@@ -3200,7 +3200,7 @@
     var f = a.fields || {};
     var pending = m.status === 'pending';
     var memberOpts = function (sel) {
-      return '<option value="">Adversário / não FANATIC</option>' + D.members.map(function (mm) {
+      return '<option value="">AdversÃ¡rio / nÃ£o FANATIC</option>' + D.members.map(function (mm) {
         return '<option value="' + esc(mm.nick) + '"' + (sel === mm.nick ? ' selected' : '') + '>' + esc(mm.nick) + '</option>';
       }).join('');
     };
@@ -3208,7 +3208,7 @@
       return '<tr data-print-player data-read-nick="' + esc(p.readNick || '') + '">' +
         '<td>' + (i + 1) + '</td>' +
         '<td><select class="select" name="nick-' + i + '"' + (pending ? '' : ' disabled') + '>' + memberOpts(p.matchedNick) + '</select>' +
-          '<div class="txt-xs muted" style="margin-top:3px">Lido: ' + esc(p.readNick || 'null') + (p.patente ? ' • ' + esc(p.patente) : '') + '</div></td>' +
+          '<div class="txt-xs muted" style="margin-top:3px">Lido: ' + esc(p.readNick || 'null') + (p.patente ? ' â€¢ ' + esc(p.patente) : '') + '</div></td>' +
         '<td><input class="input" name="kills-' + i + '" type="number" min="0" step="1" style="width:70px" value="' + (p.kills != null ? p.kills : '') + '"' + (pending ? '' : ' disabled') + '></td>' +
         '<td><input class="input" name="deaths-' + i + '" type="number" min="0" step="1" style="width:70px" value="' + (p.deaths != null ? p.deaths : '') + '"' + (pending ? '' : ' disabled') + '></td>' +
         '<td><input class="input" name="assists-' + i + '" type="number" min="0" step="1" style="width:70px" value="' + (p.assists != null ? p.assists : '') + '"' + (pending ? '' : ' disabled') + '></td>' +
@@ -3222,25 +3222,25 @@
     var foot = pending
       ? '<button class="btn btn--secondary" type="button" data-action="close-modal">Cancelar</button>' +
         '<button class="btn btn--ghost" type="button" data-action="reject-print" data-id="' + esc(m.id) + '">' + icon('x-circle') + 'Recusar</button>' +
-        '<button class="btn btn--primary" type="submit">' + icon('check-circle') + 'Aprovar partida</button>'
+        '<button class="btn btn--primary" type="submit" form="adminPrintForm">' + icon('check-circle') + 'Aprovar partida</button>'
       : '<button class="btn btn--secondary" type="button" data-action="close-modal">Fechar</button>';
 
     openModal({
       title: 'Conferir print',
-      eyebrow: 'Painel ADM • Partida ' + esc(String(m.id).toUpperCase()) + ' • ' + esc(m.status === 'pending' ? 'Pendente' : m.status),
+      eyebrow: 'Painel ADM â€¢ Partida ' + esc(String(m.id).toUpperCase()) + ' â€¢ ' + esc(m.status === 'pending' ? 'Pendente' : m.status),
       icon: 'scan',
       size: 'lg',
       body:
-        '<div class="print-preview" style="margin-bottom:12px"><img src="' + (m.preview || m.thumb) + '" alt="Print enviado pelo membro">' +
-          '<div class="print-preview__bar"><span>' + esc(m.fileName || 'print.png') + ' • ' + (m.imgW || '?') + '×' + (m.imgH || '?') + '</span><span>' + esc(m.statusNote || '') + '</span></div>' +
+        '<div class="print-preview print-zoom" style="margin-bottom:12px"><img src="' + (m.preview || m.thumb || m.image) + '" alt="Print enviado pelo membro" data-zoom-src="' + (m.preview || m.image || m.thumb) + '"><span class="print-zoom__hint">' + icon('zoom-in') + ' Passe o mouse para ampliar</span>' +
+          '<div class="print-preview__bar"><span>' + esc(m.fileName || 'print.png') + ' â€¢ ' + (m.imgW || '?') + 'Ã—' + (m.imgH || '?') + '</span><span>' + esc(m.statusNote || '') + '</span></div>' +
         '</div>' +
         '<form id="adminPrintForm" data-admin-form="printreview" data-id="' + esc(m.id) + '" novalidate>' +
           '<div class="form-grid">' +
             adminField('Mapa', '<input class="input" name="map" type="text" maxlength="40" value="' + esc(f.map || '') + '"' + (pending ? '' : ' disabled') + '>', { id: 'prMap' }) +
-            adminField('Resultado FANATIC', '<select class="select" name="result"' + (pending ? '' : ' disabled') + '><option value="">Não identificado</option><option value="win"' + (f.result === 'win' ? ' selected' : '') + '>Vitória</option><option value="loss"' + (f.result === 'loss' ? ' selected' : '') + '>Derrota</option></select>') +
+            adminField('Resultado FANATIC', '<select class="select" name="result"' + (pending ? '' : ' disabled') + '><option value="">NÃ£o identificado</option><option value="win"' + (f.result === 'win' ? ' selected' : '') + '>VitÃ³ria</option><option value="loss"' + (f.result === 'loss' ? ' selected' : '') + '>Derrota</option></select>') +
             adminField('Placar FANATIC', '<input class="input" name="scoreFanatic" type="number" min="0" step="1" value="' + (f.scoreFanatic != null ? f.scoreFanatic : '') + '"' + (pending ? '' : ' disabled') + '>') +
-            adminField('Placar adversário', '<input class="input" name="scoreEnemy" type="number" min="0" step="1" value="' + (f.scoreEnemy != null ? f.scoreEnemy : '') + '"' + (pending ? '' : ' disabled') + '>') +
-            adminField('Lado da FANATIC', '<select class="select" name="side"' + (pending ? '' : ' disabled') + '><option value="">Não identificado</option><option value="left"' + (f.side === 'left' ? ' selected' : '') + '>Esquerda</option><option value="right"' + (f.side === 'right' ? ' selected' : '') + '>Direita</option></select>') +
+            adminField('Placar adversÃ¡rio', '<input class="input" name="scoreEnemy" type="number" min="0" step="1" value="' + (f.scoreEnemy != null ? f.scoreEnemy : '') + '"' + (pending ? '' : ' disabled') + '>') +
+            adminField('Lado da FANATIC', '<select class="select" name="side"' + (pending ? '' : ' disabled') + '><option value="">NÃ£o identificado</option><option value="left"' + (f.side === 'left' ? ' selected' : '') + '>Esquerda</option><option value="right"' + (f.side === 'right' ? ' selected' : '') + '>Direita</option></select>') +
             adminField('Jogadores por equipe', '<input class="input" name="teamSize" type="number" min="1" max="8" step="1" value="' + (f.teamSize != null ? f.teamSize : '') + '"' + (pending ? '' : ' disabled') + '>') +
           '</div>' +
           issues +
@@ -3249,9 +3249,9 @@
             '<thead><tr><th>#</th><th>Nick FANATIC</th><th>K</th><th>D</th><th>A</th></tr></thead>' +
             '<tbody id="printPlayersBody">' + rows + '</tbody>' +
           '</table></div>' +
-          (pending ? '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn btn--ghost btn--sm" data-action="add-print-player">+ Adicionar jogador</button><span class="txt-xs muted">Use se a IA não detectou algum nick.</span></div>' : '') +
+          (pending ? '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn btn--ghost btn--sm" data-action="add-print-player">+ Adicionar jogador</button><span class="txt-xs muted">Use se a IA nÃ£o detectou algum nick.</span></div>' : '') +
           '</div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Ao aprovar, os pontos usam a <strong>tabela salva no envio</strong> (preservando regras antigas) e o FG fica disponível para resgate dentro do prazo. Corrigir um nick alimenta a base de aprendizado.</span></div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Ao aprovar, os pontos usam a <strong>tabela salva no envio</strong> (preservando regras antigas) e o FG fica disponÃ­vel para resgate dentro do prazo. Corrigir um nick alimenta a base de aprendizado.</span></div>' +
         '</form>',
       foot: foot
     });
@@ -3313,12 +3313,12 @@
     m.statusNote = 'Aprovada pelo ADM';
     m.review = { by: 'Master', at: Date.now() };
     applyPrintAwards(m);
-    adminLog('Partida ' + String(m.id).toUpperCase() + ' enviada por ' + (m.owner || SELF_NICK) + ' aprovada pelo ADM. Pontos: ' + (printAwardsLogText(m) || 'sem jogadores') + (m.fgAmount > 0 ? ' • FG liberado: ' + fmt(m.fgAmount) : '') + '.', 'GOLD', 'gold');
+    adminLog('Partida ' + String(m.id).toUpperCase() + ' enviada por ' + (m.owner || SELF_NICK) + ' aprovada pelo ADM. Pontos: ' + (printAwardsLogText(m) || 'sem jogadores') + (m.fgAmount > 0 ? ' â€¢ FG liberado: ' + fmt(m.fgAmount) : '') + '.', 'GOLD', 'gold');
     save();
     closeModal();
     applyAdminData();
     refresh();
-    toast('Partida aprovada!', fanaticCount + ' jogador(es) pontuaram' + (m.fgAmount > 0 ? ' • +' + fmt(m.fgAmount) + ' FG liberados' : '') + '.', 'gold');
+    toast('Partida aprovada!', fanaticCount + ' jogador(es) pontuaram' + (m.fgAmount > 0 ? ' â€¢ +' + fmt(m.fgAmount) + ' FG liberados' : '') + '.', 'gold');
   }
 
   function askRejectPrint(id) {
@@ -3326,12 +3326,12 @@
     if (!m) return;
     openModal({
       title: 'Recusar print',
-      eyebrow: 'Painel ADM • ' + esc(String(m.id).toUpperCase()),
+      eyebrow: 'Painel ADM â€¢ ' + esc(String(m.id).toUpperCase()),
       icon: 'x-circle',
       body:
         '<form id="adminRejectPrintForm" data-admin-form="rejectprint" data-id="' + esc(m.id) + '" novalidate>' +
-          adminField('Motivo da recusa', '<textarea class="textarea" name="reason" maxlength="160" placeholder="Ex.: placar ilegível, jogador fora do cadastro, imagem de outra partida..." required></textarea>', { full: true }) +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>A imagem é preservada e o membro pode enviar um novo print. Nenhum ponto ou FG é creditado.</span></div>' +
+          adminField('Motivo da recusa', '<textarea class="textarea" name="reason" maxlength="160" placeholder="Ex.: placar ilegÃ­vel, jogador fora do cadastro, imagem de outra partida..." required></textarea>', { full: true }) +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>A imagem Ã© preservada e o membro pode enviar um novo print. Nenhum ponto ou FG Ã© creditado.</span></div>' +
           adminFormFoot('Recusar partida', 'x-circle') +
         '</form>'
     });
@@ -3346,7 +3346,7 @@
     m.statusNote = 'Recusada pelo ADM';
     m.reviewedAt = Date.now();
     m.review = { by: 'Master', at: Date.now() };
-    adminLog('Partida ' + String(m.id).toUpperCase() + ' enviada por ' + (m.owner || SELF_NICK) + ' recusada pelo ADM: ' + (m.rejectNote || 'não aceita') + '.', 'WARN', 'gold');
+    adminLog('Partida ' + String(m.id).toUpperCase() + ' enviada por ' + (m.owner || SELF_NICK) + ' recusada pelo ADM: ' + (m.rejectNote || 'nÃ£o aceita') + '.', 'WARN', 'gold');
     save();
     closeModal();
     applyAdminData();
@@ -3358,14 +3358,14 @@
     var m = findPrint(id);
     if (!m || m.status !== 'approved') return;
     confirmModal({
-      title: 'Desfazer aprovação?',
-      eyebrow: 'Painel ADM • ' + String(m.id).toUpperCase(),
+      title: 'Desfazer aprovaÃ§Ã£o?',
+      eyebrow: 'Painel ADM â€¢ ' + String(m.id).toUpperCase(),
       icon: 'rotate-ccw',
       tone: 'gold',
-      confirmLabel: 'Desfazer aprovação',
-      body: '<p>Os pontos, vitórias/derrotas e estatísticas creditados por esta partida serão removidos de todos os jogadores.</p>' +
-        (m.fgAmount > 0 ? '<p>O FG creditado (<strong>' + fmt(m.fgAmount) + ' FG</strong>) será estornado do seu saldo.</p>' : '') +
-        '<p class="txt-sm muted">O print continua no histórico como recusado, servindo de referência.</p>',
+      confirmLabel: 'Desfazer aprovaÃ§Ã£o',
+      body: '<p>Os pontos, vitÃ³rias/derrotas e estatÃ­sticas creditados por esta partida serÃ£o removidos de todos os jogadores.</p>' +
+        (m.fgAmount > 0 ? '<p>O FG creditado (<strong>' + fmt(m.fgAmount) + ' FG</strong>) serÃ¡ estornado do seu saldo.</p>' : '') +
+        '<p class="txt-sm muted">O print continua no histÃ³rico como recusado, servindo de referÃªncia.</p>',
       onConfirm: function () {
         var win = m.analysis && m.analysis.fields && m.analysis.fields.result === 'win';
         var credited = !!(m.fgCredited || m.fgClaimed);
@@ -3394,36 +3394,36 @@
         m.fgClaimed = false;
         m.fgCredited = false;
         m.status = 'rejected';
-        m.rejectNote = 'Aprovação desfeita pelo ADM';
-        m.statusNote = 'Aprovação desfeita';
-        adminLog('Partida ' + String(m.id).toUpperCase() + ' enviada por ' + (m.owner || SELF_NICK) + ': aprovação desfeita pelo ADM (pontos e FG estornados).', 'WARN', 'gold');
+        m.rejectNote = 'AprovaÃ§Ã£o desfeita pelo ADM';
+        m.statusNote = 'AprovaÃ§Ã£o desfeita';
+        adminLog('Partida ' + String(m.id).toUpperCase() + ' enviada por ' + (m.owner || SELF_NICK) + ': aprovaÃ§Ã£o desfeita pelo ADM (pontos e FG estornados).', 'WARN', 'gold');
         save();
         applyAdminData();
         refresh();
-        toast('Aprovação desfeita', 'Pontos, estatísticas e FG da partida foram removidos.', 'muted');
+        toast('AprovaÃ§Ã£o desfeita', 'Pontos, estatÃ­sticas e FG da partida foram removidos.', 'muted');
       }
     });
   }
 
-  /* Aprovação rápida pela lista do ADM (usa os nicks já reconhecidos). */
+  /* AprovaÃ§Ã£o rÃ¡pida pela lista do ADM (usa os nicks jÃ¡ reconhecidos). */
   function approvePrintQuick(id) {
     var m = findPrint(id);
     if (!m || m.status !== 'pending') return;
     var matched = ((m.analysis && m.analysis.players) || []).filter(function (p) { return p.matchedNick; }).length;
     if (!matched) {
       openPrintReviewModal(id);
-      toast('Corrija os nicks primeiro', 'Nenhum jogador FANATIC foi reconhecido. Abra a conferência e selecione os membros.', 'gold');
+      toast('Corrija os nicks primeiro', 'Nenhum jogador FANATIC foi reconhecido. Abra a conferÃªncia e selecione os membros.', 'gold');
       return;
     }
     m.status = 'approved';
     m.statusNote = 'Aprovada pelo ADM';
     m.review = { by: 'Master', at: Date.now() };
     applyPrintAwards(m);
-    adminLog('Partida ' + String(m.id).toUpperCase() + ' enviada por ' + (m.owner || SELF_NICK) + ' aprovada pelo ADM. Pontos: ' + (printAwardsLogText(m) || 'sem jogadores') + (m.fgAmount > 0 ? ' • FG liberado: ' + fmt(m.fgAmount) : '') + '.', 'GOLD', 'gold');
+    adminLog('Partida ' + String(m.id).toUpperCase() + ' enviada por ' + (m.owner || SELF_NICK) + ' aprovada pelo ADM. Pontos: ' + (printAwardsLogText(m) || 'sem jogadores') + (m.fgAmount > 0 ? ' â€¢ FG liberado: ' + fmt(m.fgAmount) : '') + '.', 'GOLD', 'gold');
     save();
     applyAdminData();
     refresh();
-    toast('Partida aprovada!', matched + ' jogador(es) pontuaram' + (m.fgAmount > 0 ? ' • +' + fmt(m.fgAmount) + ' FG liberados' : '') + '.', 'gold');
+    toast('Partida aprovada!', matched + ' jogador(es) pontuaram' + (m.fgAmount > 0 ? ' â€¢ +' + fmt(m.fgAmount) + ' FG liberados' : '') + '.', 'gold');
   }
 
   function resetLearning() {
@@ -3432,7 +3432,7 @@
       eyebrow: 'Base de aprendizado',
       icon: 'cpu',
       confirmLabel: 'Limpar apelidos',
-      body: '<p>Os apelidos de nick corrigidos pelo ADM serão esquecidos. As partidas verificadas continuam intactas.</p>',
+      body: '<p>Os apelidos de nick corrigidos pelo ADM serÃ£o esquecidos. As partidas verificadas continuam intactas.</p>',
       onConfirm: function () {
         S.learning = { nickAliases: {} };
         save();
@@ -3444,7 +3444,7 @@
   }
 
   /* ==========================================================================
-     AÇÕES — LOJA
+     AÃ‡Ã•ES â€” LOJA
      ========================================================================== */
   function buyProduct(id) {
     if (!requireLogin('comprar na Loja')) return;
@@ -3453,16 +3453,16 @@
     var owned = !p.consumable && S.ownedItems.indexOf(p.id) !== -1;
     if (owned) return;
     if (p.effect === 'points-double' && H.pointsActive(S)) {
-      toast('Pontos em Dobro já está ativo', 'Aproveite o multiplicador 2x de pontos enquanto o tempo não expira.', 'muted');
+      toast('Pontos em Dobro jÃ¡ estÃ¡ ativo', 'Aproveite o multiplicador 2x de pontos enquanto o tempo nÃ£o expira.', 'muted');
       return;
     }
     if (p.effect === 'fg-double' && H.goldActive(S)) {
-      toast('FG em Dobro já está ativo', 'Aproveite o multiplicador 2x de FG enquanto o tempo não expira.', 'muted');
+      toast('FG em Dobro jÃ¡ estÃ¡ ativo', 'Aproveite o multiplicador 2x de FG enquanto o tempo nÃ£o expira.', 'muted');
       return;
     }
     var balance = round2(S.fg);
     if (balance < p.price) {
-      toast('Saldo insuficiente em FG', 'Você precisa de ' + fmt(round2(p.price - balance)) + ' FG a mais para comprar "' + p.name + '".', 'gold');
+      toast('Saldo insuficiente em FG', 'VocÃª precisa de ' + fmt(round2(p.price - balance)) + ' FG a mais para comprar "' + p.name + '".', 'gold');
       return;
     }
     var after = round2(balance - p.price);
@@ -3472,17 +3472,17 @@
     var isCash = p.category === 'pbcash';
     var effectNote = manual
       ? (isCash
-        ? 'Entrega manual pelo ADM: informe sua chave PIX. O PIX do prêmio será enviado pelo Painel ADM e aparecerá em "Meus prêmios".'
-        : 'Entrega manual pelo ADM: a KEY REETFPS será enviada pelo Painel ADM e aparecerá em "Meus prêmios".')
+        ? 'Entrega manual pelo ADM: informe sua chave PIX. O PIX do prÃªmio serÃ¡ enviado pelo Painel ADM e aparecerÃ¡ em "Meus prÃªmios".'
+        : 'Entrega manual pelo ADM: a KEY REETFPS serÃ¡ enviada pelo Painel ADM e aparecerÃ¡ em "Meus prÃªmios".')
       : p.effect === 'points-double'
         ? 'Ativa o multiplicador de pontos da temporada por 24 horas. Pode ser comprado novamente quando expirar.'
         : p.effect === 'fg-double'
           ? 'Ativa o multiplicador de FG por 24 horas. Pode ser comprado novamente quando expirar.'
           : p.effect === 'spin'
-            ? 'Entrega 1 giro bônus na roleta na hora, usado antes do saldo em FG.'
+            ? 'Entrega 1 giro bÃ´nus na roleta na hora, usado antes do saldo em FG.'
             : p.consumable
-              ? 'Item consumível: a entrega é imediata e pode ser comprado novamente quando quiser.'
-              : 'Item permanente: ficará disponível em "Meus itens".';
+              ? 'Item consumÃ­vel: a entrega Ã© imediata e pode ser comprado novamente quando quiser.'
+              : 'Item permanente: ficarÃ¡ disponÃ­vel em "Meus itens".';
 
     if (manual) {
       openModal({
@@ -3497,12 +3497,12 @@
               '<div><div class="fw-700" style="font-size:14px">' + esc(p.name) + '</div><div class="txt-sm muted">' + esc(p.catLabel) + '</div></div>' +
             '</div>' +
             '<div class="kv-list">' +
-              '<div class="kv-row"><span>Preço</span><span class="gold">' + fmt(p.price) + ' FG</span></div>' +
+              '<div class="kv-row"><span>PreÃ§o</span><span class="gold">' + fmt(p.price) + ' FG</span></div>' +
               '<div class="kv-row"><span>Saldo atual</span><span>' + curHtml + '</span></div>' +
-              '<div class="kv-row kv-row--total"><span>Saldo após a compra</span><span>' + afterHtml + '</span></div>' +
+              '<div class="kv-row kv-row--total"><span>Saldo apÃ³s a compra</span><span>' + afterHtml + '</span></div>' +
             '</div>' +
             (isCash
-              ? adminField('Chave PIX para recebimento', '<input class="input" name="pixKey" type="text" maxlength="160" required autocomplete="off" placeholder="CPF, celular, e-mail ou chave aleatória">', { full: true })
+              ? adminField('Chave PIX para recebimento', '<input class="input" name="pixKey" type="text" maxlength="160" required autocomplete="off" placeholder="CPF, celular, e-mail ou chave aleatÃ³ria">', { full: true })
               : '') +
             '<div class="notice" style="margin-top:10px">' + icon('info') + '<span>' + effectNote + '</span></div>' +
             adminFormFoot(isCash ? 'Comprar PB Cash' : 'Comprar REETFPS', 'cart') +
@@ -3523,9 +3523,9 @@
           '<div><div class="fw-700" style="font-size:14px">' + esc(p.name) + '</div><div class="txt-sm muted">' + esc(p.catLabel) + '</div></div>' +
         '</div>' +
         '<div class="kv-list">' +
-          '<div class="kv-row"><span>Preço</span><span class="gold">' + fmt(p.price) + ' FG</span></div>' +
+          '<div class="kv-row"><span>PreÃ§o</span><span class="gold">' + fmt(p.price) + ' FG</span></div>' +
           '<div class="kv-row"><span>Saldo atual</span><span>' + curHtml + '</span></div>' +
-          '<div class="kv-row kv-row--total"><span>Saldo após a compra</span><span>' + afterHtml + '</span></div>' +
+          '<div class="kv-row kv-row--total"><span>Saldo apÃ³s a compra</span><span>' + afterHtml + '</span></div>' +
         '</div>' +
         '<p class="txt-sm muted" style="margin-top:10px">' + effectNote + '</p>',
       onConfirm: function () {
@@ -3535,7 +3535,7 @@
         var delivered = '';
         if (p.effect === 'spin') {
           S.bonusSpins = Math.round(Number(S.bonusSpins) || 0) + 1;
-          extra = ' Você recebeu 1 giro bônus na roleta.';
+          extra = ' VocÃª recebeu 1 giro bÃ´nus na roleta.';
           delivered = '+1 giro na Roleta';
         } else if (p.effect === 'fg-double') {
           S.goldDoubleUntil = Date.now() + 24 * HOUR;
@@ -3543,20 +3543,20 @@
           delivered = 'FG em Dobro ativado';
         } else if (p.effect === 'points-double') {
           S.pointsDoubleUntil = Date.now() + 24 * HOUR;
-          extra = ' Seus pontos em partidas serão dobrados pelas próximas 24 horas.';
+          extra = ' Seus pontos em partidas serÃ£o dobrados pelas prÃ³ximas 24 horas.';
           delivered = 'Pontos em Dobro ativado';
         } else {
           if (S.ownedItems.indexOf(p.id) === -1) S.ownedItems.push(p.id);
-          extra = ' Entrega imediata: o item já está na sua conta' + (p.consumable ? '' : ' e em "Meus itens"') + '.';
+          extra = ' Entrega imediata: o item jÃ¡ estÃ¡ na sua conta' + (p.consumable ? '' : ' e em "Meus itens"') + '.';
           delivered = 'Entregue na hora';
         }
         S.storeSales += 1;
-        addLedger('loja', 'Entrega automática: ' + p.name + (delivered ? ' (' + delivered + ')' : ''), 0, 'fg');
+        addLedger('loja', 'Entrega automÃ¡tica: ' + p.name + (delivered ? ' (' + delivered + ')' : ''), 0, 'fg');
         adminLog(SELF_NICK + ' comprou ' + p.name + ' por ' + fmt(p.price) + ' FG (entrega imediata).', 'GOLD', 'gold');
         save();
         closeModal();
         refresh();
-        toast('Compra realizada!', p.name + ' •' + extra, 'gold');
+        toast('Compra realizada!', p.name + ' â€¢' + extra, 'gold');
       }
     });
   }
@@ -3570,12 +3570,12 @@
     var fd = new FormData(form);
     var pixKey = String(fd.get('pixKey') || '').trim().slice(0, 160);
     if (p.category === 'pbcash' && !pixKey) {
-      toast('Informe a chave PIX', 'Digite a chave PIX que receberá o prêmio em PB Cash.', 'gold');
+      toast('Informe a chave PIX', 'Digite a chave PIX que receberÃ¡ o prÃªmio em PB Cash.', 'gold');
       return;
     }
     var balance = round2(S.fg);
     if (balance < p.price) {
-      toast('Saldo insuficiente em FG', 'Você precisa de ' + fmt(round2(p.price - balance)) + ' FG a mais para comprar "' + p.name + '".', 'gold');
+      toast('Saldo insuficiente em FG', 'VocÃª precisa de ' + fmt(round2(p.price - balance)) + ' FG a mais para comprar "' + p.name + '".', 'gold');
       return;
     }
     var now = Date.now();
@@ -3607,7 +3607,7 @@
     closeModal();
     applyAdminData();
     refresh();
-    toast('Pedido registrado!', p.name + ' • aguardando o ADM enviar ' + (isCash ? 'o PIX' : 'a KEY REETFPS') + '.', 'gold');
+    toast('Pedido registrado!', p.name + ' â€¢ aguardando o ADM enviar ' + (isCash ? 'o PIX' : 'a KEY REETFPS') + '.', 'gold');
   }
 
   /* ADM: envia a KEY (REETFPS) ou o PIX (PB Cash) de um pedido da Loja. */
@@ -3615,11 +3615,11 @@
     if (!isMaster() || !isLoggedIn()) return;
     var id = form.dataset.id;
     var o = (S.storeOrders || []).filter(function (x) { return x && x.id === id; })[0];
-    if (!o) { toast('Pedido não encontrado', 'Atualize o painel e tente novamente.', 'gold'); return; }
-    if (o.status === 'delivered') { toast('Pedido já entregue', 'Este prêmio já foi enviado ao membro.', 'muted'); return; }
+    if (!o) { toast('Pedido nÃ£o encontrado', 'Atualize o painel e tente novamente.', 'gold'); return; }
+    if (o.status === 'delivered') { toast('Pedido jÃ¡ entregue', 'Este prÃªmio jÃ¡ foi enviado ao membro.', 'muted'); return; }
     var prize = String(new FormData(form).get('prize') || '').trim().slice(0, 500);
     if (!prize) {
-      toast('Informe o prêmio', o.category === 'pbcash' ? 'Digite o PIX antes de enviar.' : 'Digite a KEY REETFPS antes de enviar.', 'gold');
+      toast('Informe o prÃªmio', o.category === 'pbcash' ? 'Digite o PIX antes de enviar.' : 'Digite a KEY REETFPS antes de enviar.', 'gold');
       return;
     }
     var isCash = o.category === 'pbcash';
@@ -3631,35 +3631,35 @@
     save();
     applyAdminData();
     refresh();
-    toast(isCash ? 'PIX enviado!' : 'KEY enviada!', o.name + ' • ' + o.buyer + ' já pode ver o prêmio em "Meus prêmios".', 'gold');
+    toast(isCash ? 'PIX enviado!' : 'KEY enviada!', o.name + ' â€¢ ' + o.buyer + ' jÃ¡ pode ver o prÃªmio em "Meus prÃªmios".', 'gold');
   }
 
-  /* ADM: exclui um pedido da Loja; some do painel do membro também. */
+  /* ADM: exclui um pedido da Loja; some do painel do membro tambÃ©m. */
   function deleteStoreOrder(id) {
     if (!isMaster() || !isLoggedIn()) return;
     var o = (S.storeOrders || []).filter(function (x) { return x && x.id === id; })[0];
-    if (!o) { toast('Pedido não encontrado', 'Atualize o painel e tente novamente.', 'gold'); return; }
+    if (!o) { toast('Pedido nÃ£o encontrado', 'Atualize o painel e tente novamente.', 'gold'); return; }
     confirmModal({
       tone: 'gold',
       icon: 'trash',
-      eyebrow: 'Painel ADM • Entregas',
+      eyebrow: 'Painel ADM â€¢ Entregas',
       title: 'Excluir pedido da Loja?',
       confirmLabel: 'Excluir pedido',
-      body: '<p>O pedido <strong>' + esc(o.name) + '</strong> de <strong>' + esc(o.buyer) + '</strong> será removido do Painel ADM e também de <strong>Meus prêmios</strong> do membro' + (o.status === 'delivered' ? ', incluindo a KEY/PIX já enviada' : '') + '.</p>' +
-        '<p class="txt-sm muted">Saldo em FG, extrato e logs já registrados não são alterados.</p>',
+      body: '<p>O pedido <strong>' + esc(o.name) + '</strong> de <strong>' + esc(o.buyer) + '</strong> serÃ¡ removido do Painel ADM e tambÃ©m de <strong>Meus prÃªmios</strong> do membro' + (o.status === 'delivered' ? ', incluindo a KEY/PIX jÃ¡ enviada' : '') + '.</p>' +
+        '<p class="txt-sm muted">Saldo em FG, extrato e logs jÃ¡ registrados nÃ£o sÃ£o alterados.</p>',
       onConfirm: function () {
         S.storeOrders = (S.storeOrders || []).filter(function (x) { return x && x.id !== id; });
         S.storeOrdersDeleted = cleanOrderIdList([id].concat(S.storeOrdersDeleted || []));
         adminLog('ADM ' + SELF_NICK + ' excluiu o pedido "' + o.name + '" de ' + o.buyer + '.', 'WARN', 'gold');
         save();
         refresh();
-        toast('Pedido excluído', o.name + ' foi removido do ADM e de "Meus prêmios" de ' + o.buyer + '.', 'gold');
+        toast('Pedido excluÃ­do', o.name + ' foi removido do ADM e de "Meus prÃªmios" de ' + o.buyer + '.', 'gold');
       }
     });
   }
 
   /* ==========================================================================
-     AÇÕES — SORTEIOS
+     AÃ‡Ã•ES â€” SORTEIOS
      ========================================================================== */
   function issueTicketNumbers(draw, count) {
     S.ticketNumbers = S.ticketNumbers || {};
@@ -3685,7 +3685,7 @@
     if (!draw) return;
     var dl = H.drawDeadline(S, draw);
     if (!dl || dl <= Date.now()) {
-      toast('Sorteio encerrado', 'Este sorteio não aceita mais bilhetes. Confira os sorteios ativos.', 'muted');
+      toast('Sorteio encerrado', 'Este sorteio nÃ£o aceita mais bilhetes. Confira os sorteios ativos.', 'muted');
       refresh();
       return;
     }
@@ -3694,14 +3694,14 @@
       if (tickets >= draw.freeTickets) return;
       S.tickets[draw.id] = tickets + 1;
       issueTicketNumbers(draw, 1);
-      addLedger('sorteio', 'Bilhete grátis: ' + draw.title, 0, 'fg');
+      addLedger('sorteio', 'Bilhete grÃ¡tis: ' + draw.title, 0, 'fg');
       save();
       refresh();
-      toast('Bilhete garantido!', 'Você está participando de "' + draw.title + '". Boa sorte!', 'gold');
+      toast('Bilhete garantido!', 'VocÃª estÃ¡ participando de "' + draw.title + '". Boa sorte!', 'gold');
       return;
     }
     if (S.fg < draw.ticketFg) {
-      toast('Saldo insuficiente em FG', 'O bilhete custa ' + fmt(draw.ticketFg) + ' FG. Resgate seu bônus diário ou visite a Loja.', 'gold');
+      toast('Saldo insuficiente em FG', 'O bilhete custa ' + fmt(draw.ticketFg) + ' FG. Resgate seu bÃ´nus diÃ¡rio ou visite a Loja.', 'gold');
       return;
     }
     S.fg -= draw.ticketFg;
@@ -3710,11 +3710,11 @@
     addLedger('sorteio', 'Bilhete: ' + draw.title, -draw.ticketFg, 'fg');
     save();
     refresh();
-    toast('Bilhete garantido!', 'Você agora tem ' + (tickets + 1) + ' bilhete' + (tickets + 1 > 1 ? 's' : '') + ' em "' + draw.title + '".', 'gold');
+    toast('Bilhete garantido!', 'VocÃª agora tem ' + (tickets + 1) + ' bilhete' + (tickets + 1 > 1 ? 's' : '') + ' em "' + draw.title + '".', 'gold');
   }
 
   /* ==========================================================================
-     FOTO DE PERFIL — seleção, corte circular e pré-visualização
+     FOTO DE PERFIL â€” seleÃ§Ã£o, corte circular e prÃ©-visualizaÃ§Ã£o
      ========================================================================== */
   function photoField(prefix, initials, tone, currentPhoto, hint) {
     currentPhoto = validPhoto(currentPhoto) || null;
@@ -3729,7 +3729,7 @@
             '<label class="btn btn--secondary btn--sm" for="' + prefix + 'PhotoFile">' + icon('camera') + 'Escolher foto</label>' +
             '<button class="btn btn--ghost btn--sm" type="button" data-action="clear-photo" data-photo-clear="' + prefix + '">' + icon('trash') + 'Remover foto</button>' +
           '</div>' +
-          '<p class="photo-pick__hint">' + esc(hint || 'PNG, JPG ou WEBP até 8 MB, cortada automaticamente em círculo. A foto aparece no pódio, no ranking, no perfil, no painel ADM e no cabeçalho.') + '</p>' +
+          '<p class="photo-pick__hint">' + esc(hint || 'PNG, JPG ou WEBP atÃ© 8 MB, cortada automaticamente em cÃ­rculo. A foto aparece no pÃ³dio, no ranking, no perfil, no painel ADM e no cabeÃ§alho.') + '</p>' +
         '</div>' +
       '</div>' +
       '<input type="hidden" name="photo" data-photo-value="' + prefix + '" value="' + esc(currentPhoto || '') + '">' +
@@ -3745,18 +3745,18 @@
     holder.innerHTML = U.avatar(holder.dataset.initials || '?', holder.dataset.tone || 'gold', { size: 56, ring: 'gold', photo: validPhoto(photo) || null });
   }
 
-  /* Corta a imagem em quadrado central (256×256) e devolve data URL JPEG. */
+  /* Corta a imagem em quadrado central (256Ã—256) e devolve data URL JPEG. */
   function processPhotoFile(file, cb) {
     if (!file || String(file.type || '').indexOf('image/') !== 0) {
-      toast('Arquivo inválido', 'Envie uma imagem (PNG, JPG ou WEBP).', 'gold');
+      toast('Arquivo invÃ¡lido', 'Envie uma imagem (PNG, JPG ou WEBP).', 'gold');
       return;
     }
     if (file.size > 8 * 1024 * 1024) {
-      toast('Imagem muito grande', 'Envie uma imagem de até 8 MB.', 'gold');
+      toast('Imagem muito grande', 'Envie uma imagem de atÃ© 8 MB.', 'gold');
       return;
     }
     var reader = new FileReader();
-    function fail() { toast('Não foi possível ler a imagem', 'Tente outro arquivo de imagem.', 'gold'); }
+    function fail() { toast('NÃ£o foi possÃ­vel ler a imagem', 'Tente outro arquivo de imagem.', 'gold'); }
     reader.onerror = fail;
     reader.onload = function () {
       var img = new Image();
@@ -3782,13 +3782,13 @@
   }
 
   /* ==========================================================================
-     AÇÕES — PERFIL
+     AÃ‡Ã•ES â€” PERFIL
      ========================================================================== */
   function openEditProfile() {
     var u = getUser();
     openModal({
       title: 'Editar perfil',
-      eyebrow: 'Área do Membro',
+      eyebrow: 'Ãrea do Membro',
       icon: 'settings',
       body:
         '<form id="editProfileForm" novalidate>' +
@@ -3796,8 +3796,8 @@
           '<div class="form-grid" style="margin-top:12px">' +
             adminField('Nick', '<input class="input" id="epNick" name="nick" type="text" minlength="3" maxlength="16" value="' + esc(u.nick) + '" required autocomplete="off">', { full: true, id: 'epNick' }) +
           '</div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Aqui você pode <strong>trocar a foto</strong> e <strong>alterar o nick</strong>. As alterações ficam salvas neste navegador e valem para o perfil, o pódio, o ranking e o cabeçalho.</span></div>' +
-          adminFormFoot('Salvar alterações', 'check') +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Aqui vocÃª pode <strong>trocar a foto</strong> e <strong>alterar o nick</strong>. As alteraÃ§Ãµes ficam salvas neste navegador e valem para o perfil, o pÃ³dio, o ranking e o cabeÃ§alho.</span></div>' +
+          adminFormFoot('Salvar alteraÃ§Ãµes', 'check') +
         '</form>'
     });
   }
@@ -3806,7 +3806,7 @@
     var fd = new FormData(form);
     var nick = String(fd.get('nick') || '').trim();
     if (nick.length < 3 || nick.length > 16) {
-      toast('Nick inválido', 'Use entre 3 e 16 caracteres.', 'gold');
+      toast('Nick invÃ¡lido', 'Use entre 3 e 16 caracteres.', 'gold');
       return;
     }
     var photo = validPhoto(fd.get('photo'));
@@ -3817,7 +3817,7 @@
     if (photo) prev.photo = photo;
     else delete prev.photo;
     S.profile = prev;
-    // Espelha a foto escolhida na própria linha de membro (pódio, ranking, ADM).
+    // Espelha a foto escolhida na prÃ³pria linha de membro (pÃ³dio, ranking, ADM).
     var ov = Object.assign({}, S.adminData.members[SELF_NICK] || {});
     if (photo) ov.photo = photo;
     else delete ov.photo;
@@ -3826,27 +3826,27 @@
     closeModal();
     applyAdminData();
     refresh();
-    toast('Perfil atualizado!', photo ? 'Foto salva e nick agora é ' + nick + '.' : 'Seu nick agora é ' + nick + '.', 'neon');
+    toast('Perfil atualizado!', photo ? 'Foto salva e nick agora Ã© ' + nick + '.' : 'Seu nick agora Ã© ' + nick + '.', 'neon');
   }
 
   /* ==========================================================================
-     SESSÃO / LOGIN
-     Jogar bingo, girar a roleta ou resgatar prêmios exige sessão iniciada.
+     SESSÃƒO / LOGIN
+     Jogar bingo, girar a roleta ou resgatar prÃªmios exige sessÃ£o iniciada.
      ========================================================================== */
   function isLoggedIn() {
     return !!(S.session && S.session.nick);
   }
 
   /* ---------- Dados por conta ----------
-     Cada login tem os próprios dados. Ao trocar de conta, os campos abaixo
-     são salvos no perfil da conta atual (S.profiles) e os da próxima são
-     carregados. A identidade exibida acompanha a sessão. */
+     Cada login tem os prÃ³prios dados. Ao trocar de conta, os campos abaixo
+     sÃ£o salvos no perfil da conta atual (S.profiles) e os da prÃ³xima sÃ£o
+     carregados. A identidade exibida acompanha a sessÃ£o. */
   var ACCOUNT_FIELDS = ['fg', 'bonusSpins', 'lastBonusDate', 'lastSpinBonusDate', 'lastBonusAmount', 'bonusStreak',
     'goldDoubleUntil', 'pointsDoubleUntil', 'spins', 'ledger', 'claimedAchievements', 'ownedItems', 'tickets', 'ticketNumbers', 'ticketSeq',
     'myPrizes', 'readNotifications', 'profile'];
 
   /* Campos COMPARTILHADOS do site (todos os visitantes veem o mesmo):
-     configuração do ADM, ranking, loja, bingo, sorteios, XP do clã, etc. */
+     configuraÃ§Ã£o do ADM, ranking, loja, bingo, sorteios, XP do clÃ£, etc. */
   var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'auxGiven', 'drawResults', 'bingo', 'storeSales', 'storeOrders', 'storeOrdersDeleted', 'siteLogs', 'seasonPayout', 'newPlayers', 'learning', 'deadlines', 'matchPrints'];
 
   function accountKey(nick) {
@@ -3878,7 +3878,7 @@
     var snap = S.profiles[key] || freshAccountData(nick);
     ACCOUNT_FIELDS.forEach(function (f) {
       if (snap[f] === undefined) return;
-      if (f === 'adminData' && !snap[f]) return; // mantém a configuração atual se não houver uma salva
+      if (f === 'adminData' && !snap[f]) return; // mantÃ©m a configuraÃ§Ã£o atual se nÃ£o houver uma salva
       S[f] = snap[f];
     });
     S.ownedItems = cleanOwnedItems(S.ownedItems);
@@ -3886,9 +3886,9 @@
     S.session = { nick: nick, at: Date.now() };
   }
 
-  /* ---------- Integração com o backend (opcional) ----------
-     Só entra em ação quando window.FANATIC_API_ENABLED = true (index.html)
-     e as funções /api estão publicadas. Sem isso, tudo continua local. */
+  /* ---------- IntegraÃ§Ã£o com o backend (opcional) ----------
+     SÃ³ entra em aÃ§Ã£o quando window.FANATIC_API_ENABLED = true (index.html)
+     e as funÃ§Ãµes /api estÃ£o publicadas. Sem isso, tudo continua local. */
   function apiEnabled() {
     return !!(window.FANATIC_API && window.FANATIC_API.enabled);
   }
@@ -3905,7 +3905,7 @@
       window.FANATIC_API.putState(data).then(function (r) {
         accountSavedHash = sent;
         if (r && r.updatedAt) accountVersion = r.updatedAt;
-      }).catch(function () { /* offline: mantém local */ });
+      }).catch(function () { /* offline: mantÃ©m local */ });
     }, 1500);
   }
 
@@ -3927,7 +3927,7 @@
       applyAdminData();
       refresh();
       resumePrintQueue();
-      toast('Bem-vindo!', 'Sessão iniciada como ' + nick + '. Seus dados foram carregados.', 'neon');
+      toast('Bem-vindo!', 'SessÃ£o iniciada como ' + nick + '. Seus dados foram carregados.', 'neon');
     });
   }
 
@@ -3952,8 +3952,8 @@
     if (!data || typeof data !== 'object') return;
     var localPrints = Array.isArray(S.matchPrints) ? S.matchPrints.slice() : [];
     SHARED_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
-    // Rede lenta/recarga imediata: preserva os prints do próprio membro que
-    // estão em análise localmente (ou que já terminaram antes do envio ao servidor).
+    // Rede lenta/recarga imediata: preserva os prints do prÃ³prio membro que
+    // estÃ£o em anÃ¡lise localmente (ou que jÃ¡ terminaram antes do envio ao servidor).
     if (isLoggedIn() && Array.isArray(S.matchPrints)) {
       var serverList = S.matchPrints.slice();
       var byId = {};
@@ -3969,8 +3969,8 @@
           }
           return;
         }
-        // Cópia do servidor ainda "processing": a local é mais nova (progresso,
-        // resultado ou fila retomada) e vale para os prints do próprio membro.
+        // CÃ³pia do servidor ainda "processing": a local Ã© mais nova (progresso,
+        // resultado ou fila retomada) e vale para os prints do prÃ³prio membro.
         if (sp.status === 'processing') {
           var idx = serverList.indexOf(sp);
           if (idx !== -1) serverList[idx] = lp;
@@ -3993,7 +3993,7 @@
         sharedVersion = out.updatedAt || null;
         var data = out.data || {};
         if (!Object.keys(data).length) {
-          // Primeira vez: publica o que está neste navegador (só o Master consegue).
+          // Primeira vez: publica o que estÃ¡ neste navegador (sÃ³ o Master consegue).
           if (isLoggedIn()) { sharedSavedHash = 'seed'; saveSharedSite(); }
           applyAdminData();
           refresh();
@@ -4013,7 +4013,7 @@
       .then(function (meta) {
         if (!meta || !meta.ok || !meta.updatedAt) return;
         if (meta.updatedAt === sharedVersion) return;
-        // Não sobrescreve alterações locais ainda não salvas.
+        // NÃ£o sobrescreve alteraÃ§Ãµes locais ainda nÃ£o salvas.
         if (sharedSavedHash && sharedHashNow() !== sharedSavedHash) return;
         if (isBusyForReload()) return;
         return fetch('/api/site', { credentials: 'same-origin', cache: 'no-store' })
@@ -4095,7 +4095,7 @@
       if (m.status !== 'approved' || !Array.isArray(m.awards)) return;
       m.credited = m.credited || {};
       if (m.credited[SELF_NICK]) return;
-      // Print já resgatado antes da premiação automática: não credita de novo.
+      // Print jÃ¡ resgatado antes da premiaÃ§Ã£o automÃ¡tica: nÃ£o credita de novo.
       if (m.owner === SELF_NICK && m.fgClaimed) { m.credited[SELF_NICK] = true; changed = true; return; }
       var mine = m.awards.filter(function (a) { return a.nick === SELF_NICK; });
       if (!mine.length) return;
@@ -4120,7 +4120,7 @@
     saveSharedSite();
   }
 
-  /* ---------- Sincronização periódica da CONTA (saldo, giros, bilhetes...) ---------- */
+  /* ---------- SincronizaÃ§Ã£o periÃ³dica da CONTA (saldo, giros, bilhetes...) ---------- */
   var accountSavedHash = null;
   var accountVersion = null;
 
@@ -4133,7 +4133,7 @@
   function pollAccountState() {
     if (!apiEnabled() || !isLoggedIn()) return;
     if (isBusyForReload()) return;
-    // Se há alterações locais ainda não enviadas, não sobrescreve.
+    // Se hÃ¡ alteraÃ§Ãµes locais ainda nÃ£o enviadas, nÃ£o sobrescreve.
     if (accountSavedHash && accountSnapshotHash() !== accountSavedHash) return;
     fetch('/api/state?meta=1', { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
@@ -4214,13 +4214,13 @@
       locked: true,
       body:
         '<form id="loginForm" novalidate>' +
-          '<div class="notice" style="margin-bottom:12px">' + icon('lock') + '<span>Para <strong>' + esc(feature || 'continuar') + '</strong> você precisa estar logado no site.</span></div>' +
+          '<div class="notice" style="margin-bottom:12px">' + icon('lock') + '<span>Para <strong>' + esc(feature || 'continuar') + '</strong> vocÃª precisa estar logado no site.</span></div>' +
           adminField('ID (nick do jogo)', '<input class="input" id="lgNick" name="nick" type="text" value="' + esc(S.savedLoginId || '') + '" autocomplete="off" placeholder="Digite seu nick">', { full: true, id: 'lgNick' }) +
           adminField('Senha', '<input class="input" id="lgPass" name="password" type="password" autocomplete="current-password" placeholder="Digite sua senha" required>', { full: true, id: 'lgPass' }) +
-          '<label class="check-inline"><input type="checkbox" name="saveId" value="true"' + (S.savedLoginId ? ' checked' : '') + '> <span>Salvar ID para o próximo acesso</span></label>' +
+          '<label class="check-inline"><input type="checkbox" name="saveId" value="true"' + (S.savedLoginId ? ' checked' : '') + '> <span>Salvar ID para o prÃ³ximo acesso</span></label>' +
           adminFormFoot('Entrar', 'check') +
         '</form>' +
-        '<p class="txt-sm muted" style="margin-top:10px;text-align:center">Ainda não tem conta? ' +
+        '<p class="txt-sm muted" style="margin-top:10px;text-align:center">Ainda nÃ£o tem conta? ' +
           '<button class="card__link" type="button" data-action="register-account">Criar conta</button>' +
         '</p>' +
         '<p class="txt-sm muted" style="margin-top:4px;text-align:center">' +
@@ -4237,10 +4237,10 @@
       locked: true,
       body:
         '<form id="recoverForm" data-admin-form="recover" novalidate>' +
-          '<div class="notice" style="margin-bottom:12px">' + icon('info') + '<span>Informe seu ID, o código de recuperação e a nova senha. O código é definido pelo Master no servidor.</span></div>' +
+          '<div class="notice" style="margin-bottom:12px">' + icon('info') + '<span>Informe seu ID, o cÃ³digo de recuperaÃ§Ã£o e a nova senha. O cÃ³digo Ã© definido pelo Master no servidor.</span></div>' +
           adminField('ID (nick do jogo)', '<input class="input" id="rcNick" name="nick" type="text" value="' + esc(prefillNick || '') + '" autocomplete="off" placeholder="Digite seu nick" required>', { full: true, id: 'rcNick' }) +
-          adminField('Código de recuperação', '<input class="input" id="rcCode" name="code" type="password" autocomplete="off" placeholder="Código fornecido pelo Master" required>', { full: true, id: 'rcCode' }) +
-          adminField('Nova senha', '<input class="input" id="rcPass" name="newPassword" type="password" minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres" required>', { id: 'rcPass' }) +
+          adminField('CÃ³digo de recuperaÃ§Ã£o', '<input class="input" id="rcCode" name="code" type="password" autocomplete="off" placeholder="CÃ³digo fornecido pelo Master" required>', { full: true, id: 'rcCode' }) +
+          adminField('Nova senha', '<input class="input" id="rcPass" name="newPassword" type="password" minlength="6" autocomplete="new-password" placeholder="MÃ­nimo 6 caracteres" required>', { id: 'rcPass' }) +
           adminField('Confirmar nova senha', '<input class="input" id="rcPass2" name="newPassword2" type="password" minlength="6" autocomplete="new-password" placeholder="Repita a nova senha" required>', { id: 'rcPass2' }) +
           adminFormFoot('Redefinir senha', 'check') +
         '</form>'
@@ -4253,11 +4253,11 @@
     var code = String(fd.get('code') || '');
     var pass = String(fd.get('newPassword') || '');
     var pass2 = String(fd.get('newPassword2') || '');
-    if (!nick || !code) { toast('Dados incompletos', 'Informe o ID e o código de recuperação.', 'gold'); return; }
+    if (!nick || !code) { toast('Dados incompletos', 'Informe o ID e o cÃ³digo de recuperaÃ§Ã£o.', 'gold'); return; }
     if (pass.length < 6) { toast('Senha curta', 'A nova senha precisa ter pelo menos 6 caracteres.', 'gold'); return; }
     if (pass !== pass2) { toast('Senhas diferentes', 'Confirme a mesma senha nos dois campos.', 'gold'); return; }
     if (!apiEnabled()) {
-      toast('Recuperação com backend', 'A recuperação de senha funciona no site publicado (API ligada).', 'muted');
+      toast('RecuperaÃ§Ã£o com backend', 'A recuperaÃ§Ã£o de senha funciona no site publicado (API ligada).', 'muted');
       return;
     }
     window.FANATIC_API.recover(nick, code, pass).then(function (res) {
@@ -4268,7 +4268,7 @@
       toast('Senha redefinida!', 'Entre novamente com a nova senha.', 'gold');
       openLoginModal('entrar com a nova senha');
     }).catch(function (err) {
-      toast('Não foi possível recuperar', err.message || 'Verifique o ID e o código.', 'gold');
+      toast('NÃ£o foi possÃ­vel recuperar', err.message || 'Verifique o ID e o cÃ³digo.', 'gold');
     });
   }
 
@@ -4282,21 +4282,21 @@
     }
     var typedMember = D.members.filter(function (m) { return m.nick.toLowerCase() === typed.toLowerCase(); })[0];
     if (typedMember && (typedMember.role === 'Banido' || typedMember.status === 'Bloqueada' || typedMember.status === 'Suspensa')) {
-      toast('Conta bloqueada', 'Sua conta está banida/suspensa. Procure um administrador.', 'gold');
+      toast('Conta bloqueada', 'Sua conta estÃ¡ banida/suspensa. Procure um administrador.', 'gold');
       return;
     }
     if (apiEnabled()) {
       window.FANATIC_API.login(typed, pass).then(function (r) { return apiApplyAccount(r, 'login'); }).catch(function (err) {
-        toast('Não foi possível entrar', err.message || 'Verifique seu ID e senha.', 'gold');
+        toast('NÃ£o foi possÃ­vel entrar', err.message || 'Verifique seu ID e senha.', 'gold');
       });
       return;
     }
-    // Chave interna normalizada (NFKC + minúsculas) separada do nick exibido.
+    // Chave interna normalizada (NFKC + minÃºsculas) separada do nick exibido.
     var key = D.nickKey ? D.nickKey(typed) : typed.toLowerCase();
     var player = (D.players || []).filter(function (p) { return p.key === key || (D.nickKey && D.nickKey(p.nick) === key); })[0];
     var acc = S.accounts[key];
     if (!acc) {
-      toast('Este ID ainda não tem conta', 'Crie sua conta para entrar no site.', 'gold');
+      toast('Este ID ainda nÃ£o tem conta', 'Crie sua conta para entrar no site.', 'gold');
       openRegisterModal(player ? player.nick : typed);
       return;
     }
@@ -4313,7 +4313,7 @@
       closeModal();
       applyAdminData();
       refresh();
-      toast('Bem-vindo!', 'Sessão iniciada como ' + acc.nick + '. Seus dados foram carregados.', 'neon');
+      toast('Bem-vindo!', 'SessÃ£o iniciada como ' + acc.nick + '. Seus dados foram carregados.', 'neon');
     });
   }
 
@@ -4329,12 +4329,12 @@
         '<form id="registerForm" data-admin-form="register" novalidate>' +
           '<div class="form-grid">' +
             adminField('ID (nick do jogo)', '<input class="input" id="rgNick" name="nick" type="text" maxlength="32" value="' + esc(prefillNick || '') + '" autocomplete="off" placeholder="Digite seu nick" required>', { full: true, id: 'rgNick' }) +
-            adminField('Quem recrutou você', '<select class="select" id="rgAux" name="aux" required><option value="">Selecione...</option>' + recruiters.map(function (a) { return '<option value="' + esc(a.nick) + '">' + esc(a.nick) + (a.role === 'Master' ? ' (Master)' : ' (Auxiliar)') + '</option>'; }).join('') + '</select>', { full: true, id: 'rgAux' }) +
-            adminField('Senha', '<input class="input" id="rgPass" name="password" type="password" minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres" required>', { id: 'rgPass' }) +
+            adminField('Quem recrutou vocÃª', '<select class="select" id="rgAux" name="aux" required><option value="">Selecione...</option>' + recruiters.map(function (a) { return '<option value="' + esc(a.nick) + '">' + esc(a.nick) + (a.role === 'Master' ? ' (Master)' : ' (Auxiliar)') + '</option>'; }).join('') + '</select>', { full: true, id: 'rgAux' }) +
+            adminField('Senha', '<input class="input" id="rgPass" name="password" type="password" minlength="6" autocomplete="new-password" placeholder="MÃ­nimo 6 caracteres" required>', { id: 'rgPass' }) +
             adminField('Confirmar senha', '<input class="input" id="rgPass2" name="password2" type="password" minlength="6" autocomplete="new-password" placeholder="Repita a senha" required>', { id: 'rgPass2' }) +
           '</div>' +
-          '<label class="check-inline" style="margin-top:10px"><input type="checkbox" name="saveId" value="true"' + (prefillNick ? ' checked' : '') + '> <span>Salvar ID para o próximo acesso</span></label>' +
-          '<div class="notice" style="margin-top:12px">' + icon('shield-check') + '<span>O ID mantém a grafia oficial do catálogo. Sua senha é salva com hash neste navegador.</span></div>' +
+          '<label class="check-inline" style="margin-top:10px"><input type="checkbox" name="saveId" value="true"' + (prefillNick ? ' checked' : '') + '> <span>Salvar ID para o prÃ³ximo acesso</span></label>' +
+          '<div class="notice" style="margin-top:12px">' + icon('shield-check') + '<span>O ID mantÃ©m a grafia oficial do catÃ¡logo. Sua senha Ã© salva com hash neste navegador.</span></div>' +
           adminFormFoot('Criar conta e entrar', 'check') +
         '</form>'
     });
@@ -4347,17 +4347,17 @@
     var pass = String(fd.get('password') || '');
     var pass2 = String(fd.get('password2') || '');
     if (!typed) { toast('Informe o ID', 'Digite o nick do jogo.', 'gold'); return; }
-    if (!aux) { toast('Informe quem recrutou', 'Selecione o auxiliar ou Master responsável.', 'gold'); return; }
+    if (!aux) { toast('Informe quem recrutou', 'Selecione o auxiliar ou Master responsÃ¡vel.', 'gold'); return; }
     if (pass.length < 6) { toast('Senha curta', 'Use pelo menos 6 caracteres.', 'gold'); return; }
     if (pass !== pass2) { toast('Senhas diferentes', 'Confirme a mesma senha nos dois campos.', 'gold'); return; }
     if (apiEnabled()) {
       window.FANATIC_API.register(typed, pass, aux).then(function (r) { return apiApplyAccount(r, 'register'); }).catch(function (err) {
-        toast('Não foi possível criar a conta', err.message || 'Tente novamente.', 'gold');
+        toast('NÃ£o foi possÃ­vel criar a conta', err.message || 'Tente novamente.', 'gold');
       });
       return;
     }
     var key = D.nickKey ? D.nickKey(typed) : typed.toLowerCase();
-    if (S.accounts[key]) { toast('Este ID já tem conta', 'Use Entrar para acessar sua conta.', 'gold'); return; }
+    if (S.accounts[key]) { toast('Este ID jÃ¡ tem conta', 'Use Entrar para acessar sua conta.', 'gold'); return; }
     var player = (D.players || []).filter(function (p) { return p.key === key || (D.nickKey && D.nickKey(p.nick) === key); })[0] || null;
     if (!player) {
       S.newPlayers = S.newPlayers || [];
@@ -4383,7 +4383,7 @@
       closeModal();
       applyAdminData();
       refresh();
-      toast('Conta criada!', 'Bem-vindo, ' + S.accounts[key].nick + '. Sua sessão já está ativa com os seus dados.', 'gold');
+      toast('Conta criada!', 'Bem-vindo, ' + S.accounts[key].nick + '. Sua sessÃ£o jÃ¡ estÃ¡ ativa com os seus dados.', 'gold');
     });
   }
 
@@ -4394,14 +4394,14 @@
     save();
     refresh();
     openLoginModal('entrar novamente');
-    toast('Você saiu da sessão', 'Bingo, roleta e resgates exigem login.', 'muted');
+    toast('VocÃª saiu da sessÃ£o', 'Bingo, roleta e resgates exigem login.', 'muted');
   }
 
   /* ==========================================================================
      BINGO FANATIC
-     Edição única por vez, cartela de 75 bolas (vitória só com cartela cheia),
-     marcação manual, pedido de BINGO com conferência do ADM, modos manual e
-     automático, globo animado, locução/efeitos e prêmios em Meus Prêmios.
+     EdiÃ§Ã£o Ãºnica por vez, cartela de 75 bolas (vitÃ³ria sÃ³ com cartela cheia),
+     marcaÃ§Ã£o manual, pedido de BINGO com conferÃªncia do ADM, modos manual e
+     automÃ¡tico, globo animado, locuÃ§Ã£o/efeitos e prÃªmios em Meus PrÃªmios.
      ========================================================================== */
   var BINGO_MAX_CARDS = 500;
   var bingoCardOptions = [];
@@ -4430,8 +4430,8 @@
   function bingoPrizeLabel(ed) {
     ed = ed || S.bingo.edition || {};
     if (ed.prizeType === 'spins') return fmt(ed.prizeQty) + ' giro' + (Number(ed.prizeQty) === 1 ? '' : 's') + ' na Roleta';
-    if (ed.prizeType === 'reet') return 'REETFPS 1 dia' + (Number(ed.prizeQty) > 1 ? ' ×' + ed.prizeQty : '');
-    if (ed.prizeType === 'other') return ed.prizeLabel || 'Prêmio especial';
+    if (ed.prizeType === 'reet') return 'REETFPS 1 dia' + (Number(ed.prizeQty) > 1 ? ' Ã—' + ed.prizeQty : '');
+    if (ed.prizeType === 'other') return ed.prizeLabel || 'PrÃªmio especial';
     return fmt(ed.prizeQty) + ' FG';
   }
 
@@ -4473,7 +4473,7 @@
     return opts;
   }
 
-  /* ---------- Som e locução ---------- */
+  /* ---------- Som e locuÃ§Ã£o ---------- */
   function bingoTone(freq, dur, type, when, gain) {
     if (!S.bingoSound) return;
     try {
@@ -4494,7 +4494,7 @@
       g.connect(ctx.destination);
       osc.start(t0);
       osc.stop(t0 + (dur || 0.18) + 0.05);
-    } catch (err) { /* áudio indisponível */ }
+    } catch (err) { /* Ã¡udio indisponÃ­vel */ }
   }
 
   function bingoSfx(kind) {
@@ -4543,7 +4543,7 @@
     var b = S.bingo;
     if (!b || b.status !== 'running' || b.animating) return null;
     if (b.drawn.length >= 75) {
-      // Todas as 75 bolas saíram: encerra a rodada em vez de ficar "rodando" para sempre.
+      // Todas as 75 bolas saÃ­ram: encerra a rodada em vez de ficar "rodando" para sempre.
       b.status = 'finished';
       b.nextBallAt = 0;
       b.history.unshift({ round: b.round, edition: b.edition.name, prize: bingoPrizeLabel(b.edition), winner: b.winner || null, at: Date.now(), balls: b.drawn.length });
@@ -4578,10 +4578,10 @@
   function openCardModal() {
     if (!requireLogin('escolher sua cartela')) return;
     var b = S.bingo;
-    if (b.status !== 'open') { toast('Inscrições encerradas', 'Só é possível escolher cartela antes do sorteio começar.', 'muted'); return; }
-    if (bingoMyCard()) { toast('Você já tem cartela', 'Cada membro tem só uma cartela por rodada.', 'muted'); return; }
-    if (!bingoMeAllowed()) { toast('Participação não liberada', 'Sua conta não está liberada para esta edição.', 'gold'); return; }
-    if (Object.keys(b.cards || {}).length >= BINGO_MAX_CARDS) { toast('Limite de cartelas atingido', 'Esta edição já tem 500 cartelas.', 'gold'); return; }
+    if (b.status !== 'open') { toast('InscriÃ§Ãµes encerradas', 'SÃ³ Ã© possÃ­vel escolher cartela antes do sorteio comeÃ§ar.', 'muted'); return; }
+    if (bingoMyCard()) { toast('VocÃª jÃ¡ tem cartela', 'Cada membro tem sÃ³ uma cartela por rodada.', 'muted'); return; }
+    if (!bingoMeAllowed()) { toast('ParticipaÃ§Ã£o nÃ£o liberada', 'Sua conta nÃ£o estÃ¡ liberada para esta ediÃ§Ã£o.', 'gold'); return; }
+    if (Object.keys(b.cards || {}).length >= BINGO_MAX_CARDS) { toast('Limite de cartelas atingido', 'Esta ediÃ§Ã£o jÃ¡ tem 500 cartelas.', 'gold'); return; }
     bingoCardOptions = bingoNewOptions();
     renderCardModal();
   }
@@ -4591,13 +4591,13 @@
     var paid = b.edition.paid && b.edition.cardPrice > 0;
     openModal({
       title: 'Escolha sua cartela',
-      eyebrow: 'Bingo • ' + esc(b.edition.name),
+      eyebrow: 'Bingo â€¢ ' + esc(b.edition.name),
       icon: 'bingo',
       size: 'lg',
       body:
         '<div class="notice" style="margin-bottom:12px">' + icon('info') + '<span>' +
-          (paid ? 'Cartela de <strong>' + fmt(b.edition.cardPrice) + ' FG</strong> — o valor é descontado só ao confirmar a cartela escolhida.' : 'Participação <strong>gratuita</strong> nesta edição.') +
-          ' Depois de confirmar não é possível trocar.</span></div>' +
+          (paid ? 'Cartela de <strong>' + fmt(b.edition.cardPrice) + ' FG</strong> â€” o valor Ã© descontado sÃ³ ao confirmar a cartela escolhida.' : 'ParticipaÃ§Ã£o <strong>gratuita</strong> nesta ediÃ§Ã£o.') +
+          ' Depois de confirmar nÃ£o Ã© possÃ­vel trocar.</span></div>' +
         '<div class="bingo-options">' + bingoCardOptions.map(function (cells, i) {
           return '<div class="bingo-option">' +
             '<div class="bingo-option__head"><span>Cartela ' + (i + 1) + '</span></div>' +
@@ -4618,19 +4618,19 @@
     if (!cells) return;
     var nick = bingoMyNick();
     if (b.cards[nick]) return;
-    if (b.status !== 'open') { toast('Inscrições encerradas', 'O sorteio já começou.', 'muted'); return; }
+    if (b.status !== 'open') { toast('InscriÃ§Ãµes encerradas', 'O sorteio jÃ¡ comeÃ§ou.', 'muted'); return; }
     var price = b.edition.paid ? Math.max(0, Number(b.edition.cardPrice) || 0) : 0;
     if (price > S.fg) { toast('Saldo insuficiente em FG', 'A cartela custa ' + fmt(price) + ' FG.', 'gold'); return; }
     if (price > 0) {
       S.fg = round2(S.fg - price);
-      addLedger('sorteio', 'Cartela do Bingo • ' + b.edition.name, -price, 'fg');
+      addLedger('sorteio', 'Cartela do Bingo â€¢ ' + b.edition.name, -price, 'fg');
     }
     b.cards[nick] = { cells: cells, marked: [], chosenAt: Date.now(), paid: price };
     b.checksUsed[nick] = b.checksUsed[nick] || 0;
     save();
     closeModal();
     refresh();
-    toast('Cartela confirmada!', 'Boa sorte! Marque os números manualmente conforme forem sorteados.', 'gold');
+    toast('Cartela confirmada!', 'Boa sorte! Marque os nÃºmeros manualmente conforme forem sorteados.', 'gold');
   }
 
   function toggleBingoMark(n) {
@@ -4638,7 +4638,7 @@
     var card = bingoMyCard();
     var b = S.bingo;
     if (!card || n === 0) return;
-    if (b.pendingCheck) { toast('Aguardando conferência', 'Não é possível marcar enquanto há cartela em conferência.', 'muted'); return; }
+    if (b.pendingCheck) { toast('Aguardando conferÃªncia', 'NÃ£o Ã© possÃ­vel marcar enquanto hÃ¡ cartela em conferÃªncia.', 'muted'); return; }
     var i = card.marked.indexOf(n);
     if (i === -1) card.marked.push(n); else card.marked.splice(i, 1);
     save();
@@ -4652,16 +4652,16 @@
     if (cnt) cnt.textContent = card.marked.length + '/24 marcadas';
   }
 
-  /* ---------- BINGO: pedido e conferência ---------- */
+  /* ---------- BINGO: pedido e conferÃªncia ---------- */
   function requestBingo() {
-    if (!requireLogin('pedir conferência do BINGO')) return;
+    if (!requireLogin('pedir conferÃªncia do BINGO')) return;
     var nick = bingoMyNick();
     var b = S.bingo;
     var card = b.cards[nick];
-    if (!card) { toast('Você não tem cartela', 'Escolha sua cartela antes de pedir BINGO.', 'gold'); return; }
-    if (b.status !== 'running') { toast('Rodada não está em andamento', 'O pedido de BINGO só vale durante o sorteio.', 'muted'); return; }
-    if (b.pendingCheck) { toast('Já existe cartela em conferência', 'Aguarde a conferência automática.', 'muted'); return; }
-    if ((b.checksUsed[nick] || 0) >= 2) { toast('Limite de conferências', 'Cada membro tem direito a 2 solicitações por rodada.', 'gold'); return; }
+    if (!card) { toast('VocÃª nÃ£o tem cartela', 'Escolha sua cartela antes de pedir BINGO.', 'gold'); return; }
+    if (b.status !== 'running') { toast('Rodada nÃ£o estÃ¡ em andamento', 'O pedido de BINGO sÃ³ vale durante o sorteio.', 'muted'); return; }
+    if (b.pendingCheck) { toast('JÃ¡ existe cartela em conferÃªncia', 'Aguarde a conferÃªncia automÃ¡tica.', 'muted'); return; }
+    if ((b.checksUsed[nick] || 0) >= 2) { toast('Limite de conferÃªncias', 'Cada membro tem direito a 2 solicitaÃ§Ãµes por rodada.', 'gold'); return; }
     b.checksUsed[nick] = (b.checksUsed[nick] || 0) + 1;
     b.pendingCheck = {
       nick: nick, at: Date.now(),
@@ -4674,7 +4674,7 @@
     autoValidatePendingBingo();
   }
 
-  /* Conferência automática: válida → paga na hora; inválida → avisa e retoma. */
+  /* ConferÃªncia automÃ¡tica: vÃ¡lida â†’ paga na hora; invÃ¡lida â†’ avisa e retoma. */
   function autoValidatePendingBingo() {
     var b = S.bingo;
     var pc = b.pendingCheck;
@@ -4691,10 +4691,10 @@
     save();
     refresh();
     bingoSfx('error');
-    toast('Ainda não é BINGO',
-      (d.missing.length ? d.missing.length + ' número(s) não marcado(s). ' : '') +
-      (d.wrong.length ? d.wrong.length + ' marcação(ões) indevida(s). ' : '') +
-      (d.notDrawn.length ? d.notDrawn.length + ' número(s) ainda não sorteados. ' : '') +
+    toast('Ainda nÃ£o Ã© BINGO',
+      (d.missing.length ? d.missing.length + ' nÃºmero(s) nÃ£o marcado(s). ' : '') +
+      (d.wrong.length ? d.wrong.length + ' marcaÃ§Ã£o(Ãµes) indevida(s). ' : '') +
+      (d.notDrawn.length ? d.notDrawn.length + ' nÃºmero(s) ainda nÃ£o sorteados. ' : '') +
       'O sorteio continua.', 'muted');
   }
 
@@ -4719,12 +4719,12 @@
     save();
     refresh();
     bingoSfx(d.valid ? 'win' : 'error');
-    toast(d.valid ? 'Cartela válida!' : 'Cartela inválida',
+    toast(d.valid ? 'Cartela vÃ¡lida!' : 'Cartela invÃ¡lida',
       d.valid
-        ? 'Todos os 24 números foram marcados e já foram sorteados. Confirme a premiação.'
-        : (d.missing.length ? d.missing.length + ' número(s) não marcado(s). ' : '') +
-          (d.wrong.length ? d.wrong.length + ' marcação(ões) indevida(s). ' : '') +
-          (d.notDrawn.length ? d.notDrawn.length + ' número(s) ainda não sorteados.' : ''),
+        ? 'Todos os 24 nÃºmeros foram marcados e jÃ¡ foram sorteados. Confirme a premiaÃ§Ã£o.'
+        : (d.missing.length ? d.missing.length + ' nÃºmero(s) nÃ£o marcado(s). ' : '') +
+          (d.wrong.length ? d.wrong.length + ' marcaÃ§Ã£o(Ãµes) indevida(s). ' : '') +
+          (d.notDrawn.length ? d.notDrawn.length + ' nÃºmero(s) ainda nÃ£o sorteados.' : ''),
       d.valid ? 'gold' : 'muted');
   }
 
@@ -4734,14 +4734,14 @@
     var entry = {
       id: 'pr' + Date.now().toString(36) + Math.floor(Math.random() * 90 + 10),
       type: edition.prizeType, label: label, qty: qty, at: Date.now(),
-      source: 'Bingo • ' + edition.name,
+      source: 'Bingo â€¢ ' + edition.name,
       delivered: edition.prizeType === 'fg' || edition.prizeType === 'spins'
     };
     S.myPrizes.unshift(entry);
     if (S.myPrizes.length > 30) S.myPrizes.length = 30;
     if (nick === bingoMyNick()) {
-      if (edition.prizeType === 'fg') { S.fg = round2(S.fg + qty); addLedger('sorteio', 'Prêmio do Bingo • ' + edition.name, qty, 'fg'); }
-      if (edition.prizeType === 'spins') { S.bonusSpins = Math.round(Number(S.bonusSpins) || 0) + qty; addLedger('sorteio', 'Prêmio do Bingo: ' + qty + ' giro(s) na Roleta', 0, 'fg'); }
+      if (edition.prizeType === 'fg') { S.fg = round2(S.fg + qty); addLedger('sorteio', 'PrÃªmio do Bingo â€¢ ' + edition.name, qty, 'fg'); }
+      if (edition.prizeType === 'spins') { S.bonusSpins = Math.round(Number(S.bonusSpins) || 0) + qty; addLedger('sorteio', 'PrÃªmio do Bingo: ' + qty + ' giro(s) na Roleta', 0, 'fg'); }
     } else {
       var cur = getMember(nick);
       var ov = Object.assign({}, S.adminData.members[nick] || {});
@@ -4756,7 +4756,7 @@
     var b = S.bingo;
     if (!b.pendingCheck) return;
     var d = bingoCheckData(b.pendingCheck);
-    if (!d.valid) { toast('Cartela inválida', 'Confira a cartela antes de pagar.', 'gold'); return; }
+    if (!d.valid) { toast('Cartela invÃ¡lida', 'Confira a cartela antes de pagar.', 'gold'); return; }
     var nick = b.pendingCheck.nick;
     var entry = creditBingoPrize(nick, b.edition);
     b.winner = nick;
@@ -4770,7 +4770,7 @@
     applyAdminData();
     refresh();
     bingoSfx('win');
-    toast('BINGO confirmado!', nick + ' ganhou ' + entry.label + '. Prêmio registrado em Meus Prêmios.', 'gold');
+    toast('BINGO confirmado!', nick + ' ganhou ' + entry.label + '. PrÃªmio registrado em Meus PrÃªmios.', 'gold');
   }
 
   function resumeBingo() {
@@ -4781,14 +4781,14 @@
     b.nextBallAt = Date.now() + 2000;
     save();
     refresh();
-    toast('Sorteio retomado', 'A conferência foi encerrada e o sorteio continua.', 'muted');
+    toast('Sorteio retomado', 'A conferÃªncia foi encerrada e o sorteio continua.', 'muted');
   }
 
   /* ---------- Controle do ADM ---------- */
   function bingoOpenEdition() {
     var b = S.bingo;
     if (b.status === 'open' || b.status === 'running' || b.status === 'paused') {
-      toast('Já existe uma edição ativa', 'Encerre ou cancele a edição atual antes de abrir outra.', 'muted');
+      toast('JÃ¡ existe uma ediÃ§Ã£o ativa', 'Encerre ou cancele a ediÃ§Ã£o atual antes de abrir outra.', 'muted');
       return;
     }
     b.round = Math.max(1, Number(b.round) || 1) + 1;
@@ -4802,15 +4802,15 @@
     b.animating = false;
     b.animBall = null;
     b.animUntil = 0;
-    adminLog('Bingo: edição "' + b.edition.name + '" aberta (rodada ' + b.round + ').', 'INFO', 'neon');
+    adminLog('Bingo: ediÃ§Ã£o "' + b.edition.name + '" aberta (rodada ' + b.round + ').', 'INFO', 'neon');
     save();
     refresh();
-    toast('Edição aberta!', 'Membros com conta aprovada já podem escolher a cartela.', 'gold');
+    toast('EdiÃ§Ã£o aberta!', 'Membros com conta aprovada jÃ¡ podem escolher a cartela.', 'gold');
   }
 
   function bingoStart() {
     var b = S.bingo;
-    if (b.status !== 'open' && b.status !== 'paused') { toast('Abra uma edição primeiro', 'Use "Abrir edição" antes de iniciar o sorteio.', 'muted'); return; }
+    if (b.status !== 'open' && b.status !== 'paused') { toast('Abra uma ediÃ§Ã£o primeiro', 'Use "Abrir ediÃ§Ã£o" antes de iniciar o sorteio.', 'muted'); return; }
     if (!Object.keys(b.cards || {}).length) { toast('Nenhuma cartela inscrita', 'Aguarde os membros escolherem as cartelas.', 'gold'); return; }
     b.status = 'running';
     b.nextBallAt = Date.now() + 1200;
@@ -4826,7 +4826,7 @@
     if (S.bingo.mode === 'auto' && S.bingo.status === 'running' && !S.bingo.animating) S.bingo.nextBallAt = Date.now() + 800;
     save();
     refresh();
-    toast('Modo do sorteio', S.bingo.mode === 'auto' ? 'Automático (' + S.bingo.ballEvery + 's entre as bolas).' : 'Manual (o ADM clica em "Sortear próxima bola").', 'muted');
+    toast('Modo do sorteio', S.bingo.mode === 'auto' ? 'AutomÃ¡tico (' + S.bingo.ballEvery + 's entre as bolas).' : 'Manual (o ADM clica em "Sortear prÃ³xima bola").', 'muted');
   }
 
   function bingoStop() {
@@ -4868,11 +4868,11 @@
     b.animBall = null;
     b.nextBallAt = 0;
     if (refundTotal > 0) addLedger('sorteio', 'Reembolso do Bingo cancelado', refundTotal, 'fg');
-    adminLog('Bingo: edição cancelada' + (refundTotal ? ' • ' + fmt(refundTotal) + ' FG reembolsados' : '') + '.', 'WARN', 'gold');
+    adminLog('Bingo: ediÃ§Ã£o cancelada' + (refundTotal ? ' â€¢ ' + fmt(refundTotal) + ' FG reembolsados' : '') + '.', 'WARN', 'gold');
     save();
     applyAdminData();
     refresh();
-    toast('Edição cancelada', refundTotal > 0 ? fmt(refundTotal) + ' FG devolvidos aos participantes.' : 'Nenhuma cartela paga para reembolsar.', 'muted');
+    toast('EdiÃ§Ã£o cancelada', refundTotal > 0 ? fmt(refundTotal) + ' FG devolvidos aos participantes.' : 'Nenhuma cartela paga para reembolsar.', 'muted');
   }
 
   function deleteBingoHistory(index) {
@@ -4881,16 +4881,16 @@
     var item = b.history[index];
     confirmModal({
       title: 'Excluir bingo anterior?',
-      eyebrow: 'Histórico do Bingo',
+      eyebrow: 'HistÃ³rico do Bingo',
       icon: 'trash',
-      confirmLabel: 'Excluir do histórico',
-      body: '<p>O registro da <strong>rodada ' + esc(item.round) + '</strong> (' + esc(item.edition || 'Bingo') + ' • ' + esc(item.winner || 'sem ganhador') + ') será apagado do histórico.</p>' +
-        '<p class="txt-sm muted">Prêmios e FG já entregues não são afetados.</p>',
+      confirmLabel: 'Excluir do histÃ³rico',
+      body: '<p>O registro da <strong>rodada ' + esc(item.round) + '</strong> (' + esc(item.edition || 'Bingo') + ' â€¢ ' + esc(item.winner || 'sem ganhador') + ') serÃ¡ apagado do histÃ³rico.</p>' +
+        '<p class="txt-sm muted">PrÃªmios e FG jÃ¡ entregues nÃ£o sÃ£o afetados.</p>',
       onConfirm: function () {
         b.history.splice(index, 1);
         save();
         refresh();
-        toast('Bingo excluído do histórico', 'Rodada ' + item.round + ' removida.', 'muted');
+        toast('Bingo excluÃ­do do histÃ³rico', 'Rodada ' + item.round + ' removida.', 'muted');
       }
     });
   }
@@ -4900,18 +4900,18 @@
     if (!Array.isArray(b.history) || !b.history.length) return;
     var n = b.history.length;
     confirmModal({
-      title: 'Limpar todo o histórico?',
-      eyebrow: 'Histórico do Bingo',
+      title: 'Limpar todo o histÃ³rico?',
+      eyebrow: 'HistÃ³rico do Bingo',
       icon: 'trash',
       tone: 'gold',
-      confirmLabel: 'Limpar histórico',
-      body: '<p>Todos os <strong>' + n + ' registros</strong> de bingos anteriores serão apagados.</p>' +
-        '<p class="txt-sm muted">Prêmios e FG já entregues não são afetados.</p>',
+      confirmLabel: 'Limpar histÃ³rico',
+      body: '<p>Todos os <strong>' + n + ' registros</strong> de bingos anteriores serÃ£o apagados.</p>' +
+        '<p class="txt-sm muted">PrÃªmios e FG jÃ¡ entregues nÃ£o sÃ£o afetados.</p>',
       onConfirm: function () {
         b.history = [];
         save();
         refresh();
-        toast('Histórico limpo', n + ' registro(s) removido(s).', 'muted');
+        toast('HistÃ³rico limpo', n + ' registro(s) removido(s).', 'muted');
       }
     });
   }
@@ -4933,11 +4933,11 @@
     b.ballEvery = [3, 5, 10].indexOf(every) !== -1 ? every : 5;
     b.mode = String(fd.get('mode')) === 'manual' ? 'manual' : 'auto';
     b.allowed = fd.getAll('allowed').map(String);
-    adminLog('Bingo configurado: "' + name + '" • prêmio ' + bingoPrizeLabel(b.edition) + ' • ' + (b.edition.paid ? 'cartela ' + fmt(b.edition.cardPrice) + ' FG' : 'grátis') + '.', 'INFO', 'neon');
+    adminLog('Bingo configurado: "' + name + '" â€¢ prÃªmio ' + bingoPrizeLabel(b.edition) + ' â€¢ ' + (b.edition.paid ? 'cartela ' + fmt(b.edition.cardPrice) + ' FG' : 'grÃ¡tis') + '.', 'INFO', 'neon');
     save();
     applyAdminData();
     refresh();
-    toast('Configuração salva!', b.edition.name + ' • ' + bingoPrizeLabel(b.edition) + ' • ' + (b.edition.paid ? 'cartela ' + fmt(b.edition.cardPrice) + ' FG' : 'participação grátis') + '.', 'neon');
+    toast('ConfiguraÃ§Ã£o salva!', b.edition.name + ' â€¢ ' + bingoPrizeLabel(b.edition) + ' â€¢ ' + (b.edition.paid ? 'cartela ' + fmt(b.edition.cardPrice) + ' FG' : 'participaÃ§Ã£o grÃ¡tis') + '.', 'neon');
   }
 
 
@@ -4999,7 +4999,7 @@ function openPrintImageModal(id) {
     });
 
     var posCards = [1,2,3,4,5,6,7,8].map(function (p) {
-      return '<div class="mh-pos"><span class="mh-pos__n">' + p + 'º</span><span class="mh-pos__v">' + posCounts[p] + '</span></div>';
+      return '<div class="mh-pos"><span class="mh-pos__n">' + p + 'Âº</span><span class="mh-pos__v">' + posCounts[p] + '</span></div>';
     }).join('');
 
     var rows = approved.slice(0, 30).map(function (m) {
@@ -5024,17 +5024,17 @@ function openPrintImageModal(id) {
       var when = fmtDateTime(m.approvedAt || m.at);
       var isWinRes = (f.result || m.result) === 'win';
       var isLossRes = (f.result || m.result) === 'loss';
-      var result = isWinRes ? 'Vitória' : (isLossRes ? 'Derrota' : 'Partida');
+      var result = isWinRes ? 'VitÃ³ria' : (isLossRes ? 'Derrota' : 'Partida');
       var resCls = isWinRes ? 'is-win' : (isLossRes ? 'is-loss' : '');
       return '<div class="mh-match' + (doubled ? ' mh-match--boost' : '') + '">' +
         '<div class="mh-match__top">' +
           '<div class="mh-match__main">' +
             '<div class="mh-match__title">' + esc(map) + ' <span class="mh-match__score">' + esc(String(score)) + '</span></div>' +
-            '<div class="mh-match__meta">' + when + ' <span class="mh-match__dot">•</span> por ' + esc(m.owner || '-') + '</div>' +
+            '<div class="mh-match__meta">' + when + ' <span class="mh-match__dot">â€¢</span> por ' + esc(m.owner || '-') + '</div>' +
           '</div>' +
           '<span class="mh-result ' + resCls + '">' + result + '</span>' +
         '</div>' +
-        (doubled ? '<div class="mh-boost"><span class="mh-boost__icon">⚡</span><span class="mh-boost__text"><strong>Pontos e FG em dobro</strong><small>Item em dobro ativo nesta partida' + (ptsBase ? ' • base ' + U.fmt(ptsBase) + ' pts x2' : '') + '</small></span></div>' : '') +
+        (doubled ? '<div class="mh-boost"><span class="mh-boost__icon">âš¡</span><span class="mh-boost__text"><strong>Pontos e FG em dobro</strong><small>Item em dobro ativo nesta partida' + (ptsBase ? ' â€¢ base ' + U.fmt(ptsBase) + ' pts x2' : '') + '</small></span></div>' : '') +
         '<div class="mh-match__bottom">' +
           '<div class="mh-match__rewards">' +
             '<span class="mh-reward mh-reward--pts"><small>Pontos</small><strong>+' + U.fmt(pts) + '</strong></span>' +
@@ -5050,25 +5050,25 @@ function openPrintImageModal(id) {
         U.avatar(initials, tone, { size: 62, ring: 'gold', photo: photo }) +
         '<div class="mh-hero__meta">' +
           '<div class="mh-hero__name">' + esc(nick) + '</div>' +
-          '<div class="mh-hero__sub">' + esc(role) + ' • #' + esc(String(rank)) + ' no ranking</div>' +
+          '<div class="mh-hero__sub">' + esc(role) + ' â€¢ #' + esc(String(rank)) + ' no ranking</div>' +
         '</div>' +
       '</div>' +
       '<div class="mh-stats">' +
         '<div class="mh-stat"><span class="mh-stat__v gold-value">' + U.fmt(points) + '</span><span class="mh-stat__l">Pontos</span></div>' +
         '<div class="mh-stat"><span class="mh-stat__v">' + U.fmt(fg) + '</span><span class="mh-stat__l">CFs</span></div>' +
-        '<div class="mh-stat"><span class="mh-stat__v rank-win">' + U.fmt(wins) + '</span><span class="mh-stat__l">Vitórias</span></div>' +
+        '<div class="mh-stat"><span class="mh-stat__v rank-win">' + U.fmt(wins) + '</span><span class="mh-stat__l">VitÃ³rias</span></div>' +
         '<div class="mh-stat"><span class="mh-stat__v rank-loss">' + U.fmt(losses) + '</span><span class="mh-stat__l">Derrotas</span></div>' +
         '<div class="mh-stat"><span class="mh-stat__v">' + U.fmt(matchesCount) + '</span><span class="mh-stat__l">Partidas</span></div>' +
         '<div class="mh-stat"><span class="mh-stat__v">' + U.fmt(kills) + '</span><span class="mh-stat__l">Abates</span></div>' +
       '</div>' +
-      '<div class="mh-block"><div class="mh-block__title">' + icon('target') + 'Posições nas partidas</div><div class="mh-pos-grid">' + posCards + '</div></div>' +
+      '<div class="mh-block"><div class="mh-block__title">' + icon('target') + 'PosiÃ§Ãµes nas partidas</div><div class="mh-pos-grid">' + posCards + '</div></div>' +
       '<div class="mh-block"><div class="mh-block__title">' + icon('swords') + 'Partidas aprovadas</div>' +
-        (rows ? '<div class="mh-matches">' + rows + '</div>' : '<div class="empty">' + icon('scan') + '<strong>Nenhuma partida aprovada</strong><span>Quando este membro aparecer em prints aprovados, o histórico aparece aqui.</span></div>') +
+        (rows ? '<div class="mh-matches">' + rows + '</div>' : '<div class="empty">' + icon('scan') + '<strong>Nenhuma partida aprovada</strong><span>Quando este membro aparecer em prints aprovados, o histÃ³rico aparece aqui.</span></div>') +
       '</div>';
 
     openModal({
       title: esc(nick),
-      eyebrow: 'Histórico do jogador • Temporada',
+      eyebrow: 'HistÃ³rico do jogador â€¢ Temporada',
       icon: 'user',
       size: 'lg',
       body: body
@@ -5081,7 +5081,7 @@ function openPrintImageModal(id) {
     if (!stats) stats = { map: name, matches: 0, wins: 0, losses: 0, top: null, rows: [] };
     openModal({
       title: esc(name),
-      eyebrow: 'Mapas • ranking individual',
+      eyebrow: 'Mapas â€¢ ranking individual',
       icon: 'map-pin',
       size: 'lg',
       body: H.mapDetailHtml ? H.mapDetailHtml(stats) : '<div class="empty">Sem dados para este mapa.</div>'
@@ -5091,7 +5091,7 @@ function openPrintImageModal(id) {
   /* ==========================================================================
      CARTEIRA DO AUXILIAR
      Cada auxiliar recebe 100 FG + 100 giros para distribuir aos membros que
-     recrutou. Não pode usar na própria conta. Renova +100 a cada 30 dias.
+     recrutou. NÃ£o pode usar na prÃ³pria conta. Renova +100 a cada 30 dias.
      Tudo registrado no log do ADM.
      ========================================================================== */
   var AUX_REFRESH_MS = 30 * DAY;
@@ -5138,30 +5138,30 @@ function openPrintImageModal(id) {
 
   function openAuxSendModal(target) {
     var me = getUser().nick;
-    if (target === me) { toast('Não permitido', 'O auxiliar não pode usar o saldo de distribuição na própria conta.', 'gold'); return; }
+    if (target === me) { toast('NÃ£o permitido', 'O auxiliar nÃ£o pode usar o saldo de distribuiÃ§Ã£o na prÃ³pria conta.', 'gold'); return; }
     var wallet = S.auxWallets[me] || { fg: 0, spins: 0 };
     var m = getMember(target);
-    if (!m) { toast('Membro sem cadastro', 'Esta conta ainda não tem registro de membro para receber.', 'muted'); return; }
+    if (!m) { toast('Membro sem cadastro', 'Esta conta ainda nÃ£o tem registro de membro para receber.', 'muted'); return; }
     var given = auxGivenTo(me, target);
     var remFg = Math.max(0, AUX_MEMBER_MAX_FG - given.fg);
     var remSpins = Math.max(0, AUX_MEMBER_MAX_SPINS - given.spins);
-    var limitNote = '<div class="notice" style="margin-bottom:12px">' + icon('shield-check') + '<span>Limite por membro: até <strong>' + AUX_MEMBER_MAX_FG + ' FG</strong> e <strong>' + AUX_MEMBER_MAX_SPINS + ' giros</strong>. Já enviado para ' + esc(target) + ': ' + fmt(given.fg) + ' FG e ' + fmt(given.spins) + ' giro(s). Restam <strong class="gold-value">' + fmt(remFg) + ' FG</strong> e <strong class="gold-value">' + fmt(remSpins) + ' giro(s)</strong>.</span></div>';
+    var limitNote = '<div class="notice" style="margin-bottom:12px">' + icon('shield-check') + '<span>Limite por membro: atÃ© <strong>' + AUX_MEMBER_MAX_FG + ' FG</strong> e <strong>' + AUX_MEMBER_MAX_SPINS + ' giros</strong>. JÃ¡ enviado para ' + esc(target) + ': ' + fmt(given.fg) + ' FG e ' + fmt(given.spins) + ' giro(s). Restam <strong class="gold-value">' + fmt(remFg) + ' FG</strong> e <strong class="gold-value">' + fmt(remSpins) + ' giro(s)</strong>.</span></div>';
     openModal({
       title: 'Enviar para o membro',
-      eyebrow: 'Área do Auxiliar • ' + esc(target),
+      eyebrow: 'Ãrea do Auxiliar â€¢ ' + esc(target),
       icon: 'send',
       body: (remFg || remSpins)
         ? ('<form id="adminAuxSendForm" data-admin-form="auxsend" data-nick="' + esc(target) + '" novalidate>' +
           '<div class="notice" style="margin-bottom:12px">' + icon('info') + '<span>Saldo da sua carteira de auxiliar: <strong class="gold-value">' + fmt(wallet.fg) + ' FG</strong> e <strong class="gold-value">' + fmt(wallet.spins) + ' giros</strong>.</span></div>' +
           limitNote +
           '<div class="form-grid">' +
-            adminField('FG para enviar (máx. ' + Math.min(remFg, Math.round(Number(wallet.fg) || 0)) + ')', '<input class="input" id="axFg" name="fg" type="number" min="0" max="' + remFg + '" step="1" inputmode="numeric" value="0" required>', { id: 'axFg' }) +
-            adminField('Giros para enviar (máx. ' + Math.min(remSpins, Math.round(Number(wallet.spins) || 0)) + ')', '<input class="input" id="axSpins" name="spins" type="number" min="0" max="' + remSpins + '" step="1" inputmode="numeric" value="0" required>', { id: 'axSpins' }) +
+            adminField('FG para enviar (mÃ¡x. ' + Math.min(remFg, Math.round(Number(wallet.fg) || 0)) + ')', '<input class="input" id="axFg" name="fg" type="number" min="0" max="' + remFg + '" step="1" inputmode="numeric" value="0" required>', { id: 'axFg' }) +
+            adminField('Giros para enviar (mÃ¡x. ' + Math.min(remSpins, Math.round(Number(wallet.spins) || 0)) + ')', '<input class="input" id="axSpins" name="spins" type="number" min="0" max="' + remSpins + '" step="1" inputmode="numeric" value="0" required>', { id: 'axSpins' }) +
           '</div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('shield-check') + '<span>A distribuição é registrada no log do ADM (quem enviou, para quem, quanto e quando).</span></div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('shield-check') + '<span>A distribuiÃ§Ã£o Ã© registrada no log do ADM (quem enviou, para quem, quanto e quando).</span></div>' +
           adminFormFoot('Enviar ao membro', 'send') +
         '</form>')
-        : (limitNote + '<div class="notice">' + icon('lock') + '<span>Limite atingido para este membro: ' + AUX_MEMBER_MAX_FG + ' FG e ' + AUX_MEMBER_MAX_SPINS + ' giros já foram enviados.</span></div>')
+        : (limitNote + '<div class="notice">' + icon('lock') + '<span>Limite atingido para este membro: ' + AUX_MEMBER_MAX_FG + ' FG e ' + AUX_MEMBER_MAX_SPINS + ' giros jÃ¡ foram enviados.</span></div>')
     });
   }
 
@@ -5169,7 +5169,7 @@ function openPrintImageModal(id) {
     if (!requireLogin('distribuir saldo')) return;
     var target = form.dataset.nick;
     var me = getUser().nick;
-    if (target === me) { toast('Não permitido', 'Use outro membro: sua própria conta não recebe a distribuição.', 'gold'); return; }
+    if (target === me) { toast('NÃ£o permitido', 'Use outro membro: sua prÃ³pria conta nÃ£o recebe a distribuiÃ§Ã£o.', 'gold'); return; }
     var wallet = S.auxWallets[me] || (S.auxWallets[me] = { fg: 0, spins: 0, at: Date.now() });
     var fd = new FormData(form);
     var fg = Math.max(0, Math.round(parseFloat(fd.get('fg')) || 0));
@@ -5179,11 +5179,11 @@ function openPrintImageModal(id) {
     var remFg = Math.max(0, AUX_MEMBER_MAX_FG - given.fg);
     var remSpins = Math.max(0, AUX_MEMBER_MAX_SPINS - given.spins);
     if (!remFg && !remSpins) {
-      toast('Limite atingido', 'Você já enviou o máximo de ' + AUX_MEMBER_MAX_FG + ' FG e ' + AUX_MEMBER_MAX_SPINS + ' giros para ' + target + '.', 'gold');
+      toast('Limite atingido', 'VocÃª jÃ¡ enviou o mÃ¡ximo de ' + AUX_MEMBER_MAX_FG + ' FG e ' + AUX_MEMBER_MAX_SPINS + ' giros para ' + target + '.', 'gold');
       return;
     }
     if (fg > remFg || spins > remSpins) {
-      toast('Limite por membro', 'Você ainda pode enviar até ' + fmt(remFg) + ' FG e ' + fmt(remSpins) + ' giro(s) para ' + target + '. O limite é de ' + AUX_MEMBER_MAX_FG + ' FG e ' + AUX_MEMBER_MAX_SPINS + ' giros por membro.', 'gold');
+      toast('Limite por membro', 'VocÃª ainda pode enviar atÃ© ' + fmt(remFg) + ' FG e ' + fmt(remSpins) + ' giro(s) para ' + target + '. O limite Ã© de ' + AUX_MEMBER_MAX_FG + ' FG e ' + AUX_MEMBER_MAX_SPINS + ' giros por membro.', 'gold');
       return;
     }
     if (fg > wallet.fg || spins > wallet.spins) {
@@ -5210,7 +5210,7 @@ function openPrintImageModal(id) {
         refresh();
         toast('Enviado!', (fg ? fmt(fg) + ' FG ' : '') + (spins ? fmt(spins) + ' giro(s) ' : '') + 'para ' + target + '.', 'gold');
       }).catch(function (e) {
-        toast('Não foi possível enviar', e.message || 'Tente novamente.', 'gold');
+        toast('NÃ£o foi possÃ­vel enviar', e.message || 'Tente novamente.', 'gold');
       });
       return;
     }
@@ -5231,13 +5231,13 @@ function openPrintImageModal(id) {
     toast('Enviado!', (fg ? fmt(fg) + ' FG ' : '') + (spins ? fmt(spins) + ' giro(s) ' : '') + 'para ' + target + '.', 'gold');
   }
 
-  /* ADM: adicionar saldo à carteira de um auxiliar */
+  /* ADM: adicionar saldo Ã  carteira de um auxiliar */
   function openAuxWalletModal(nick) {
     if (!requireLogin('gerenciar carteiras')) return;
     var w = S.auxWallets[nick] || { fg: 0, spins: 0 };
     openModal({
       title: 'Adicionar saldo ao auxiliar',
-      eyebrow: 'Painel ADM • ' + esc(nick),
+      eyebrow: 'Painel ADM â€¢ ' + esc(nick),
       icon: 'wallet',
       body:
         '<form id="adminAuxWalletForm" data-admin-form="auxwallet" data-nick="' + esc(nick) + '" novalidate>' +
@@ -5246,7 +5246,7 @@ function openPrintImageModal(id) {
             adminField('FG a adicionar', '<input class="input" name="fg" type="number" min="0" step="1" inputmode="numeric" value="100" required>') +
             adminField('Giros a adicionar', '<input class="input" name="spins" type="number" min="0" step="1" inputmode="numeric" value="100" required>') +
           '</div>' +
-          adminFormFoot('Adicionar à carteira', 'plus') +
+          adminFormFoot('Adicionar Ã  carteira', 'plus') +
         '</form>'
     });
   }
@@ -5268,7 +5268,7 @@ function openPrintImageModal(id) {
     toast('Saldo adicionado!', nick + ' agora tem ' + fmt(w.fg) + ' FG e ' + fmt(w.spins) + ' giros.', 'gold');
   }
 
-  /* ADM: premiar um ou vários membros com FG, giros ou outro item */
+  /* ADM: premiar um ou vÃ¡rios membros com FG, giros ou outro item */
   function submitPrizeDist(form) {
     var fd = new FormData(form);
     var nicks = fd.getAll('target').map(String);
@@ -5276,7 +5276,7 @@ function openPrintImageModal(id) {
     var fg = Math.max(0, round2(parseFloat(fd.get('fg')) || 0));
     var spins = Math.max(0, Math.round(parseFloat(fd.get('spins')) || 0));
     var item = String(fd.get('item') || '').trim().slice(0, 60);
-    if (!fg && !spins && !item) { toast('Informe a premiação', 'Adicione FG, giros ou descreva o item.', 'gold'); return; }
+    if (!fg && !spins && !item) { toast('Informe a premiaÃ§Ã£o', 'Adicione FG, giros ou descreva o item.', 'gold'); return; }
     nicks.forEach(function (nick) {
       var m = getMember(nick);
       if (!m) return;
@@ -5285,7 +5285,7 @@ function openPrintImageModal(id) {
         S.bonusSpins = Math.round(Number(S.bonusSpins) || 0) + spins;
         if (item) {
           S.myPrizes = S.myPrizes || [];
-          S.myPrizes.unshift({ id: 'pr' + Date.now().toString(36) + Math.floor(Math.random() * 90 + 10), type: 'other', label: item, source: 'Premiação do ADM', delivered: false, at: Date.now() });
+          S.myPrizes.unshift({ id: 'pr' + Date.now().toString(36) + Math.floor(Math.random() * 90 + 10), type: 'other', label: item, source: 'PremiaÃ§Ã£o do ADM', delivered: false, at: Date.now() });
         }
       } else {
         var ov = Object.assign({}, S.adminData.members[nick] || {});
@@ -5295,15 +5295,15 @@ function openPrintImageModal(id) {
         S.adminData.members[nick] = ov;
       }
     });
-    adminLog('Premiação do ADM: ' + (fg ? fmt(fg) + ' FG ' : '') + (spins ? fmt(spins) + ' giros ' : '') + (item ? '[' + item + '] ' : '') + 'para ' + nicks.join(', ') + '.', 'GOLD', 'gold');
+    adminLog('PremiaÃ§Ã£o do ADM: ' + (fg ? fmt(fg) + ' FG ' : '') + (spins ? fmt(spins) + ' giros ' : '') + (item ? '[' + item + '] ' : '') + 'para ' + nicks.join(', ') + '.', 'GOLD', 'gold');
     save();
     applyAdminData();
     refresh();
-    toast('Premiação distribuída!', nicks.length + ' membro(s) receberam ' + (fg ? fmt(fg) + ' FG ' : '') + (spins ? fmt(spins) + ' giros ' : '') + (item || '') + '.', 'gold');
+    toast('PremiaÃ§Ã£o distribuÃ­da!', nicks.length + ' membro(s) receberam ' + (fg ? fmt(fg) + ' FG ' : '') + (spins ? fmt(spins) + ' giros ' : '') + (item || '') + '.', 'gold');
   }
 
   /* ==========================================================================
-     AÇÕES — AUXILIAR
+     AÃ‡Ã•ES â€” AUXILIAR
      ========================================================================== */
   function openReport(id) {
     var r = D.auxReports.filter(function (x) { return x.id === id; })[0];
@@ -5311,8 +5311,8 @@ function openPrintImageModal(id) {
     var st = S.auxReports[id] || r.status;
     if (st !== 'open') return;
     openModal({
-      title: 'Analisar denúncia',
-      eyebrow: 'Área do Auxiliar • ' + r.id,
+      title: 'Analisar denÃºncia',
+      eyebrow: 'Ãrea do Auxiliar â€¢ ' + r.id,
       icon: 'shield',
       body:
         '<div class="kv-list">' +
@@ -5321,11 +5321,11 @@ function openPrintImageModal(id) {
           '<div class="kv-row"><span>Quando</span><span>' + esc(r.time) + '</span></div>' +
         '</div>' +
         '<div class="notice notice--gold" style="margin-top:12px">' + icon('alert') + '<span><strong>Motivo:</strong> ' + esc(r.reason) + '</span></div>' +
-        '<p class="txt-sm muted" style="margin-top:10px">Avalie as evidências antes de decidir. Advertências ficam registradas no histórico do membro.</p>',
+        '<p class="txt-sm muted" style="margin-top:10px">Avalie as evidÃªncias antes de decidir. AdvertÃªncias ficam registradas no histÃ³rico do membro.</p>',
       foot:
         '<button class="btn btn--secondary" type="button" data-action="close-modal">Cancelar</button>' +
         '<button class="btn btn--ghost" type="button" data-action="archive-report" data-id="' + r.id + '">' + icon('ban') + 'Arquivar</button>' +
-        '<button class="btn btn--gold" type="button" data-action="warn-report" data-id="' + r.id + '">' + icon('shield-check') + 'Aplicar advertência</button>'
+        '<button class="btn btn--gold" type="button" data-action="warn-report" data-id="' + r.id + '">' + icon('shield-check') + 'Aplicar advertÃªncia</button>'
     });
   }
 
@@ -5336,48 +5336,48 @@ function openPrintImageModal(id) {
     save();
     closeModal();
     refresh();
-    if (action === 'warn') toast('Advertência aplicada', r.target + ' recebeu uma advertência por: ' + r.reason, 'gold');
-    else toast('Denúncia arquivada', 'A denúncia ' + r.id + ' foi arquivada sem punições.', 'muted');
+    if (action === 'warn') toast('AdvertÃªncia aplicada', r.target + ' recebeu uma advertÃªncia por: ' + r.reason, 'gold');
+    else toast('DenÃºncia arquivada', 'A denÃºncia ' + r.id + ' foi arquivada sem puniÃ§Ãµes.', 'muted');
   }
 
   /* ==========================================================================
-     AÇÕES — ADM
+     AÃ‡Ã•ES â€” ADM
      ========================================================================== */
   function openUserModal(u) {
     var rows = [
       ['Cargo', esc(u.role)],
       ['Status da conta', esc(u.status)],
-      ['Patente PB', u.patente ? '<strong title="' + esc(String(u.patente).toUpperCase()) + '">' + esc(U.patenteName(u.patente)) + '</strong> <span class="muted">(' + esc(String(u.patente).toUpperCase()) + ')</span>' : '—'],
+      ['Patente PB', u.patente ? '<strong title="' + esc(String(u.patente).toUpperCase()) + '">' + esc(U.patenteName(u.patente)) + '</strong> <span class="muted">(' + esc(String(u.patente).toUpperCase()) + ')</span>' : 'â€”'],
       ['Saldo FG', '<strong class="gold-value">' + fmt(u.fg) + ' FG</strong>'],
       ['Pontos', fmt(u.points)],
-      ['Partidas (CFs)', fmt(u.matches) + ' <span class="muted">(' + fmt(u.wins) + 'V • ' + fmt(u.losses) + 'D)</span>'],
+      ['Partidas (CFs)', fmt(u.matches) + ' <span class="muted">(' + fmt(u.wins) + 'V â€¢ ' + fmt(u.losses) + 'D)</span>'],
       ['Kills / Mortes / Assist.', fmt(u.kills) + ' / ' + fmt(u.deaths) + ' / ' + fmt(u.assists)],
       ['Giros realizados', fmt(u.spinsTotal) + ' <span class="muted">(' + fmt(u.results) + ' resultados registrados)</span>'],
-      ['Giros bônus disponíveis', fmt(u.bonusSpins)],
+      ['Giros bÃ´nus disponÃ­veis', fmt(u.bonusSpins)],
       ['Criada em (UTC)', U.dateTime(u.createdAt)],
       ['Aprovada em (UTC)', U.dateTime(u.approvedAt)],
-      ['Último login (UTC)', U.dateTime(u.lastLogin)]
+      ['Ãšltimo login (UTC)', U.dateTime(u.lastLogin)]
     ];
     openModal({
       title: esc(u.nick),
-      eyebrow: 'Conta • ' + esc(u.role),
+      eyebrow: 'Conta â€¢ ' + esc(u.role),
       icon: 'user',
       body:
         '<div class="row" style="margin-bottom:12px;gap:12px">' +
           U.avatar(u.initials, u.tone, { size: 56, ring: 'gold', photo: u.photo || null }) +
-          '<div><div class="fw-700" style="font-size:15px">' + esc(u.nick) + '</div><div class="txt-sm muted">' + esc(u.role) + (u.patente ? ' • Patente ' + esc(U.patenteFull(u.patente)) : '') + '</div></div>' +
+          '<div><div class="fw-700" style="font-size:15px">' + esc(u.nick) + '</div><div class="txt-sm muted">' + esc(u.role) + (u.patente ? ' â€¢ Patente ' + esc(U.patenteFull(u.patente)) : '') + '</div></div>' +
         '</div>' +
         '<div class="kv-list">' + rows.map(function (r) {
           return '<div class="kv-row"><span>' + r[0] + '</span><span>' + r[1] + '</span></div>';
         }).join('') + '</div>' +
-        '<p class="txt-sm muted" style="margin-top:10px">Dados da exportação de contas de 21/12/2026 (horários em UTC). Para alterar esta conta, feche esta janela e use <strong>Editar</strong> ou <strong>+ FG</strong> / <strong>+ Giros</strong> na lista de usuários.</p>',
+        '<p class="txt-sm muted" style="margin-top:10px">Dados da exportaÃ§Ã£o de contas de 21/12/2026 (horÃ¡rios em UTC). Para alterar esta conta, feche esta janela e use <strong>Editar</strong> ou <strong>+ FG</strong> / <strong>+ Giros</strong> na lista de usuÃ¡rios.</p>',
       foot: '<button class="btn btn--secondary" type="button" data-action="close-modal">Fechar</button>' +
             '<button class="btn btn--primary" type="button" data-action="edit-member" data-nick="' + esc(u.nick) + '">' + icon('settings') + 'Editar conta</button>'
     });
   }
 
   /* ==========================================================================
-     EDITOR ADM — MODAIS E FORMULÁRIOS
+     EDITOR ADM â€” MODAIS E FORMULÃRIOS
      ========================================================================== */
   function getMember(nick) {
     return D.members.filter(function (m) { return m.nick === nick; })[0] || null;
@@ -5396,7 +5396,7 @@ function openPrintImageModal(id) {
     '</div>';
   }
 
-  /* ---------- Editor de selo (modelo + cores personalizadas + pré-visualização) ---------- */
+  /* ---------- Editor de selo (modelo + cores personalizadas + prÃ©-visualizaÃ§Ã£o) ---------- */
   function seloColorField(label, prefix, name, value) {
     var hex = /^#[0-9a-f]{6}$/i.test(String(value || '')) ? value : (name === 'badgeBg' ? '#101010' : (name === 'badgeText' ? '#16C900' : '#16C900'));
     return '<div class="field"><label class="field__label" for="' + prefix + name + '">' + esc(label) + '</label>' +
@@ -5420,7 +5420,7 @@ function openPrintImageModal(id) {
       '<div class="selo-row" style="border-bottom:0;padding-bottom:0">' +
         '<div style="flex:1;min-width:150px"><input class="input" id="' + prefix + 'Badge" name="' + badgeName + '" type="text" maxlength="24" value="' + esc(obj.badge || obj.tag || '') + '" placeholder="Ex.: Novo, Destaque, 2x" data-selo-text="' + prefix + '"></div>' +
         '<div style="flex:1;min-width:150px"><select class="select" id="' + prefix + 'BadgeStyle" name="badgeStyle" data-selo-style="' + prefix + '" aria-label="Modelo do selo">' +
-          '<option value=""' + (!style ? ' selected' : '') + '>Padrão dourado</option>' + styleOpts + '</select></div>' +
+          '<option value=""' + (!style ? ' selected' : '') + '>PadrÃ£o dourado</option>' + styleOpts + '</select></div>' +
         '<div style="flex:1;min-width:150px"><select class="select" id="' + prefix + 'BadgeColors" name="badgeColors" data-selo-colors="' + prefix + '" aria-label="Cores do selo">' +
           '<option value="default"' + (custom ? '' : ' selected') + '>Cores do modelo</option>' +
           '<option value="custom"' + (custom ? ' selected' : '') + '>Cores personalizadas</option>' +
@@ -5432,7 +5432,7 @@ function openPrintImageModal(id) {
         seloColorField('Borda', prefix, 'badgeBorder', obj.badgeBorder) +
       '</div>' +
       '<div class="selo-preview">' +
-        '<span class="selo-preview__hint">Pré-visualização:</span>' +
+        '<span class="selo-preview__hint">PrÃ©-visualizaÃ§Ã£o:</span>' +
         '<span data-selo-preview="' + prefix + '" data-selo-default="' + esc(obj.badge || obj.tag || '') + '" data-selo-variant="' + esc(style || 'gold') + '"></span>' +
       '</div>' +
     '</div>';
@@ -5489,7 +5489,7 @@ function openPrintImageModal(id) {
     var html = '<option value=""' + (!cur ? ' selected' : '') + '>Sem patente</option>';
     keys.forEach(function (n) {
       var val = 'pb-' + n;
-      html += '<option value="' + val + '"' + (cur === val ? ' selected' : '') + '>' + esc(ranks[n]) + ' • PB-' + n + '</option>';
+      html += '<option value="' + val + '"' + (cur === val ? ' selected' : '') + '>' + esc(ranks[n]) + ' â€¢ PB-' + n + '</option>';
     });
     if (cur && keys.indexOf(parseInt(cur.replace(/^pb-/, ''), 10)) === -1) {
       html += '<option value="' + esc(cur) + '" selected>' + esc(cur.toUpperCase()) + '</option>';
@@ -5514,36 +5514,36 @@ function openPrintImageModal(id) {
     }
     openModal({
       title: 'Editar conta',
-      eyebrow: 'Painel ADM • ' + esc(nick),
+      eyebrow: 'Painel ADM â€¢ ' + esc(nick),
       icon: 'settings',
       size: 'lg',
       body:
         '<form id="adminMemberForm" data-admin-form="member" data-nick="' + esc(nick) + '" novalidate>' +
           '<div class="row" style="margin-bottom:12px;gap:12px">' +
             U.avatar(m.initials, m.tone, { size: 48, ring: 'gold', photo: validPhoto(m.photo) }) +
-            '<div><div class="fw-700" style="font-size:15px">' + esc(m.nick) + (isSelf ? ' <span class="badge badge--gold">Você</span>' : '') + '</div>' +
-            '<div class="txt-sm muted">Entrada ' + esc(U.dateTime(m.createdAt)) + ' • Aprovada ' + esc(U.dateTime(m.approvedAt)) + ' • Último login ' + esc(U.dateTime(m.lastLogin)) + '</div></div>' +
+            '<div><div class="fw-700" style="font-size:15px">' + esc(m.nick) + (isSelf ? ' <span class="badge badge--gold">VocÃª</span>' : '') + '</div>' +
+            '<div class="txt-sm muted">Entrada ' + esc(U.dateTime(m.createdAt)) + ' â€¢ Aprovada ' + esc(U.dateTime(m.approvedAt)) + ' â€¢ Ãšltimo login ' + esc(U.dateTime(m.lastLogin)) + '</div></div>' +
           '</div>' +
-          photoField('am', m.initials, m.tone, validPhoto(m.photo), 'Foto exibida no pódio, no ranking, nas listas do ADM e no perfil. PNG, JPG ou WEBP até 8 MB.') +
+          photoField('am', m.initials, m.tone, validPhoto(m.photo), 'Foto exibida no pÃ³dio, no ranking, nas listas do ADM e no perfil. PNG, JPG ou WEBP atÃ© 8 MB.') +
           '<div class="form-grid" style="margin-top:12px">' +
             adminField('Cargo', '<select class="select" id="amRole" name="role"' + (isSelf ? ' disabled' : '') + '>' + roleOpts + '</select>', { id: 'amRole' }) +
             adminField('Status da conta', '<select class="select" id="amStatus" name="status">' + statusOpts + '</select>', { id: 'amStatus' }) +
             adminField('Patente PB', '<select class="select" id="amPatente" name="patente">' + patenteOptions(m.patente) + '</select>', { full: true, id: 'amPatente' }) +
             numField('Saldo FG', 'amFg', 'fg', m.fg, '0.01') +
             numField('Pontos', 'amPoints', 'points', m.points) +
-            numField('Vitórias', 'amWins', 'wins', m.wins) +
+            numField('VitÃ³rias', 'amWins', 'wins', m.wins) +
             numField('Derrotas', 'amLosses', 'losses', m.losses) +
             numField('Kills', 'amKills', 'kills', m.kills) +
             numField('Mortes', 'amDeaths', 'deaths', m.deaths) +
-            numField('Assistências', 'amAssists', 'assists', m.assists) +
+            numField('AssistÃªncias', 'amAssists', 'assists', m.assists) +
             numField('Giros realizados', 'amSpinsTotal', 'spinsTotal', m.spinsTotal) +
-            numField('Giros bônus disponíveis', 'amBonusSpins', 'bonusSpins', m.bonusSpins) +
-            adminField('Nova senha (opcional)', '<input class="input" id="amNewPass" name="newPassword" type="password" minlength="6" autocomplete="new-password" placeholder="Deixe vazio para não alterar">', { id: 'amNewPass' }) +
+            numField('Giros bÃ´nus disponÃ­veis', 'amBonusSpins', 'bonusSpins', m.bonusSpins) +
+            adminField('Nova senha (opcional)', '<input class="input" id="amNewPass" name="newPassword" type="password" minlength="6" autocomplete="new-password" placeholder="Deixe vazio para nÃ£o alterar">', { id: 'amNewPass' }) +
             adminField('Confirmar nova senha', '<input class="input" id="amNewPass2" name="newPassword2" type="password" minlength="6" autocomplete="new-password" placeholder="Repita a nova senha">', { id: 'amNewPass2' }) +
           '</div>' +
           '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>' +
-            (isSelf ? 'Esta é a sua conta logada: saldo FG e giros bônus alteram diretamente o seu saldo. O cargo do Master logado não pode ser alterado. ' : 'As alterações ficam salvas como ajustes do ADM para esta conta. ') +
-            'Partidas (CFs) = vitórias + derrotas e resultados = giros realizados são recalculados automaticamente.' +
+            (isSelf ? 'Esta Ã© a sua conta logada: saldo FG e giros bÃ´nus alteram diretamente o seu saldo. O cargo do Master logado nÃ£o pode ser alterado. ' : 'As alteraÃ§Ãµes ficam salvas como ajustes do ADM para esta conta. ') +
+            'Partidas (CFs) = vitÃ³rias + derrotas e resultados = giros realizados sÃ£o recalculados automaticamente.' +
           '</span></div>' +
           adminFormFoot('Salvar conta', 'check') +
         '</form>'
@@ -5555,16 +5555,16 @@ function openPrintImageModal(id) {
     if (!m) return;
     openModal({
       title: 'Adicionar FG',
-      eyebrow: 'Painel ADM • ' + esc(nick),
+      eyebrow: 'Painel ADM â€¢ ' + esc(nick),
       icon: 'coins',
       tone: 'gold',
       body:
         '<form id="adminFgForm" data-admin-form="add-fg" data-nick="' + esc(nick) + '" novalidate>' +
           '<div class="notice" style="margin-bottom:12px">' + icon('info') + '<span>Saldo atual de <strong>' + esc(nick) + '</strong>: <strong class="gold-value">' + fmt(m.fg) + ' FG</strong>. ' +
-            (nick === SELF_NICK ? 'O valor entra no seu saldo logado e no extrato.' : 'O valor será somado ao saldo exibido desta conta.') + '</span></div>' +
+            (nick === SELF_NICK ? 'O valor entra no seu saldo logado e no extrato.' : 'O valor serÃ¡ somado ao saldo exibido desta conta.') + '</span></div>' +
           '<div class="form-grid">' +
             adminField('Valor a adicionar (FG)', '<input class="input" id="afAmount" name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Ex.: 50" required>', { id: 'afAmount' }) +
-            adminField('Motivo (opcional)', '<input class="input" id="afReason" name="reason" type="text" maxlength="80" placeholder="Ex.: prêmio, correção, bônus">', { id: 'afReason' }) +
+            adminField('Motivo (opcional)', '<input class="input" id="afReason" name="reason" type="text" maxlength="80" placeholder="Ex.: prÃªmio, correÃ§Ã£o, bÃ´nus">', { id: 'afReason' }) +
           '</div>' +
           adminFormFoot('Adicionar FG', 'plus') +
         '</form>'
@@ -5575,16 +5575,16 @@ function openPrintImageModal(id) {
     var m = getMember(nick);
     if (!m) return;
     openModal({
-      title: 'Adicionar giros bônus',
-      eyebrow: 'Painel ADM • ' + esc(nick),
+      title: 'Adicionar giros bÃ´nus',
+      eyebrow: 'Painel ADM â€¢ ' + esc(nick),
       icon: 'wheel',
       body:
         '<form id="adminSpinsForm" data-admin-form="add-spins" data-nick="' + esc(nick) + '" novalidate>' +
-          '<div class="notice" style="margin-bottom:12px">' + icon('info') + '<span>Giros bônus atuais de <strong>' + esc(nick) + '</strong>: <strong class="gold-value">' + fmt(m.bonusSpins) + '</strong>. ' +
-            (nick === SELF_NICK ? 'Os giros entram direto no seu saldo e têm prioridade sobre o custo em FG.' : 'Os giros serão somados aos giros bônus exibidos desta conta.') + '</span></div>' +
+          '<div class="notice" style="margin-bottom:12px">' + icon('info') + '<span>Giros bÃ´nus atuais de <strong>' + esc(nick) + '</strong>: <strong class="gold-value">' + fmt(m.bonusSpins) + '</strong>. ' +
+            (nick === SELF_NICK ? 'Os giros entram direto no seu saldo e tÃªm prioridade sobre o custo em FG.' : 'Os giros serÃ£o somados aos giros bÃ´nus exibidos desta conta.') + '</span></div>' +
           '<div class="form-grid">' +
             adminField('Giros a adicionar', '<input class="input" id="asAmount" name="amount" type="number" min="1" step="1" inputmode="numeric" placeholder="Ex.: 5" required>', { id: 'asAmount' }) +
-            adminField('Motivo (opcional)', '<input class="input" id="asReason" name="reason" type="text" maxlength="80" placeholder="Ex.: bônus, evento, correção">', { id: 'asReason' }) +
+            adminField('Motivo (opcional)', '<input class="input" id="asReason" name="reason" type="text" maxlength="80" placeholder="Ex.: bÃ´nus, evento, correÃ§Ã£o">', { id: 'asReason' }) +
           '</div>' +
           adminFormFoot('Adicionar giros', 'plus') +
         '</form>'
@@ -5600,7 +5600,7 @@ function openPrintImageModal(id) {
 
   function productEffectOptions(current) {
     var effects = [
-      { v: '', l: 'Sem efeito automático' },
+      { v: '', l: 'Sem efeito automÃ¡tico' },
       { v: 'spin', l: '+1 giro na roleta' },
       { v: 'fg-double', l: 'FG em dobro por 24h' },
       { v: 'points-double', l: 'Pontos da temporada em dobro por 24h' }
@@ -5619,7 +5619,7 @@ function openPrintImageModal(id) {
     }
     openModal({
       title: 'Trocar nick do jogador',
-      eyebrow: 'Painel ADM • ' + esc(String(p.id).toUpperCase()),
+      eyebrow: 'Painel ADM â€¢ ' + esc(String(p.id).toUpperCase()),
       icon: 'user',
       body:
         '<form id="adminRenamePlayerForm" data-admin-form="renameplayer" data-id="' + esc(p.id) + '" novalidate>' +
@@ -5628,7 +5628,7 @@ function openPrintImageModal(id) {
             adminField('Chave interna (busca)', '<input class="input" type="text" value="' + esc(p.key) + '" disabled>') +
             adminField('Novo nick', '<input class="input" id="rpNick" name="nick" type="text" minlength="2" maxlength="32" required autocomplete="off" placeholder="Digite o novo nick">', { full: true, id: 'rpNick' }) +
           '</div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>O identificador permanente <strong>' + esc(p.id) + '</strong> e todo o histórico são mantidos. O nick antigo passa a ser um <strong>alias</strong>. Se o novo nick já pertencer a outro jogador, a troca é bloqueada.</span></div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>O identificador permanente <strong>' + esc(p.id) + '</strong> e todo o histÃ³rico sÃ£o mantidos. O nick antigo passa a ser um <strong>alias</strong>. Se o novo nick jÃ¡ pertencer a outro jogador, a troca Ã© bloqueada.</span></div>' +
           adminFormFoot('Trocar nick', 'check') +
         '</form>'
     });
@@ -5644,7 +5644,7 @@ function openPrintImageModal(id) {
     }
     var newNick = String(new FormData(form).get('nick') || '').trim();
     if (newNick.length < 2 || newNick.length > 32) {
-      toast('Nick inválido', 'Use entre 2 e 32 caracteres.', 'gold');
+      toast('Nick invÃ¡lido', 'Use entre 2 e 32 caracteres.', 'gold');
       return;
     }
     var key = D.nickKey ? D.nickKey(newNick) : newNick.toLowerCase();
@@ -5654,7 +5654,7 @@ function openPrintImageModal(id) {
       return otherKey === key || x.key === key;
     });
     if (conflict) {
-      toast('Nick já pertence a outro jogador', 'A troca foi interrompida para conferência. Nada foi alterado.', 'gold');
+      toast('Nick jÃ¡ pertence a outro jogador', 'A troca foi interrompida para conferÃªncia. Nada foi alterado.', 'gold');
       return;
     }
     var ov = Object.assign({}, S.adminData.playerNicks[id] || {});
@@ -5669,7 +5669,7 @@ function openPrintImageModal(id) {
     closeModal();
     applyAdminData();
     refresh();
-    toast('Nick alterado!', oldNick + ' agora é ' + newNick + '. O nick antigo ficou salvo como alias.', 'neon');
+    toast('Nick alterado!', oldNick + ' agora Ã© ' + newNick + '. O nick antigo ficou salvo como alias.', 'neon');
   }
 
   function openEditProductModal(id) {
@@ -5683,25 +5683,25 @@ function openPrintImageModal(id) {
     }).join('');
     openModal({
       title: isAdd ? 'Adicionar item na Loja' : 'Editar item da Loja',
-      eyebrow: 'Painel ADM • ' + (isAdd ? 'Novo item' : esc(p.id.toUpperCase())),
+      eyebrow: 'Painel ADM â€¢ ' + (isAdd ? 'Novo item' : esc(p.id.toUpperCase())),
       icon: 'bag',
       size: 'lg',
       body:
         '<form id="adminProductForm" data-admin-form="product" data-id="' + esc(isAdd ? '' : p.id) + '" novalidate>' +
           '<div class="form-grid">' +
             adminField('Nome', '<input class="input" id="apName" name="name" type="text" maxlength="60" value="' + esc(p.name) + '" placeholder="Ex.: PB CASH X 10.000" required>', { full: true, id: 'apName' }) +
-            adminField('Descrição', '<textarea class="textarea" id="apDesc" name="desc" maxlength="240" required>' + esc(p.desc) + '</textarea>', { full: true, id: 'apDesc' }) +
-            adminField('Preço (FG)', '<input class="input" id="apPrice" name="price" type="number" min="0" step="1" inputmode="numeric" value="' + p.price + '" required>', { id: 'apPrice' }) +
-            adminField('Preço antigo (opcional)', '<input class="input" id="apOldPrice" name="oldPrice" type="number" min="0" step="1" inputmode="numeric" value="' + (p.oldPrice || 0) + '">', { id: 'apOldPrice' }) +
+            adminField('DescriÃ§Ã£o', '<textarea class="textarea" id="apDesc" name="desc" maxlength="240" required>' + esc(p.desc) + '</textarea>', { full: true, id: 'apDesc' }) +
+            adminField('PreÃ§o (FG)', '<input class="input" id="apPrice" name="price" type="number" min="0" step="1" inputmode="numeric" value="' + p.price + '" required>', { id: 'apPrice' }) +
+            adminField('PreÃ§o antigo (opcional)', '<input class="input" id="apOldPrice" name="oldPrice" type="number" min="0" step="1" inputmode="numeric" value="' + (p.oldPrice || 0) + '">', { id: 'apOldPrice' }) +
             adminField('Categoria', '<select class="select" id="apCategory" name="category">' + catOpts + '</select>', { id: 'apCategory' }) +
             adminField('Efeito ao comprar', '<select class="select" id="apEffect" name="effect">' + productEffectOptions(p.effect || '') + '</select>', { id: 'apEffect' }) +
-            adminField('Ícone', '<select class="select" id="apIcon" name="icon">' + productIconOptions(p.icon) + '</select>', { id: 'apIcon' }) +
-            adminField('Estilo do cartão', '<select class="select" id="apMedia" name="media"><option value="neon"' + (p.media !== 'gold' ? ' selected' : '') + '>Verde (neon)</option><option value="gold"' + (p.media === 'gold' ? ' selected' : '') + '>Dourado</option></select>', { id: 'apMedia' }) +
-            adminField('Tipo de item', '<select class="select" id="apConsumable" name="consumable"><option value="true"' + (p.consumable !== false ? ' selected' : '') + '>Consumível (pode comprar de novo)</option><option value="false"' + (p.consumable === false ? ' selected' : '') + '>Permanente (vai para "Meus itens")</option></select>', { id: 'apConsumable' }) +
-            adminField('Situação', '<select class="select" id="apActive" name="active"><option value="true"' + (p.active !== false ? ' selected' : '') + '>Ativo (aparece na Loja)</option><option value="false"' + (p.active === false ? ' selected' : '') + '>Inativo (oculto)</option></select>', { id: 'apActive' }) +
+            adminField('Ãcone', '<select class="select" id="apIcon" name="icon">' + productIconOptions(p.icon) + '</select>', { id: 'apIcon' }) +
+            adminField('Estilo do cartÃ£o', '<select class="select" id="apMedia" name="media"><option value="neon"' + (p.media !== 'gold' ? ' selected' : '') + '>Verde (neon)</option><option value="gold"' + (p.media === 'gold' ? ' selected' : '') + '>Dourado</option></select>', { id: 'apMedia' }) +
+            adminField('Tipo de item', '<select class="select" id="apConsumable" name="consumable"><option value="true"' + (p.consumable !== false ? ' selected' : '') + '>ConsumÃ­vel (pode comprar de novo)</option><option value="false"' + (p.consumable === false ? ' selected' : '') + '>Permanente (vai para "Meus itens")</option></select>', { id: 'apConsumable' }) +
+            adminField('SituaÃ§Ã£o', '<select class="select" id="apActive" name="active"><option value="true"' + (p.active !== false ? ' selected' : '') + '>Ativo (aparece na Loja)</option><option value="false"' + (p.active === false ? ' selected' : '') + '>Inativo (oculto)</option></select>', { id: 'apActive' }) +
             seloFields('ap', p, { label: 'Selo do item (modelo e cores)' }) +
           '</div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Itens com <strong>efeito</strong> entregam o benefício na hora: +1 giro entra como giro bônus e os itens em dobro ativam o multiplicador por 24 horas. O selo aparece no cartão da Loja com o modelo e as cores escolhidos.</span></div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Itens com <strong>efeito</strong> entregam o benefÃ­cio na hora: +1 giro entra como giro bÃ´nus e os itens em dobro ativam o multiplicador por 24 horas. O selo aparece no cartÃ£o da Loja com o modelo e as cores escolhidos.</span></div>' +
           adminFormFoot(isAdd ? 'Adicionar item' : 'Salvar item', isAdd ? 'plus' : 'check') +
         '</form>'
     });
@@ -5718,31 +5718,31 @@ function openPrintImageModal(id) {
     var mins = isAdd ? d.endsInMin : Math.max(1, Math.ceil(((dl || Date.now()) - Date.now()) / 60000));
     openModal({
       title: isAdd ? 'Criar sorteio' : 'Editar sorteio',
-      eyebrow: 'Painel ADM • ' + (isAdd ? 'Novo sorteio' : esc(String(d.id).toUpperCase())),
+      eyebrow: 'Painel ADM â€¢ ' + (isAdd ? 'Novo sorteio' : esc(String(d.id).toUpperCase())),
       icon: 'ticket',
       size: 'lg',
       body:
         '<form id="adminDrawForm" data-admin-form="draw" data-id="' + esc(isAdd ? '' : d.id) + '" novalidate>' +
           '<div class="form-grid">' +
-            adminField('Título', '<input class="input" id="adTitle" name="title" type="text" maxlength="60" value="' + esc(d.title) + '" placeholder="Ex.: Skin Gold Champion" required>', { full: true, id: 'adTitle' }) +
-            adminField('Prêmio (rótulo)', '<input class="input" id="adPrize" name="prizeLabel" type="text" maxlength="70" value="' + esc(d.prizeLabel) + '" placeholder="Ex.: 5.000 FG" required>', { full: true, id: 'adPrize' }) +
-            adminField('Descrição', '<textarea class="textarea" id="adDesc" name="desc" maxlength="240" required>' + esc(d.desc) + '</textarea>', { full: true, id: 'adDesc' }) +
+            adminField('TÃ­tulo', '<input class="input" id="adTitle" name="title" type="text" maxlength="60" value="' + esc(d.title) + '" placeholder="Ex.: Skin Gold Champion" required>', { full: true, id: 'adTitle' }) +
+            adminField('PrÃªmio (rÃ³tulo)', '<input class="input" id="adPrize" name="prizeLabel" type="text" maxlength="70" value="' + esc(d.prizeLabel) + '" placeholder="Ex.: 5.000 FG" required>', { full: true, id: 'adPrize' }) +
+            adminField('DescriÃ§Ã£o', '<textarea class="textarea" id="adDesc" name="desc" maxlength="240" required>' + esc(d.desc) + '</textarea>', { full: true, id: 'adDesc' }) +
             adminField('Custo do bilhete (FG)', '<input class="input" id="adTicket" name="ticketFg" type="number" min="0" step="1" inputmode="numeric" value="' + d.ticketFg + '" required>', { id: 'adTicket' }) +
-            adminField('Bilhetes grátis por membro', '<input class="input" id="adFree" name="freeTickets" type="number" min="0" step="1" inputmode="numeric" value="' + (d.freeTickets != null ? d.freeTickets : 1) + '" required>', { id: 'adFree' }) +
+            adminField('Bilhetes grÃ¡tis por membro', '<input class="input" id="adFree" name="freeTickets" type="number" min="0" step="1" inputmode="numeric" value="' + (d.freeTickets != null ? d.freeTickets : 1) + '" required>', { id: 'adFree' }) +
             adminField('Participantes (base)', '<input class="input" id="adPart" name="participants" type="number" min="0" step="1" inputmode="numeric" value="' + d.participants + '" required>', { id: 'adPart' }) +
             seloFields('ad', d, { label: 'Selo do sorteio (modelo e cores)' }) +
             adminField('Encerra em (minutos a partir de agora)',
               '<div class="row" style="gap:8px;flex-wrap:wrap">' +
                 '<input class="input" id="adMins" name="endsInMin" type="number" min="1" step="1" inputmode="numeric" value="' + mins + '" style="flex:1;min-width:140px" required>' +
-                '<select class="select" id="adPreset" data-draw-preset="adMins" style="max-width:210px" aria-label="Atalhos de duração">' +
-                  '<option value="">Atalho de duração...</option>' +
+                '<select class="select" id="adPreset" data-draw-preset="adMins" style="max-width:210px" aria-label="Atalhos de duraÃ§Ã£o">' +
+                  '<option value="">Atalho de duraÃ§Ã£o...</option>' +
                   [['60', '1 hora'], ['360', '6 horas'], ['720', '12 horas'], ['1440', '1 dia'], ['10080', '7 dias'], ['43200', '30 dias'], ['86400', '60 dias'], ['129600', '90 dias'], ['259200', '180 dias'], ['525600', '365 dias']].map(function (o) {
                     return '<option value="' + o[0] + '">' + o[1] + '</option>';
                   }).join('') +
                 '</select>' +
               '</div>', { full: true, id: 'adMins' }) +
           '</div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Com custo <strong>0 FG</strong>, o sorteio distribui até o limite de bilhetes grátis por membro. Acima de 0, cada bilhete custa o valor definido. Salvar recalcula o contador a partir de agora.</span></div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Com custo <strong>0 FG</strong>, o sorteio distribui atÃ© o limite de bilhetes grÃ¡tis por membro. Acima de 0, cada bilhete custa o valor definido. Salvar recalcula o contador a partir de agora.</span></div>' +
           adminFormFoot(isAdd ? 'Criar sorteio' : 'Salvar sorteio', isAdd ? 'plus' : 'check') +
         '</form>'
     });
@@ -5752,29 +5752,29 @@ function openPrintImageModal(id) {
   function openEditTierModal(key) {
     var isAdd = !key;
     var t = isAdd
-      ? { rank: 'Novo', title: 'Nova faixa de premiação', text: 'Descreva o que o membro recebe nesta colocação.', value: 0, active: true }
+      ? { rank: 'Novo', title: 'Nova faixa de premiaÃ§Ã£o', text: 'Descreva o que o membro recebe nesta colocaÃ§Ã£o.', value: 0, active: true }
       : D.seasonTiers.filter(function (x) { return x.key === key; })[0];
     if (!t) return;
     openModal({
-      title: isAdd ? 'Adicionar faixa de premiação' : 'Editar premiação por colocação',
-      eyebrow: 'Painel ADM • ' + esc(t.rank) + ' lugar(es)',
+      title: isAdd ? 'Adicionar faixa de premiaÃ§Ã£o' : 'Editar premiaÃ§Ã£o por colocaÃ§Ã£o',
+      eyebrow: 'Painel ADM â€¢ ' + esc(t.rank) + ' lugar(es)',
       icon: 'coins',
       body:
         '<form id="adminTierForm" data-admin-form="tier" data-key="' + esc(isAdd ? '' : t.key) + '" novalidate>' +
           '<div class="form-grid">' +
-            adminField('Colocação (rótulo)', '<input class="input" id="atRank" name="rank" type="text" maxlength="14" value="' + esc(t.rank) + '" placeholder="Ex.: 1º, 4º–10º" required>', { id: 'atRank' }) +
-            adminField('Tipo de prêmio', '<select class="select" id="atRewardType" name="rewardType">' +
+            adminField('ColocaÃ§Ã£o (rÃ³tulo)', '<input class="input" id="atRank" name="rank" type="text" maxlength="14" value="' + esc(t.rank) + '" placeholder="Ex.: 1Âº, 4Âºâ€“10Âº" required>', { id: 'atRank' }) +
+            adminField('Tipo de prÃªmio', '<select class="select" id="atRewardType" name="rewardType">' +
               '<option value="fg"' + ((t.rewardType || 'fg') === 'fg' ? ' selected' : '') + '>FG (FANATIC Gold)</option>' +
               '<option value="reet"' + (t.rewardType === 'reet' ? ' selected' : '') + '>REET (REETFPS)</option>' +
               '<option value="cash"' + (t.rewardType === 'cash' ? ' selected' : '') + '>PB Cash</option>' +
             '</select>', { id: 'atRewardType' }) +
-            adminField('Valor do prêmio', '<input class="input" id="atValue" name="value" type="number" min="0" step="1" inputmode="numeric" value="' + t.value + '" required>', { id: 'atValue' }) +
-            adminField('Título', '<input class="input" id="atTitle" name="title" type="text" maxlength="60" value="' + esc(t.title) + '" required>', { full: true, id: 'atTitle' }) +
-            adminField('Descrição', '<textarea class="textarea" id="atText" name="text" maxlength="240" required>' + esc(t.text) + '</textarea>', { full: true, id: 'atText' }) +
-            adminField('Situação', '<select class="select" id="atActive" name="active"><option value="true"' + (t.active !== false ? ' selected' : '') + '>Ativa</option><option value="false"' + (t.active === false ? ' selected' : '') + '>Inativa</option></select>', { id: 'atActive' }) +
+            adminField('Valor do prÃªmio', '<input class="input" id="atValue" name="value" type="number" min="0" step="1" inputmode="numeric" value="' + t.value + '" required>', { id: 'atValue' }) +
+            adminField('TÃ­tulo', '<input class="input" id="atTitle" name="title" type="text" maxlength="60" value="' + esc(t.title) + '" required>', { full: true, id: 'atTitle' }) +
+            adminField('DescriÃ§Ã£o', '<textarea class="textarea" id="atText" name="text" maxlength="240" required>' + esc(t.text) + '</textarea>', { full: true, id: 'atText' }) +
+            adminField('SituaÃ§Ã£o', '<select class="select" id="atActive" name="active"><option value="true"' + (t.active !== false ? ' selected' : '') + '>Ativa</option><option value="false"' + (t.active === false ? ' selected' : '') + '>Inativa</option></select>', { id: 'atActive' }) +
           '</div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>A colocação define o pagamento automático no fim da temporada: use <strong>"1º"</strong>, <strong>"2º"</strong>, <strong>"3º"</strong> ou intervalos como <strong>"4º–10º"</strong> e <strong>"11º–50º"</strong>.</span></div>' +
-          adminFormFoot(isAdd ? 'Adicionar faixa' : 'Salvar premiação', isAdd ? 'plus' : 'check') +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>A colocaÃ§Ã£o define o pagamento automÃ¡tico no fim da temporada: use <strong>"1Âº"</strong>, <strong>"2Âº"</strong>, <strong>"3Âº"</strong> ou intervalos como <strong>"4Âºâ€“10Âº"</strong> e <strong>"11Âºâ€“50Âº"</strong>.</span></div>' +
+          adminFormFoot(isAdd ? 'Adicionar faixa' : 'Salvar premiaÃ§Ã£o', isAdd ? 'plus' : 'check') +
         '</form>'
     });
   }
@@ -5782,27 +5782,27 @@ function openPrintImageModal(id) {
   function openEditPremiumModal(key) {
     var isAdd = !key;
     var p = isAdd
-      ? { icon: 'crown', title: 'Novo prêmio em destaque', text: 'Descreva o prêmio e quem pode recebê-lo.', tag: 'Novo selo', active: true }
+      ? { icon: 'crown', title: 'Novo prÃªmio em destaque', text: 'Descreva o prÃªmio e quem pode recebÃª-lo.', tag: 'Novo selo', active: true }
       : D.premiumPrizes.filter(function (x) { return x.key === key; })[0];
     if (!p) return;
     openModal({
-      title: isAdd ? 'Adicionar prêmio em destaque' : 'Editar prêmio em destaque',
-      eyebrow: 'Painel ADM • Prêmios da Temporada',
+      title: isAdd ? 'Adicionar prÃªmio em destaque' : 'Editar prÃªmio em destaque',
+      eyebrow: 'Painel ADM â€¢ PrÃªmios da Temporada',
       icon: 'crown',
       tone: 'gold',
       body:
         '<form id="adminPremiumForm" data-admin-form="premium" data-key="' + esc(isAdd ? '' : p.key) + '" novalidate>' +
           '<div class="form-grid">' +
-            adminField('Título', '<input class="input" id="appTitle" name="title" type="text" maxlength="60" value="' + esc(p.title) + '" required>', { full: true, id: 'appTitle' }) +
-            adminField('Descrição', '<textarea class="textarea" id="appText" name="text" maxlength="240" required>' + esc(p.text) + '</textarea>', { full: true, id: 'appText' }) +
-            adminField('Colocação do prêmio', '<select class="select" id="appPlace" name="place">' +
+            adminField('TÃ­tulo', '<input class="input" id="appTitle" name="title" type="text" maxlength="60" value="' + esc(p.title) + '" required>', { full: true, id: 'appTitle' }) +
+            adminField('DescriÃ§Ã£o', '<textarea class="textarea" id="appText" name="text" maxlength="240" required>' + esc(p.text) + '</textarea>', { full: true, id: 'appText' }) +
+            adminField('ColocaÃ§Ã£o do prÃªmio', '<select class="select" id="appPlace" name="place">' +
               [['top1', 'TOP 1'], ['top2', 'TOP 2'], ['top3', 'TOP 3'], ['top4-10', 'TOP 4 A TOP 10']].map(function (o) {
                 return '<option value="' + o[0] + '"' + ((p.place || 'top1') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
               }).join('') + '</select>', { id: 'appPlace' }) +
-            seloFields('app', p, { label: 'Selo do prêmio (ex.: 1º lugar, Top 3)', badgeName: 'tag' }) +
-            adminField('Situação', '<select class="select" id="appActive" name="active"><option value="true"' + (p.active !== false ? ' selected' : '') + '>Ativo</option><option value="false"' + (p.active === false ? ' selected' : '') + '>Inativo</option></select>', { id: 'appActive' }) +
+            seloFields('app', p, { label: 'Selo do prÃªmio (ex.: 1Âº lugar, Top 3)', badgeName: 'tag' }) +
+            adminField('SituaÃ§Ã£o', '<select class="select" id="appActive" name="active"><option value="true"' + (p.active !== false ? ' selected' : '') + '>Ativo</option><option value="false"' + (p.active === false ? ' selected' : '') + '>Inativo</option></select>', { id: 'appActive' }) +
           '</div>' +
-          adminFormFoot(isAdd ? 'Adicionar prêmio' : 'Salvar prêmio', isAdd ? 'plus' : 'check') +
+          adminFormFoot(isAdd ? 'Adicionar prÃªmio' : 'Salvar prÃªmio', isAdd ? 'plus' : 'check') +
         '</form>'
     });
     initSeloPreview('app');
@@ -5810,10 +5810,10 @@ function openPrintImageModal(id) {
 
   function achievementKindOptions(current) {
     var kinds = [
-      { v: '', l: 'Progresso manual (editável)' },
-      { v: 'spins', l: 'Automático: giros na roleta' },
-      { v: 'items', l: 'Automático: compras na Loja' },
-      { v: 'draws', l: 'Automático: sorteios participados' }
+      { v: '', l: 'Progresso manual (editÃ¡vel)' },
+      { v: 'spins', l: 'AutomÃ¡tico: giros na roleta' },
+      { v: 'items', l: 'AutomÃ¡tico: compras na Loja' },
+      { v: 'draws', l: 'AutomÃ¡tico: sorteios participados' }
     ];
     return kinds.map(function (o) {
       return '<option value="' + o.v + '"' + (current === o.v ? ' selected' : '') + '>' + o.l + '</option>';
@@ -5829,22 +5829,22 @@ function openPrintImageModal(id) {
     var dyn = !!a.dynamic;
     openModal({
       title: isAdd ? 'Adicionar conquista' : 'Editar conquista',
-      eyebrow: 'Painel ADM • Conquistas',
+      eyebrow: 'Painel ADM â€¢ Conquistas',
       icon: 'medal',
       size: 'lg',
       body:
         '<form id="adminAchForm" data-admin-form="achievement" data-id="' + esc(isAdd ? '' : a.id) + '" novalidate>' +
           '<div class="form-grid">' +
             adminField('Nome', '<input class="input" id="aaName" name="name" type="text" maxlength="60" value="' + esc(a.name) + '" required>', { full: true, id: 'aaName' }) +
-            adminField('Descrição', '<textarea class="textarea" id="aaDesc" name="desc" maxlength="240" required>' + esc(a.desc) + '</textarea>', { full: true, id: 'aaDesc' }) +
+            adminField('DescriÃ§Ã£o', '<textarea class="textarea" id="aaDesc" name="desc" maxlength="240" required>' + esc(a.desc) + '</textarea>', { full: true, id: 'aaDesc' }) +
             adminField('Recompensa (FG)', '<input class="input" id="aaReward" name="reward" type="number" min="0" step="1" inputmode="numeric" value="' + a.reward + '" required>', { id: 'aaReward' }) +
             adminField('Meta', '<input class="input" id="aaGoal" name="goal" type="number" min="1" step="1" inputmode="numeric" value="' + a.goal + '" required>', { id: 'aaGoal' }) +
-            adminField('Ícone', '<select class="select" id="aaIcon" name="icon">' + productIconOptions(a.icon) + '</select>', { id: 'aaIcon' }) +
+            adminField('Ãcone', '<select class="select" id="aaIcon" name="icon">' + productIconOptions(a.icon) + '</select>', { id: 'aaIcon' }) +
             adminField('Tipo de progresso', '<select class="select" id="aaKind" name="kind"' + (!isAdd ? ' disabled' : '') + '>' + achievementKindOptions(isAdd ? '' : (a.dynamic || '')) + '</select>', { id: 'aaKind' }) +
             (dyn || isAdd ? '' : adminField('Progresso atual', '<input class="input" id="aaProgress" name="progress" type="number" min="0" step="1" inputmode="numeric" value="' + a.progress + '" required>', { id: 'aaProgress' })) +
-            adminField('Situação', '<select class="select" id="aaActive" name="active"><option value="true"' + (a.active !== false ? ' selected' : '') + '>Ativa</option><option value="false"' + (a.active === false ? ' selected' : '') + '>Inativa</option></select>', { id: 'aaActive' }) +
+            adminField('SituaÃ§Ã£o', '<select class="select" id="aaActive" name="active"><option value="true"' + (a.active !== false ? ' selected' : '') + '>Ativa</option><option value="false"' + (a.active === false ? ' selected' : '') + '>Inativa</option></select>', { id: 'aaActive' }) +
           '</div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Conquistas com <strong>progresso automático</strong> (giros, compras ou sorteios) calculam o avanço pela própria conta do membro. O botão de resgate só aparece quando a meta é alcançada.</span></div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Conquistas com <strong>progresso automÃ¡tico</strong> (giros, compras ou sorteios) calculam o avanÃ§o pela prÃ³pria conta do membro. O botÃ£o de resgate sÃ³ aparece quando a meta Ã© alcanÃ§ada.</span></div>' +
           adminFormFoot(isAdd ? 'Adicionar conquista' : 'Salvar conquista', isAdd ? 'plus' : 'check') +
         '</form>'
     });
@@ -5900,7 +5900,7 @@ function openPrintImageModal(id) {
       if (apiEnabled()) {
         window.FANATIC_API.changePassword(nick, newPass)
           .then(function () { toast('Senha alterada!', 'A nova senha vale para ' + nick + '.', 'gold'); })
-          .catch(function (e) { toast('Não foi possível alterar a senha', e.message || 'Tente novamente.', 'gold'); });
+          .catch(function (e) { toast('NÃ£o foi possÃ­vel alterar a senha', e.message || 'Tente novamente.', 'gold'); });
       } else {
         hashPassword(newPass, null, function (h) {
           var k = accountKey(nick);
@@ -5911,16 +5911,16 @@ function openPrintImageModal(id) {
       adminLog('Senha da conta ' + nick + ' alterada pelo ADM.', 'WARN', 'gold');
     }
     if (role === 'Auxiliar' && !S.auxWallets[nick]) {
-      // Novo auxiliar já recebe a carteira de distribuição.
+      // Novo auxiliar jÃ¡ recebe a carteira de distribuiÃ§Ã£o.
       S.auxWallets[nick] = { fg: 100, spins: 100, at: Date.now() };
-      adminLog('Carteira de distribuição criada para o novo auxiliar ' + nick + ' (100 FG + 100 giros).', 'GOLD', 'gold');
+      adminLog('Carteira de distribuiÃ§Ã£o criada para o novo auxiliar ' + nick + ' (100 FG + 100 giros).', 'GOLD', 'gold');
     }
-    adminLog('Conta editada: ' + nick + ' • ' + role + ' • ' + status + ' • ' + fmt(fg) + ' FG • ' + bonusSpins + ' giros bônus.', 'INFO', 'neon');
+    adminLog('Conta editada: ' + nick + ' â€¢ ' + role + ' â€¢ ' + status + ' â€¢ ' + fmt(fg) + ' FG â€¢ ' + bonusSpins + ' giros bÃ´nus.', 'INFO', 'neon');
     save();
     closeModal();
     applyAdminData();
     refresh();
-    toast('Conta atualizada!', 'As alterações de ' + nick + ' já valem em todo o protótipo.', 'neon');
+    toast('Conta atualizada!', 'As alteraÃ§Ãµes de ' + nick + ' jÃ¡ valem em todo o protÃ³tipo.', 'neon');
   }
 
   function submitAdminAddFg(form) {
@@ -5930,13 +5930,13 @@ function openPrintImageModal(id) {
     var fd = new FormData(form);
     var amount = round2(parseFloat(fd.get('amount')));
     if (!isFinite(amount) || amount <= 0) {
-      toast('Valor inválido', 'Informe um valor de FG maior que zero.', 'gold');
+      toast('Valor invÃ¡lido', 'Informe um valor de FG maior que zero.', 'gold');
       return;
     }
-    var reason = String(fd.get('reason') || '').trim().slice(0, 80) || 'Crédito ADM';
+    var reason = String(fd.get('reason') || '').trim().slice(0, 80) || 'CrÃ©dito ADM';
     if (nick === SELF_NICK) {
       S.fg = round2(S.fg + amount);
-      addLedger('admin', 'Crédito ADM: ' + reason, amount, 'fg');
+      addLedger('admin', 'CrÃ©dito ADM: ' + reason, amount, 'fg');
     } else {
       var ov = Object.assign({}, S.adminData.members[nick] || {});
       ov.fg = round2(m.fg + amount);
@@ -5957,10 +5957,10 @@ function openPrintImageModal(id) {
     var fd = new FormData(form);
     var amount = Math.round(parseFloat(fd.get('amount')));
     if (!isFinite(amount) || amount <= 0) {
-      toast('Quantidade inválida', 'Informe um número inteiro de giros maior que zero.', 'gold');
+      toast('Quantidade invÃ¡lida', 'Informe um nÃºmero inteiro de giros maior que zero.', 'gold');
       return;
     }
-    var reason = String(fd.get('reason') || '').trim().slice(0, 80) || 'Bônus ADM';
+    var reason = String(fd.get('reason') || '').trim().slice(0, 80) || 'BÃ´nus ADM';
     if (nick === SELF_NICK) {
       S.bonusSpins = Math.round(Number(S.bonusSpins) || 0) + amount;
     } else {
@@ -5968,12 +5968,12 @@ function openPrintImageModal(id) {
       ov.bonusSpins = Math.round(Number(m.bonusSpins) || 0) + amount;
       S.adminData.members[nick] = ov;
     }
-    adminLog('+' + fmt(amount) + ' giros bônus para ' + nick + ' (' + reason + ').', 'GOLD', 'gold');
+    adminLog('+' + fmt(amount) + ' giros bÃ´nus para ' + nick + ' (' + reason + ').', 'GOLD', 'gold');
     save();
     closeModal();
     applyAdminData();
     refresh();
-    toast('Giros bônus adicionados!', '+' + fmt(amount) + ' giro' + (amount > 1 ? 's' : '') + ' para ' + nick + '.', 'primary');
+    toast('Giros bÃ´nus adicionados!', '+' + fmt(amount) + ' giro' + (amount > 1 ? 's' : '') + ' para ' + nick + '.', 'primary');
   }
 
   function submitAdminProduct(form) {
@@ -5983,7 +5983,7 @@ function openPrintImageModal(id) {
     var desc = String(fd.get('desc') || '').trim();
     var price = Math.round(parseFloat(fd.get('price')));
     if (!name || !desc || !isFinite(price) || price < 0) {
-      toast('Dados inválidos', 'Preencha nome, descrição e um preço válido (0 ou mais).', 'gold');
+      toast('Dados invÃ¡lidos', 'Preencha nome, descriÃ§Ã£o e um preÃ§o vÃ¡lido (0 ou mais).', 'gold');
       return;
     }
     var category = String(fd.get('category') || 'reetfps');
@@ -6014,22 +6014,22 @@ function openPrintImageModal(id) {
       id = 'c' + Date.now().toString(36) + Math.floor(Math.random() * 90 + 10);
       patch.custom = true;
       S.adminData.products[id] = Object.assign({ id: id }, patch);
-      adminLog('Item adicionado à Loja: ' + name + ' • ' + fmt(price) + ' FG.', 'INFO', 'neon');
+      adminLog('Item adicionado Ã  Loja: ' + name + ' â€¢ ' + fmt(price) + ' FG.', 'INFO', 'neon');
       save();
       closeModal();
       applyAdminData();
       refresh();
-      toast('Item adicionado!', '"' + name + '" já está à venda na Loja' + (patch.active ? '' : ' (marcado como inativo)') + '.', 'neon');
+      toast('Item adicionado!', '"' + name + '" jÃ¡ estÃ¡ Ã  venda na Loja' + (patch.active ? '' : ' (marcado como inativo)') + '.', 'neon');
       return;
     }
     var existing = S.adminData.products[id] || {};
     S.adminData.products[id] = Object.assign({}, existing, patch, { custom: !!existing.custom });
-    adminLog('Item da Loja editado: ' + name + ' • ' + fmt(price) + ' FG.', 'INFO', 'neon');
+    adminLog('Item da Loja editado: ' + name + ' â€¢ ' + fmt(price) + ' FG.', 'INFO', 'neon');
     save();
     closeModal();
     applyAdminData();
     refresh();
-    toast('Item atualizado!', '"' + name + '" já está com os novos dados na Loja.', 'neon');
+    toast('Item atualizado!', '"' + name + '" jÃ¡ estÃ¡ com os novos dados na Loja.', 'neon');
   }
 
   function submitAdminDraw(form) {
@@ -6043,7 +6043,7 @@ function openPrintImageModal(id) {
     var participants = Math.round(parseFloat(fd.get('participants')));
     var mins = Math.round(parseFloat(fd.get('endsInMin')));
     if (!title || !prizeLabel || !desc || !isFinite(ticketFg) || ticketFg < 0) {
-      toast('Dados inválidos', 'Preencha título, prêmio, descrição e um custo de bilhete válido.', 'gold');
+      toast('Dados invÃ¡lidos', 'Preencha tÃ­tulo, prÃªmio, descriÃ§Ã£o e um custo de bilhete vÃ¡lido.', 'gold');
       return;
     }
     if (!isFinite(freeTickets) || freeTickets < 0) freeTickets = 0;
@@ -6062,17 +6062,17 @@ function openPrintImageModal(id) {
         id: nid, custom: true, icon: 'ticket', tone: 'gold', featured: false, art: ''
       }, patch);
       S.deadlines['draw-' + nid] = Date.now() + mins * 60000;
-      adminLog('Sorteio criado: ' + title + ' • prêmio ' + prizeLabel + ' • encerra em ' + mins + ' min.', 'INFO', 'neon');
+      adminLog('Sorteio criado: ' + title + ' â€¢ prÃªmio ' + prizeLabel + ' â€¢ encerra em ' + mins + ' min.', 'INFO', 'neon');
       save();
       closeModal();
       applyAdminData();
       refresh();
-      toast('Sorteio criado!', '"' + title + '" já está aberto em Sorteios e no card Eventos da Arena.', 'gold');
+      toast('Sorteio criado!', '"' + title + '" jÃ¡ estÃ¡ aberto em Sorteios e no card Eventos da Arena.', 'gold');
       return;
     }
     S.adminData.draws[id] = Object.assign({}, S.adminData.draws[id] || {}, patch);
     S.deadlines['draw-' + id] = Date.now() + mins * 60000;
-    adminLog('Sorteio editado: ' + title + ' • prêmio ' + prizeLabel + ' • encerra em ' + mins + ' min.', 'INFO', 'neon');
+    adminLog('Sorteio editado: ' + title + ' â€¢ prÃªmio ' + prizeLabel + ' â€¢ encerra em ' + mins + ' min.', 'INFO', 'neon');
     save();
     closeModal();
     applyAdminData();
@@ -6091,12 +6091,12 @@ function openPrintImageModal(id) {
     }
     confirmModal({
       title: 'Realizar o sorteio?',
-      eyebrow: 'Sorteio • ' + esc(d.title),
+      eyebrow: 'Sorteio â€¢ ' + esc(d.title),
       icon: 'wheel',
       tone: 'gold',
       confirmLabel: 'Sortear agora',
-      body: '<p>O sorteio <strong>' + esc(d.title) + '</strong> será encerrado e um ganhador será escolhido entre os participantes.</p>' +
-        '<p class="txt-sm muted">Prêmio: ' + esc(d.prizeLabel) + '. A escolha é aleatória e fica registrada no painel.</p>',
+      body: '<p>O sorteio <strong>' + esc(d.title) + '</strong> serÃ¡ encerrado e um ganhador serÃ¡ escolhido entre os participantes.</p>' +
+        '<p class="txt-sm muted">PrÃªmio: ' + esc(d.prizeLabel) + '. A escolha Ã© aleatÃ³ria e fica registrada no painel.</p>',
       onConfirm: function () {
         var pool = (D.players && D.players.length ? D.players : D.members).map(function (p) { return p.nick; });
         var myTickets = toInt(S.tickets[id], 0, 0);
@@ -6125,9 +6125,9 @@ function openPrintImageModal(id) {
           '<span class="result-hero__icon">' + icon('ticket') + '</span>' +
           '<span class="result-hero__label">' + esc(d.title) + '</span>' +
           '<span class="result-hero__value">' + esc(result.winner) + '</span>' +
-          '<span class="result-hero__desc">Prêmio: ' + esc(result.prize || d.prizeLabel) + ' • sorteado em ' + U.dateTime(new Date(result.at).toISOString().slice(0, 16).replace('T', ' ')) + '.</span>' +
+          '<span class="result-hero__desc">PrÃªmio: ' + esc(result.prize || d.prizeLabel) + ' â€¢ sorteado em ' + U.dateTime(new Date(result.at).toISOString().slice(0, 16).replace('T', ' ')) + '.</span>' +
         '</div>' +
-        '<div class="notice" style="margin-top:14px">' + icon('info') + '<span>O resultado fica registrado na aba Sorteios do ADM e na lista de ganhadores da página de Sorteios.</span></div>',
+        '<div class="notice" style="margin-top:14px">' + icon('info') + '<span>O resultado fica registrado na aba Sorteios do ADM e na lista de ganhadores da pÃ¡gina de Sorteios.</span></div>',
       foot: '<button class="btn btn--secondary" type="button" data-action="close-modal">Fechar</button>' +
             '<button class="btn btn--gold" type="button" data-action="adm-tab" data-tab="draws">' + icon('ticket') + 'Ver no ADM</button>'
     });
@@ -6143,7 +6143,7 @@ function openPrintImageModal(id) {
     var text = String(fd.get('text') || '').trim();
     var value = Math.round(parseFloat(fd.get('value')));
     if (!rank || !title || !text || !isFinite(value) || value < 0) {
-      toast('Dados inválidos', 'Preencha colocação, título, descrição e valor (0 ou mais).', 'gold');
+      toast('Dados invÃ¡lidos', 'Preencha colocaÃ§Ã£o, tÃ­tulo, descriÃ§Ã£o e valor (0 ou mais).', 'gold');
       return;
     }
     var patch = {
@@ -6153,23 +6153,23 @@ function openPrintImageModal(id) {
     };
     if (key && /^\d+$/.test(key) && BASE.seasonTiers[parseInt(key, 10)]) {
       S.adminData.seasonTiers[key] = Object.assign({}, S.adminData.seasonTiers[key] || {}, patch);
-      adminLog('Premiação por colocação editada: ' + rank + ' • ' + title + ' • ' + fmt(value) + ' FG.', 'INFO', 'neon');
+      adminLog('PremiaÃ§Ã£o por colocaÃ§Ã£o editada: ' + rank + ' â€¢ ' + title + ' â€¢ ' + fmt(value) + ' FG.', 'INFO', 'neon');
       save(); closeModal(); applyAdminData(); refresh();
-      toast('Premiação atualizada!', rank + ' • ' + title + ' valendo ' + fmt(value) + ' FG.', 'neon');
+      toast('PremiaÃ§Ã£o atualizada!', rank + ' â€¢ ' + title + ' valendo ' + fmt(value) + ' FG.', 'neon');
       return;
     }
     if (key && /^c/.test(key) && S.adminData.seasonTiers[key]) {
       S.adminData.seasonTiers[key] = Object.assign({}, S.adminData.seasonTiers[key], patch, { custom: true, key: key });
-      adminLog('Premiação por colocação editada: ' + rank + ' • ' + title + ' • ' + fmt(value) + ' FG.', 'INFO', 'neon');
+      adminLog('PremiaÃ§Ã£o por colocaÃ§Ã£o editada: ' + rank + ' â€¢ ' + title + ' â€¢ ' + fmt(value) + ' FG.', 'INFO', 'neon');
       save(); closeModal(); applyAdminData(); refresh();
-      toast('Premiação atualizada!', rank + ' • ' + title + ' valendo ' + fmt(value) + ' FG.', 'neon');
+      toast('PremiaÃ§Ã£o atualizada!', rank + ' â€¢ ' + title + ' valendo ' + fmt(value) + ' FG.', 'neon');
       return;
     }
     var nk = 'c' + Date.now().toString(36) + Math.floor(Math.random() * 90 + 10);
     S.adminData.seasonTiers[nk] = Object.assign({ key: nk, custom: true }, patch);
-    adminLog('Faixa de premiação adicionada: ' + rank + ' • ' + title + ' • ' + fmt(value) + ' FG.', 'INFO', 'neon');
+    adminLog('Faixa de premiaÃ§Ã£o adicionada: ' + rank + ' â€¢ ' + title + ' â€¢ ' + fmt(value) + ' FG.', 'INFO', 'neon');
     save(); closeModal(); applyAdminData(); refresh();
-    toast('Faixa adicionada!', rank + ' • ' + title + ' valendo ' + fmt(value) + ' FG.', 'neon');
+    toast('Faixa adicionada!', rank + ' â€¢ ' + title + ' valendo ' + fmt(value) + ' FG.', 'neon');
   }
 
   function submitAdminPremium(form) {
@@ -6179,7 +6179,7 @@ function openPrintImageModal(id) {
     var text = String(fd.get('text') || '').trim();
     var selo = readSeloForm(fd, 'tag');
     if (!title || !text || !selo.tag) {
-      toast('Dados inválidos', 'Preencha título, descrição e selo do prêmio.', 'gold');
+      toast('Dados invÃ¡lidos', 'Preencha tÃ­tulo, descriÃ§Ã£o e selo do prÃªmio.', 'gold');
       return;
     }
     var patch = {
@@ -6191,23 +6191,23 @@ function openPrintImageModal(id) {
     };
     if (key && /^\d+$/.test(key) && BASE.premiumPrizes[parseInt(key, 10)]) {
       S.adminData.premiumPrizes[key] = Object.assign({}, S.adminData.premiumPrizes[key] || {}, patch);
-      adminLog('Prêmio em destaque editado: ' + title + ' (' + selo.tag + ').', 'INFO', 'neon');
+      adminLog('PrÃªmio em destaque editado: ' + title + ' (' + selo.tag + ').', 'INFO', 'neon');
       save(); closeModal(); applyAdminData(); refresh();
-      toast('Prêmio atualizado!', '"' + title + '" já aparece em Premiações.', 'gold');
+      toast('PrÃªmio atualizado!', '"' + title + '" jÃ¡ aparece em PremiaÃ§Ãµes.', 'gold');
       return;
     }
     if (key && /^c/.test(key) && S.adminData.premiumPrizes[key]) {
       S.adminData.premiumPrizes[key] = Object.assign({}, S.adminData.premiumPrizes[key], patch, { custom: true, key: key });
-      adminLog('Prêmio em destaque editado: ' + title + ' (' + selo.tag + ').', 'INFO', 'neon');
+      adminLog('PrÃªmio em destaque editado: ' + title + ' (' + selo.tag + ').', 'INFO', 'neon');
       save(); closeModal(); applyAdminData(); refresh();
-      toast('Prêmio atualizado!', '"' + title + '" já aparece em Premiações.', 'gold');
+      toast('PrÃªmio atualizado!', '"' + title + '" jÃ¡ aparece em PremiaÃ§Ãµes.', 'gold');
       return;
     }
     var nk = 'c' + Date.now().toString(36) + Math.floor(Math.random() * 90 + 10);
     S.adminData.premiumPrizes[nk] = Object.assign({ key: nk, custom: true, icon: 'crown' }, patch);
-    adminLog('Prêmio em destaque adicionado: ' + title + ' (' + selo.tag + ').', 'INFO', 'neon');
+    adminLog('PrÃªmio em destaque adicionado: ' + title + ' (' + selo.tag + ').', 'INFO', 'neon');
     save(); closeModal(); applyAdminData(); refresh();
-    toast('Prêmio adicionado!', '"' + title + '" já aparece em Premiações.', 'gold');
+    toast('PrÃªmio adicionado!', '"' + title + '" jÃ¡ aparece em PremiaÃ§Ãµes.', 'gold');
   }
 
   function submitAdminAchievement(form) {
@@ -6218,7 +6218,7 @@ function openPrintImageModal(id) {
     var reward = Math.round(parseFloat(fd.get('reward')));
     var goal = Math.round(parseFloat(fd.get('goal')));
     if (!name || !desc || !isFinite(reward) || reward < 0 || !isFinite(goal) || goal < 1) {
-      toast('Dados inválidos', 'Preencha nome, descrição, recompensa (0 ou mais) e meta (1 ou mais).', 'gold');
+      toast('Dados invÃ¡lidos', 'Preencha nome, descriÃ§Ã£o, recompensa (0 ou mais) e meta (1 ou mais).', 'gold');
       return;
     }
     var active = String(fd.get('active')) !== 'false';
@@ -6232,9 +6232,9 @@ function openPrintImageModal(id) {
       };
       if (kind) fresh.dynamic = kind;
       S.adminData.achievements[nid] = fresh;
-      adminLog('Conquista adicionada: ' + name + ' • +' + fmt(reward) + ' FG • meta ' + goal + '.', 'INFO', 'neon');
+      adminLog('Conquista adicionada: ' + name + ' â€¢ +' + fmt(reward) + ' FG â€¢ meta ' + goal + '.', 'INFO', 'neon');
       save(); closeModal(); applyAdminData(); refresh();
-      toast('Conquista adicionada!', '"' + name + '" já está valendo em Premiações.', 'neon');
+      toast('Conquista adicionada!', '"' + name + '" jÃ¡ estÃ¡ valendo em PremiaÃ§Ãµes.', 'neon');
       return;
     }
     var cur = D.achievements.filter(function (x) { return x.id === id; })[0];
@@ -6248,9 +6248,9 @@ function openPrintImageModal(id) {
       if (fd.get('progress') != null) ov.progress = progress;
     }
     S.adminData.achievements[id] = Object.assign({}, existing, ov, { custom: !!existing.custom || !base });
-    adminLog('Conquista editada: ' + name + ' • +' + fmt(reward) + ' FG • meta ' + goal + '.', 'INFO', 'neon');
+    adminLog('Conquista editada: ' + name + ' â€¢ +' + fmt(reward) + ' FG â€¢ meta ' + goal + '.', 'INFO', 'neon');
     save(); closeModal(); applyAdminData(); refresh();
-    toast('Conquista atualizada!', '"' + name + '" já está valendo em Premiações.', 'neon');
+    toast('Conquista atualizada!', '"' + name + '" jÃ¡ estÃ¡ valendo em PremiaÃ§Ãµes.', 'neon');
   }
 
   function normalizeWeights(weights) {
@@ -6286,11 +6286,11 @@ function openPrintImageModal(id) {
       endLabel: txt('endLabel', BASE.season.endLabel).slice(0, 30)
     });
     if (days !== curDays) S.deadlines.seasonEnd = Date.now() + days * DAY;
-    adminLog('Temporada atualizada: ' + S.adminData.season.number + ' • ' + S.adminData.season.name + ' • prêmios ' + fmt(S.adminData.season.prizePool) + ' FG.', 'INFO', 'neon');
+    adminLog('Temporada atualizada: ' + S.adminData.season.number + ' â€¢ ' + S.adminData.season.name + ' â€¢ prÃªmios ' + fmt(S.adminData.season.prizePool) + ' FG.', 'INFO', 'neon');
     save();
     applyAdminData();
     refresh();
-    toast('Temporada atualizada!', 'Temporada ' + S.adminData.season.number + ' • ' + S.adminData.season.name + ' já está valendo.', 'neon');
+    toast('Temporada atualizada!', 'Temporada ' + S.adminData.season.number + ' â€¢ ' + S.adminData.season.name + ' jÃ¡ estÃ¡ valendo.', 'neon');
   }
 
   function submitAdminScoring(form) {
@@ -6305,18 +6305,18 @@ function openPrintImageModal(id) {
       changed.push(label + ' ' + value);
     });
     S.adminData.scoring = ov;
-    adminLog('Regras de pontuação atualizadas: ' + changed.join(', ') + '.', 'INFO', 'neon');
+    adminLog('Regras de pontuaÃ§Ã£o atualizadas: ' + changed.join(', ') + '.', 'INFO', 'neon');
     save();
     applyAdminData();
     refresh();
-    toast('Pontuação atualizada!', 'As regras de "Como pontuar" já foram salvas.', 'neon');
+    toast('PontuaÃ§Ã£o atualizada!', 'As regras de "Como pontuar" jÃ¡ foram salvas.', 'neon');
   }
 
   function submitAdminRoulette(form) {
     var fd = new FormData(form);
     var cost = Math.round(parseFloat(fd.get('cost')));
     if (!isFinite(cost) || cost < 1) {
-      toast('Custo inválido', 'O custo por giro precisa ser 1 FG ou mais.', 'gold');
+      toast('Custo invÃ¡lido', 'O custo por giro precisa ser 1 FG ou mais.', 'gold');
       return;
     }
     var values = [], weights = [];
@@ -6327,18 +6327,18 @@ function openPrintImageModal(id) {
       weights.push(isFinite(w) && w >= 0 ? w : b.weight);
     });
     if (weights.reduce(function (a, b) { return a + b; }, 0) <= 0) {
-      toast('Chances inválidas', 'Informe pelo menos uma faixa com chance maior que zero.', 'gold');
+      toast('Chances invÃ¡lidas', 'Informe pelo menos uma faixa com chance maior que zero.', 'gold');
       return;
     }
     var norm = normalizeWeights(weights);
     var segments = BASE.roulette.segments.map(function (b, i) { return { value: values[i], weight: norm[i] }; });
     S.adminData.roulette = { cost: cost, segments: segments };
     var maxV = Math.max.apply(null, values);
-    adminLog('Roleta atualizada: ' + cost + ' FG por giro • prêmio máximo ' + fmt(maxV) + ' FG.', 'INFO', 'neon');
+    adminLog('Roleta atualizada: ' + cost + ' FG por giro â€¢ prÃªmio mÃ¡ximo ' + fmt(maxV) + ' FG.', 'INFO', 'neon');
     save();
     applyAdminData();
     refresh();
-    toast('Roleta atualizada!', 'Giro por ' + cost + ' FG • prêmio máximo de ' + fmt(maxV) + ' FG.', 'gold');
+    toast('Roleta atualizada!', 'Giro por ' + cost + ' FG â€¢ prÃªmio mÃ¡ximo de ' + fmt(maxV) + ' FG.', 'gold');
   }
 
   function submitAdminGoal(form) {
@@ -6347,12 +6347,12 @@ function openPrintImageModal(id) {
     var target = Math.round(parseFloat(fd.get('target')));
     var sales = Math.round(parseFloat(fd.get('sales')));
     if (!label || !isFinite(target) || target < 1 || !isFinite(sales) || sales < 0) {
-      toast('Dados inválidos', 'Informe título, meta (1 ou mais) e vendidos (0 ou mais).', 'gold');
+      toast('Dados invÃ¡lidos', 'Informe tÃ­tulo, meta (1 ou mais) e vendidos (0 ou mais).', 'gold');
       return;
     }
     S.adminData.storeGoal = { label: label.slice(0, 60), target: target };
     S.storeSales = sales;
-    adminLog('Meta da Loja atualizada: ' + label + ' • ' + fmt(sales) + ' de ' + fmt(target) + ' itens.', 'INFO', 'neon');
+    adminLog('Meta da Loja atualizada: ' + label + ' â€¢ ' + fmt(sales) + ' de ' + fmt(target) + ' itens.', 'INFO', 'neon');
     save();
     applyAdminData();
     refresh();
@@ -6364,12 +6364,12 @@ function openPrintImageModal(id) {
     S.adminData.sections = Object.assign({}, S.adminData.sections || {}, {
       brasileirao: String(fd.get('brasileirao')) !== 'false'
     });
-    adminLog('Abas do site atualizadas: Brasileirão ' + (S.adminData.sections.brasileirao ? 'ativo' : 'desativado') + '.', 'INFO', 'neon');
+    adminLog('Abas do site atualizadas: BrasileirÃ£o ' + (S.adminData.sections.brasileirao ? 'ativo' : 'desativado') + '.', 'INFO', 'neon');
     save();
     applyAdminData();
     if (route === 'brasileirao' && D.sections && D.sections.brasileirao === false) location.hash = '#/inicio';
     refresh();
-    toast('Abas atualizadas!', S.adminData.sections.brasileirao ? 'O Brasileirão voltou ao menu.' : 'A aba Brasileirão foi desativada e saiu do menu.', 'neon');
+    toast('Abas atualizadas!', S.adminData.sections.brasileirao ? 'O BrasileirÃ£o voltou ao menu.' : 'A aba BrasileirÃ£o foi desativada e saiu do menu.', 'neon');
   }
 
   function submitAdminMatchRules(form) {
@@ -6386,11 +6386,11 @@ function openPrintImageModal(id) {
     var windowMin = toInt(fd.get('fgWindow'), D.matchFg ? D.matchFg.windowMin : 60, 1);
     S.adminData.matchPoints = { lossPoint: lossPoint, win: win };
     S.adminData.matchFg = { first: first, others: others, loss: 0, windowMin: windowMin };
-    adminLog('Regras de partidas atualizadas: derrota ' + lossPoint + ' pt • FG ' + first + ' / ' + others + ' (resgate ' + windowMin + ' min).', 'INFO', 'neon');
+    adminLog('Regras de partidas atualizadas: derrota ' + lossPoint + ' pt â€¢ FG ' + first + ' / ' + others + ' (resgate ' + windowMin + ' min).', 'INFO', 'neon');
     save();
     applyAdminData();
     refresh();
-    toast('Regras de partidas salvas!', 'As próximas partidas usam a nova tabela; as antigas mantêm a regra do envio.', 'neon');
+    toast('Regras de partidas salvas!', 'As prÃ³ximas partidas usam a nova tabela; as antigas mantÃªm a regra do envio.', 'neon');
   }
 
   function submitAdminClan(form) {
@@ -6401,10 +6401,10 @@ function openPrintImageModal(id) {
     var rank = Math.max(0, Math.round(parseFloat(fd.get('rank')) || 0));
     S.clan = { xp: xp, rank: rank || null };
     var lv = U.clanLevel(xp);
-    adminLog('POP XP do clã atualizado: ' + fmt(xp) + ' XP • nível ' + lv.level + (rank ? ' • TOP ' + rank : '') + '.', 'INFO', 'neon');
+    adminLog('POP XP do clÃ£ atualizado: ' + fmt(xp) + ' XP â€¢ nÃ­vel ' + lv.level + (rank ? ' â€¢ TOP ' + rank : '') + '.', 'INFO', 'neon');
     save();
     refresh();
-    toast('Meta do Clã atualizada!', fmt(xp) + ' XP • nível ' + lv.level + (rank ? ' • TOP ' + rank : '') + '.', 'gold');
+    toast('Meta do ClÃ£ atualizada!', fmt(xp) + ' XP â€¢ nÃ­vel ' + lv.level + (rank ? ' â€¢ TOP ' + rank : '') + '.', 'gold');
   }
 
   function submitAdminForm(kind, form) {
@@ -6463,9 +6463,9 @@ function openPrintImageModal(id) {
       a.click();
       document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
-      toast('Relatório exportado!', D.members.length + ' contas exportadas em CSV (fanatic-arena-contas.csv).', 'neon');
+      toast('RelatÃ³rio exportado!', D.members.length + ' contas exportadas em CSV (fanatic-arena-contas.csv).', 'neon');
     } catch (err) {
-      toast('Exportação indisponível', 'Seu navegador bloqueou o download do CSV.', 'gold');
+      toast('ExportaÃ§Ã£o indisponÃ­vel', 'Seu navegador bloqueou o download do CSV.', 'gold');
     }
   }
 
@@ -6477,10 +6477,10 @@ function openPrintImageModal(id) {
     confirmModal({
       tone: 'gold',
       icon: 'rotate-ccw',
-      eyebrow: 'Demonstração',
+      eyebrow: 'DemonstraÃ§Ã£o',
       title: 'Reiniciar dados da demo?',
       confirmLabel: 'Reiniciar tudo',
-      body: '<p>Isso apaga <strong>saldo, giros, compras, bilhetes e conquistas resgatadas</strong> desta demonstração e restaura o estado inicial.</p><p class="txt-sm muted">Nenhum dado real do sistema é afetado.</p>',
+      body: '<p>Isso apaga <strong>saldo, giros, compras, bilhetes e conquistas resgatadas</strong> desta demonstraÃ§Ã£o e restaura o estado inicial.</p><p class="txt-sm muted">Nenhum dado real do sistema Ã© afetado.</p>',
       onConfirm: function () {
         try { localStorage.removeItem(STORAGE_KEY); } catch (err) { /* ignora */ }
         S = defaultState();
@@ -6488,21 +6488,21 @@ function openPrintImageModal(id) {
         applyAdminData();
         save();
         refresh();
-        toast('Demonstração reiniciada', 'Saldo, giros, conquistas, compras e edições do ADM voltaram ao estado inicial.', 'neon');
+        toast('DemonstraÃ§Ã£o reiniciada', 'Saldo, giros, conquistas, compras e ediÃ§Ãµes do ADM voltaram ao estado inicial.', 'neon');
       }
     });
   }
 
   /* ==========================================================================
-     EDITOR ADM — ATIVAR/DESATIVAR, REMOVER E RESTAURAR
+     EDITOR ADM â€” ATIVAR/DESATIVAR, REMOVER E RESTAURAR
      ========================================================================== */
   function admCollection(kind) {
     var A = S.adminData;
     if (kind === 'product') return { bucket: A.products, list: D.products, keyField: 'id', label: 'Item da Loja' };
     if (kind === 'member') return { bucket: A.members, list: D.members, keyField: 'nick', label: 'Membro' };
     if (kind === 'draw') return { bucket: A.draws, list: D.draws, keyField: 'id', label: 'Sorteio' };
-    if (kind === 'premium') return { bucket: A.premiumPrizes, list: D.premiumPrizes, keyField: 'key', label: 'Prêmio em destaque' };
-    if (kind === 'tier') return { bucket: A.seasonTiers, list: D.seasonTiers, keyField: 'key', label: 'Faixa de premiação' };
+    if (kind === 'premium') return { bucket: A.premiumPrizes, list: D.premiumPrizes, keyField: 'key', label: 'PrÃªmio em destaque' };
+    if (kind === 'tier') return { bucket: A.seasonTiers, list: D.seasonTiers, keyField: 'key', label: 'Faixa de premiaÃ§Ã£o' };
     if (kind === 'achievement') return { bucket: A.achievements, list: D.achievements, keyField: 'id', label: 'Conquista' };
     return null;
   }
@@ -6517,7 +6517,7 @@ function openPrintImageModal(id) {
     var c = admCollection(kind);
     var item = admFind(kind, key);
     if (!c || !item) return;
-    var next = item.active === false; // estava inativo → ativa
+    var next = item.active === false; // estava inativo â†’ ativa
     var ov = Object.assign({}, c.bucket[key] || {});
     ov.active = next;
     if (item.custom) ov.custom = true;
@@ -6542,20 +6542,20 @@ function openPrintImageModal(id) {
     }
     confirmModal({
       title: 'Remover ' + (kind === 'premium' || kind === 'tier' ? 'da lista' : 'do site') + '?',
-      eyebrow: 'Painel ADM • ' + esc(label),
+      eyebrow: 'Painel ADM â€¢ ' + esc(label),
       icon: 'trash',
       tone: 'gold',
       confirmLabel: 'Remover',
       body: '<p>O item <strong>' + esc(label) + '</strong> deixa de aparecer no site imediatamente.</p>' +
         (refund > 0
-          ? '<p>Você comprou <strong>' + refundQty + ' bilhete(s)</strong> neste sorteio e receberá <strong class="gold">' + fmt(refund) + ' FG</strong> de volta no saldo.</p>'
-          : (kind === 'draw' ? '<p class="txt-sm muted">Você não tem bilhetes comprados neste sorteio.</p>' : '')) +
-        '<p class="txt-sm muted">' + (item.custom ? 'Ele foi adicionado por você no ADM e será apagado de vez.' : 'Ele é um item original e poderá ser restaurado depois pelo botão "Restaurar removidos".') + '</p>',
+          ? '<p>VocÃª comprou <strong>' + refundQty + ' bilhete(s)</strong> neste sorteio e receberÃ¡ <strong class="gold">' + fmt(refund) + ' FG</strong> de volta no saldo.</p>'
+          : (kind === 'draw' ? '<p class="txt-sm muted">VocÃª nÃ£o tem bilhetes comprados neste sorteio.</p>' : '')) +
+        '<p class="txt-sm muted">' + (item.custom ? 'Ele foi adicionado por vocÃª no ADM e serÃ¡ apagado de vez.' : 'Ele Ã© um item original e poderÃ¡ ser restaurado depois pelo botÃ£o "Restaurar removidos".') + '</p>',
       onConfirm: function () {
         if (kind === 'draw') {
           if (refund > 0) {
             S.fg = round2(S.fg + refund);
-            addLedger('sorteio', 'Reembolso do sorteio excluído: ' + label, refund, 'fg');
+            addLedger('sorteio', 'Reembolso do sorteio excluÃ­do: ' + label, refund, 'fg');
           }
           delete S.tickets[key];
           if (S.ticketNumbers) delete S.ticketNumbers[key];
@@ -6565,7 +6565,7 @@ function openPrintImageModal(id) {
         var ov = Object.assign({}, c.bucket[key] || {});
         if (item.custom) delete c.bucket[key];
         else { ov._deleted = true; c.bucket[key] = ov; }
-        adminLog(c.label + ' removido: ' + label + (refund > 0 ? ' • ' + fmt(refund) + ' FG reembolsados ao membro.' : '.'), 'WARN', 'gold');
+        adminLog(c.label + ' removido: ' + label + (refund > 0 ? ' â€¢ ' + fmt(refund) + ' FG reembolsados ao membro.' : '.'), 'WARN', 'gold');
         save();
         applyAdminData();
         refresh();
@@ -6590,14 +6590,14 @@ function openPrintImageModal(id) {
   }
 
   /* ==========================================================================
-     DESPACHO DE AÇÕES
+     DESPACHO DE AÃ‡Ã•ES
      ========================================================================== */
-  /* Ações exclusivas do painel ADM: exigem sessão + cargo Master. */
+  /* AÃ§Ãµes exclusivas do painel ADM: exigem sessÃ£o + cargo Master. */
   var ADMIN_ONLY = /^(adm-|view-user|edit-member|add-fg|add-spins|edit-product|toggle-product|delete-product|restore-removed|add-product|edit-draw|add-draw|run-draw|delete-draw|edit-tier|toggle-tier|delete-tier|add-tier|edit-premium|toggle-premium|delete-premium|add-premium|edit-achievement|toggle-achievement|delete-achievement|add-achievement|rename-player|delete-order|bingo-open|bingo-start|bingo-stop|bingo-cancel|bingo-mode|bingo-next-ball|delete-bingo-history|clear-bingo-history|auto-check-bingo)/;
 
   function handleAction(action, el, event) {
     if (ADMIN_ONLY.test(action) && (!isMaster() || !isLoggedIn())) {
-      toast('Acesso restrito', 'Entre com uma conta Master para usar o painel de administração.', 'gold');
+      toast('Acesso restrito', 'Entre com uma conta Master para usar o painel de administraÃ§Ã£o.', 'gold');
       return;
     }
     switch (action) {
@@ -6614,7 +6614,7 @@ function openPrintImageModal(id) {
       case 'copy-text': {
         var copyTxt = String(el.dataset.text || '');
         if (!copyTxt) return 'keep';
-        var copied = function () { toast('Copiado!', 'Conteúdo copiado para a área de transferência.', 'gold'); };
+        var copied = function () { toast('Copiado!', 'ConteÃºdo copiado para a Ã¡rea de transferÃªncia.', 'gold'); };
         var copyFallback = function () {
           try {
             var ta = document.createElement('textarea');
@@ -6640,7 +6640,7 @@ function openPrintImageModal(id) {
         S.readNotifications = D.notifications.map(function (n) { return n.id; });
         save();
         renderHeaderBits(); renderNotifPanel(); renderRight();
-        toast('Notificações marcadas como lidas', null, 'muted');
+        toast('NotificaÃ§Ãµes marcadas como lidas', null, 'muted');
         return 'keep';
       case 'open-notification': {
         var id = el.dataset.id;
@@ -6699,7 +6699,7 @@ function openPrintImageModal(id) {
       case 'join-room': joinRoom(el.dataset.id); return;
       case 'leave-room': leaveRoom(el.dataset.id); return;
       case 'watch-room':
-        toast('Transmissão ao vivo', 'A partida está acontecendo agora. A sala de transmissão abriria em uma nova janela no sistema completo.', 'gold');
+        toast('TransmissÃ£o ao vivo', 'A partida estÃ¡ acontecendo agora. A sala de transmissÃ£o abriria em uma nova janela no sistema completo.', 'gold');
         return;
       case 'filter-rooms':
         S.roomFilter = el.dataset.filter || 'all';
@@ -6731,7 +6731,7 @@ function openPrintImageModal(id) {
         var tid = el.dataset.id;
         S.auxTickets[tid] = 'mine';
         save(); refresh();
-        toast('Chamado assumido', 'Você está atendendo o chamado ' + tid + '.', 'neon');
+        toast('Chamado assumido', 'VocÃª estÃ¡ atendendo o chamado ' + tid + '.', 'neon');
         return;
       }
       case 'resolve-ticket': {
@@ -6807,7 +6807,7 @@ function openPrintImageModal(id) {
       }
       case 'edit-member': openEditMemberModal(el.dataset.nick); return;
       case 'delete-member':
-        if (el.dataset.nick === SELF_NICK) { toast('Não permitido', 'Você não pode excluir a própria conta.', 'gold'); return; }
+        if (el.dataset.nick === SELF_NICK) { toast('NÃ£o permitido', 'VocÃª nÃ£o pode excluir a prÃ³pria conta.', 'gold'); return; }
         deleteAdmItem('member', el.dataset.nick);
         return;
       case 'add-fg': openAddFgModal(el.dataset.nick); return;
@@ -6825,7 +6825,7 @@ function openPrintImageModal(id) {
       case 'reset-demo': askResetDemo(); return 'keep';
       case 'logout-demo':
         closePanels();
-        toast('Sessão de demonstração', 'No sistema completo, o logout encerraria a sessão com segurança.', 'muted');
+        toast('SessÃ£o de demonstraÃ§Ã£o', 'No sistema completo, o logout encerraria a sessÃ£o com seguranÃ§a.', 'muted');
         return 'keep';
       default: return;
     }
@@ -6865,7 +6865,7 @@ function openPrintImageModal(id) {
       if (!file) return;
       processPhotoFile(file, function (dataUrl) {
         applyPhotoPreview(prefix, dataUrl);
-        toast('Foto carregada', 'Pré-visualização atualizada. Salve o formulário para confirmar.', 'neon');
+        toast('Foto carregada', 'PrÃ©-visualizaÃ§Ã£o atualizada. Salve o formulÃ¡rio para confirmar.', 'neon');
       });
     } else if (t.matches('[data-print-file]')) {
       var files = t.files ? Array.prototype.slice.call(t.files) : [];
@@ -6978,18 +6978,18 @@ function openPrintImageModal(id) {
     closeDrawer();
     closeModal();
     refresh(true);
-    document.title = TITLES[route] + ' — FANATIC Arena 2.0';
+    document.title = TITLES[route] + ' â€” FANATIC Arena 2.0';
     if (!initial && changed) window.scrollTo(0, 0);
   }
 
   /* ==========================================================================
-     PAGAMENTO AUTOMÁTICO DA TEMPORADA
-     Ao encerrar, cada membro recebe conforme a colocação (por pontos) nas
-     faixas ativas de premiação. Paga uma única vez por término de temporada.
+     PAGAMENTO AUTOMÃTICO DA TEMPORADA
+     Ao encerrar, cada membro recebe conforme a colocaÃ§Ã£o (por pontos) nas
+     faixas ativas de premiaÃ§Ã£o. Paga uma Ãºnica vez por tÃ©rmino de temporada.
      ========================================================================== */
   function tierRange(label) {
     var s = String(label == null ? '' : label);
-    var m = s.match(/(\d+)\s*[º°ªo]?\s*[-–—]\s*(\d+)/);
+    var m = s.match(/(\d+)\s*[ÂºÂ°Âªo]?\s*[-â€“â€”]\s*(\d+)/);
     if (m) return [parseInt(m[1], 10), parseInt(m[2], 10)];
     m = s.match(/(\d+)/);
     if (m) return [parseInt(m[1], 10), parseInt(m[1], 10)];
@@ -6998,7 +6998,7 @@ function openPrintImageModal(id) {
 
   function paySeason(deadline) {
     var tiers = (D.seasonTiers || []).filter(function (t) { return t.active !== false; });
-    var ranking = D.ranking.slice(); // já ordenado por pontos
+    var ranking = D.ranking.slice(); // jÃ¡ ordenado por pontos
     var total = 0, paid = 0, pendingItems = 0;
     ranking.forEach(function (r, i) {
       var rank = i + 1;
@@ -7010,10 +7010,10 @@ function openPrintImageModal(id) {
       if (!tier) return;
       var val = Number(tier.value) || 0;
       if (val <= 0) return;
-      // Elegibilidade: só recebe quem disputou ao menos uma partida.
+      // Elegibilidade: sÃ³ recebe quem disputou ao menos uma partida.
       if (!(Number(r.matches) > 0)) return;
       if ((tier.rewardType || 'fg') !== 'fg') {
-        // REET / PB Cash não têm saldo próprio no protótipo: registra para entrega manual.
+        // REET / PB Cash nÃ£o tÃªm saldo prÃ³prio no protÃ³tipo: registra para entrega manual.
         pendingItems++;
         return;
       }
@@ -7032,12 +7032,12 @@ function openPrintImageModal(id) {
     if (!Array.isArray(S.seasonPayouts)) S.seasonPayouts = [];
     S.seasonPayouts.push({ deadline: deadline, season: D.season.number, paid: paid, total: total, pending: pendingItems, at: Date.now() });
     if (S.seasonPayouts.length > 5) S.seasonPayouts = S.seasonPayouts.slice(-5);
-    if (total > 0) addLedger('conquista', 'Premiação da Temporada ' + D.season.number + ' (colocação)', total, 'fg');
+    if (total > 0) addLedger('conquista', 'PremiaÃ§Ã£o da Temporada ' + D.season.number + ' (colocaÃ§Ã£o)', total, 'fg');
     save();
     applyAdminData();
     refresh();
     if (total > 0 || pendingItems) {
-      toast('Premiação da temporada creditada!', (total > 0 ? fmt(total) + ' FG distribuídos para ' + paid + ' membro(s).' : '') + (pendingItems ? ' ' + pendingItems + ' prêmio(s) REET/PB Cash registrados para entrega.' : ''), 'gold');
+      toast('PremiaÃ§Ã£o da temporada creditada!', (total > 0 ? fmt(total) + ' FG distribuÃ­dos para ' + paid + ' membro(s).' : '') + (pendingItems ? ' ' + pendingItems + ' prÃªmio(s) REET/PB Cash registrados para entrega.' : ''), 'gold');
     }
   }
 
@@ -7051,7 +7051,7 @@ function openPrintImageModal(id) {
   }
 
   /* ==========================================================================
-     RELÓGIO (contadores + multiplicador)
+     RELÃ“GIO (contadores + multiplicador)
      ========================================================================== */
   var lastKnownDay = new Date().toDateString();
   var zeroRefresh = null;
@@ -7097,7 +7097,7 @@ function openPrintImageModal(id) {
       }, 60);
     }
 
-    // Gold em Dobro: expiração
+    // Gold em Dobro: expiraÃ§Ã£o
     if (S.goldDoubleUntil) {
       var rem = S.goldDoubleUntil - now;
       if (rem <= 0) {
@@ -7111,7 +7111,7 @@ function openPrintImageModal(id) {
       }
     }
 
-    // Pontos em Dobro: expiração
+    // Pontos em Dobro: expiraÃ§Ã£o
     if (S.pointsDoubleUntil) {
       var pRem = S.pointsDoubleUntil - now;
       if (pRem <= 0) {
@@ -7125,14 +7125,14 @@ function openPrintImageModal(id) {
       }
     }
 
-    // Bônus diário: libera novamente após a meia-noite
+    // BÃ´nus diÃ¡rio: libera novamente apÃ³s a meia-noite
     var today = new Date().toDateString();
     if (today !== lastKnownDay) {
       lastKnownDay = today;
       if (!S.spinning) refresh();
     }
 
-    // Prazos das notificações (sorteios, FG de partidas...) ao vivo
+    // Prazos das notificaÃ§Ãµes (sorteios, FG de partidas...) ao vivo
     var notifDls = document.querySelectorAll('[data-notif-deadline]');
     for (var nd = 0; nd < notifDls.length; nd++) {
       var nEl = notifDls[nd];
@@ -7140,7 +7140,7 @@ function openPrintImageModal(id) {
       nEl.textContent = (nEl.dataset.notifPrefix || 'Encerra em ') + shortRemaining(nDl - now);
     }
 
-    // FG de partidas aprovadas: contador de resgate e expiração
+    // FG de partidas aprovadas: contador de resgate e expiraÃ§Ã£o
     var fgTimers = document.querySelectorAll('[data-fg-claim-timer]');
     var fgExpired = false;
     for (var ft = 0; ft < fgTimers.length; ft++) {
@@ -7151,24 +7151,24 @@ function openPrintImageModal(id) {
     }
     if (fgExpired && !S.spinning) refresh();
 
-    // Fim da temporada: paga as premiações automaticamente (uma vez por término)
+    // Fim da temporada: paga as premiaÃ§Ãµes automaticamente (uma vez por tÃ©rmino)
     checkSeasonPayout();
 
-    // Bingo: fim da animação da bola e sorteio automático
+    // Bingo: fim da animaÃ§Ã£o da bola e sorteio automÃ¡tico
     if (S.bingo && S.bingo.animating && now >= (S.bingo.animUntil || 0)) finishBallAnimation();
     if (S.bingo && S.bingo.status === 'running' && S.bingo.mode === 'auto' && !S.bingo.animating && now >= (S.bingo.nextBallAt || 0)) {
       drawBingoBall();
       if (route === 'bingo' || route === 'adm') refresh();
     }
 
-    // Mantém as notificações (sino, painel e card lateral) sincronizadas em tempo real.
+    // MantÃ©m as notificaÃ§Ãµes (sino, painel e card lateral) sincronizadas em tempo real.
     if (tickCount % 5 === 0 && isLoggedIn()) syncNotifications();
   }
 
   /* ==========================================================================
-     ATUALIZAÇÃO AUTOMÁTICA
+     ATUALIZAÃ‡ÃƒO AUTOMÃTICA
      Compara o ETag dos arquivos publicados com o do carregamento atual.
-     Quando uma nova versão entra no ar, recarrega a página com segurança.
+     Quando uma nova versÃ£o entra no ar, recarrega a pÃ¡gina com seguranÃ§a.
      ========================================================================== */
   var assetVersion = null;
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
@@ -7195,19 +7195,19 @@ function openPrintImageModal(id) {
 
   /* Print travado em "processando" (fila interrompida) volta para pendente. */
   function healStalePrints() {
-    // Enquanto a fila persistida não foi retomada, não decide nada: a imagem
-    // pode estar no IndexedDB e a análise continua após o carregamento.
+    // Enquanto a fila persistida nÃ£o foi retomada, nÃ£o decide nada: a imagem
+    // pode estar no IndexedDB e a anÃ¡lise continua apÃ³s o carregamento.
     if (!printQueueResumed && isLoggedIn()) return;
     var now = Date.now();
     var changed = false;
     (S.matchPrints || []).forEach(function (m) {
       if (m.status !== 'processing') return;
-      // Fila ainda em andamento nesta aba (ou print na fila): não interromper.
+      // Fila ainda em andamento nesta aba (ou print na fila): nÃ£o interromper.
       if (printJobs[m.id] || printQueue.some(function (q) { return q.id === m.id; })) return;
       if (now - (m.at || 0) > 300000) {
         m.status = 'pending';
         m.progress = 100;
-        m.statusNote = 'Análise interrompida • confira ou reenvie';
+        m.statusNote = 'AnÃ¡lise interrompida â€¢ confira ou reenvie';
         changed = true;
       }
     });
@@ -7222,7 +7222,7 @@ function openPrintImageModal(id) {
       if (v === assetVersion) return;
       if (isBusyForReload()) { setTimeout(checkForUpdates, 30000); return; }
       location.reload();
-    }).catch(function () { /* offline ou sem cabeçalhos */ });
+    }).catch(function () { /* offline ou sem cabeÃ§alhos */ });
   }
 
   function initAutoUpdate() {
@@ -7237,7 +7237,7 @@ function openPrintImageModal(id) {
   }
 
   /* ==========================================================================
-     INICIALIZAÇÃO
+     INICIALIZAÃ‡ÃƒO
      ========================================================================== */
   function init() {
     var menuBtn = document.getElementById('menuBtn');
@@ -7286,19 +7286,19 @@ function openPrintImageModal(id) {
     route = currentRoute();
     if (!apiEnabled()) {
       refresh(true);
-      // Fila de análise de prints: retoma o que ficou em andamento antes de recarregar.
+      // Fila de anÃ¡lise de prints: retoma o que ficou em andamento antes de recarregar.
       resumePrintQueue();
     } else {
-      // Evita flicker (pontos locais/base -> pontos do servidor): renderiza após sync.
+      // Evita flicker (pontos locais/base -> pontos do servidor): renderiza apÃ³s sync.
       var _view = document.getElementById('view');
       if (_view) _view.innerHTML = '<div class="muted" style="padding:28px 8px;text-align:center">Carregando...</div>';
     }
-    document.title = TITLES[route] + ' — FANATIC Arena 2.0';
+    document.title = TITLES[route] + ' â€” FANATIC Arena 2.0';
     tick();
     setInterval(tick, 1000);
     initAutoUpdate();
 
-    /* Backend opcional: restaura sessão e fotos públicas quando a API está ligada. */
+    /* Backend opcional: restaura sessÃ£o e fotos pÃºblicas quando a API estÃ¡ ligada. */
     if (apiEnabled()) {
       window.FANATIC_API.me().then(function (res) {
         S.session = { nick: res.player.nick, at: Date.now() };
@@ -7313,7 +7313,7 @@ function openPrintImageModal(id) {
           refresh();
         });
       }).then(loadSharedSite).catch(function (err) {
-        // Sessão do servidor expirou: não adianta ficar "logado" só no navegador.
+        // SessÃ£o do servidor expirou: nÃ£o adianta ficar "logado" sÃ³ no navegador.
         if (err && err.status === 401 && S.session) {
           S.session = null;
           save();
@@ -7351,6 +7351,33 @@ function openPrintImageModal(id) {
     }
   }
 
+  function bindPrintZoom() {
+    document.addEventListener('mousemove', function (e) {
+      var wrap = e.target && e.target.closest ? e.target.closest('.print-zoom') : null;
+      document.querySelectorAll('.print-zoom.is-zooming').forEach(function (w) {
+        if (w !== wrap) { w.classList.remove('is-zooming'); var im = w.querySelector('img'); if (im) { im.style.transform = ''; im.style.transformOrigin = ''; } }
+      });
+      if (!wrap) return;
+      var img = wrap.querySelector('img');
+      if (!img) return;
+      var r = wrap.getBoundingClientRect();
+      var x = ((e.clientX - r.left) / Math.max(1, r.width)) * 100;
+      var y = ((e.clientY - r.top) / Math.max(1, r.height)) * 100;
+      wrap.classList.add('is-zooming');
+      img.style.transformOrigin = x.toFixed(2) + '% ' + y.toFixed(2) + '%';
+      img.style.transform = 'scale(2.6)';
+    });
+    document.addEventListener('mouseleave', function (e) {
+      var t = e.target;
+      if (t && t.classList && t.classList.contains('print-zoom')) {
+        t.classList.remove('is-zooming');
+        var img = t.querySelector('img'); if (img) { img.style.transform = ''; img.style.transformOrigin = ''; }
+      }
+    }, true);
+  }
+
+  bindPrintZoom();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', safeInit);
   else safeInit();
 })();
+
