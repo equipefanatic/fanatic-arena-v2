@@ -206,7 +206,6 @@
             '<a class="btn btn--primary btn--lg" href="#/temporada">' + icon('trophy') + 'Ver temporada</a>' +
           '</div>' +
         '</div>' +
-        '<span class="hero__chip">' + icon('trophy') + '<b>+' + U.fmt(D.season.prizePool) + ' FG</b> em prêmios</span>' +
       '</section>';
 
     var shortcuts =
