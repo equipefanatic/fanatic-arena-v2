@@ -62,10 +62,28 @@ module.exports = async function handler(req, res) {
     if (fg > (Number(wallet.fg) || 0) || spins > (Number(wallet.spins) || 0)) {
       return fail(res, 400, 'Saldo insuficiente na carteira do auxiliar');
     }
+    // Limite por membro: cada auxiliar envia no máximo 10 FG e 10 giros para o mesmo membro.
+    const MAX_FG = 10, MAX_SPINS = 10;
+    const fromKey = String(acc.nick || '').normalize('NFKC').trim().toLowerCase();
+    const toKey = auth.nickKey(target.nick);
+    const auxGiven = site.auxGiven && typeof site.auxGiven === 'object' ? site.auxGiven : {};
+    const givenBy = auxGiven[fromKey] && typeof auxGiven[fromKey] === 'object' ? auxGiven[fromKey] : {};
+    const given = givenBy[toKey] || { fg: 0, spins: 0 };
+    const usedFg = Math.max(0, Math.round(Number(given.fg) || 0));
+    const usedSpins = Math.max(0, Math.round(Number(given.spins) || 0));
+    if (usedFg >= MAX_FG && usedSpins >= MAX_SPINS) {
+      return fail(res, 400, 'Limite atingido: você já enviou ' + MAX_FG + ' FG e ' + MAX_SPINS + ' giros para este membro');
+    }
+    if (usedFg + fg > MAX_FG || usedSpins + spins > MAX_SPINS) {
+      return fail(res, 400, 'Limite por membro: restam ' + Math.max(0, MAX_FG - usedFg) + ' FG e ' + Math.max(0, MAX_SPINS - usedSpins) + ' giro(s) para este membro (máx. ' + MAX_FG + ' FG e ' + MAX_SPINS + ' giros)');
+    }
     wallet.fg = (Number(wallet.fg) || 0) - fg;
     wallet.spins = (Number(wallet.spins) || 0) - spins;
     wallets[acc.nick] = wallet;
     site.auxWallets = wallets;
+    givenBy[toKey] = { fg: usedFg + fg, spins: usedSpins + spins };
+    auxGiven[fromKey] = givenBy;
+    site.auxGiven = auxGiven;
     await sql`update site_state set data = ${JSON.stringify(site)}::jsonb, updated_at = now() where id = 1`;
 
     const psRow = (await sql`select data from player_state where player_id = ${target.player_id} limit 1`)[0];

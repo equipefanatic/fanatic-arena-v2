@@ -782,6 +782,7 @@
       remotePhotos: {},
       auxWallets: {},
       auxGrants: [],
+      auxGiven: {},
       savedLoginId: '',
       bingoSound: true,
       myPrizes: [],
@@ -941,6 +942,7 @@
         merged.profiles = merged.profiles && typeof merged.profiles === 'object' ? merged.profiles : {};
         merged.auxWallets = merged.auxWallets && typeof merged.auxWallets === 'object' ? merged.auxWallets : {};
         merged.auxGrants = Array.isArray(merged.auxGrants) ? merged.auxGrants : [];
+        merged.auxGiven = merged.auxGiven && typeof merged.auxGiven === 'object' ? merged.auxGiven : {};
         merged.newPlayers = Array.isArray(merged.newPlayers) ? merged.newPlayers : [];
         // Sorteios com prazo vencido voltam ao prazo original ao recarregar, para a demo continuar utilizável.
         // Sorteios já realizados (com ganhador) permanecem encerrados.
@@ -2418,16 +2420,21 @@
         serverDone = true;
         maybeFinishPrint(id, serverResult);
       };
-      var tryLocal = function () {
+      var tryLocal = function (aiErr) {
+        var curRec = findPrint(id);
+        if (curRec && aiErr) {
+          curRec.aiError = String((aiErr && aiErr.message) || aiErr || 'falha desconhecida').slice(0, 300);
+          save();
+        }
         runLocalOcr(id, apiImage, function (fields) {
           finishServer(fields ? { fields: fields, source: 'leitor' } : null);
         });
       };
       if (apiEnabled()) {
-        window.FANATIC_API.analyzePrint(apiImage).then(function (r) {
+        window.FANATIC_API.analyzePrint(apiImage, D.members.map(function (m) { return m.nick; })).then(function (r) {
           if (r && r.duplicate) finishServer({ duplicate: true });
           else if (r && r.fields) finishServer({ fields: r.fields, source: 'ia', sig: r.sig });
-          else tryLocal();
+          else tryLocal('Resposta vazia da IA');
         }).catch(tryLocal);
       } else {
         tryLocal();
@@ -3237,7 +3244,7 @@
 
   /* Campos COMPARTILHADOS do site (todos os visitantes veem o mesmo):
      configuração do ADM, ranking, loja, bingo, sorteios, XP do clã, etc. */
-  var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'drawResults', 'bingo', 'storeSales', 'seasonPayout', 'newPlayers', 'learning', 'deadlines', 'matchPrints'];
+  var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'auxGiven', 'drawResults', 'bingo', 'storeSales', 'seasonPayout', 'newPlayers', 'learning', 'deadlines', 'matchPrints'];
 
   function accountKey(nick) {
     return D.nickKey ? D.nickKey(nick) : String(nick == null ? '' : nick).toLowerCase();
@@ -4313,6 +4320,25 @@
   var AUX_REFRESH_MS = 30 * DAY;
   var AUX_START_FG = 100;
   var AUX_START_SPINS = 100;
+  // Limite que cada auxiliar pode enviar a um mesmo membro (total acumulado).
+  var AUX_MEMBER_MAX_FG = 10;
+  var AUX_MEMBER_MAX_SPINS = 10;
+
+  function auxNickKey(n) { return String(n || '').normalize('NFKC').trim().toLowerCase(); }
+  function auxGivenTo(from, to) {
+    var mine = (S.auxGiven && S.auxGiven[auxNickKey(from)]) || {};
+    var g = mine[auxNickKey(to)] || {};
+    return { fg: Math.max(0, Number(g.fg) || 0), spins: Math.max(0, Number(g.spins) || 0) };
+  }
+  function addAuxGiven(from, to, fg, spins) {
+    if (!S.auxGiven || typeof S.auxGiven !== 'object') S.auxGiven = {};
+    var f = auxNickKey(from), t = auxNickKey(to);
+    if (!S.auxGiven[f] || typeof S.auxGiven[f] !== 'object') S.auxGiven[f] = {};
+    var cur = S.auxGiven[f][t] || { fg: 0, spins: 0 };
+    cur.fg = Math.max(0, Math.round((Number(cur.fg) || 0) + (Number(fg) || 0)));
+    cur.spins = Math.max(0, Math.round((Number(cur.spins) || 0) + (Number(spins) || 0)));
+    S.auxGiven[f][t] = cur;
+  }
 
   function refreshAuxWallets() {
     var changed = false;
@@ -4339,20 +4365,26 @@
     var wallet = S.auxWallets[me] || { fg: 0, spins: 0 };
     var m = getMember(target);
     if (!m) { toast('Membro sem cadastro', 'Esta conta ainda não tem registro de membro para receber.', 'muted'); return; }
+    var given = auxGivenTo(me, target);
+    var remFg = Math.max(0, AUX_MEMBER_MAX_FG - given.fg);
+    var remSpins = Math.max(0, AUX_MEMBER_MAX_SPINS - given.spins);
+    var limitNote = '<div class="notice" style="margin-bottom:12px">' + icon('shield-check') + '<span>Limite por membro: até <strong>' + AUX_MEMBER_MAX_FG + ' FG</strong> e <strong>' + AUX_MEMBER_MAX_SPINS + ' giros</strong>. Já enviado para ' + esc(target) + ': ' + fmt(given.fg) + ' FG e ' + fmt(given.spins) + ' giro(s). Restam <strong class="gold-value">' + fmt(remFg) + ' FG</strong> e <strong class="gold-value">' + fmt(remSpins) + ' giro(s)</strong>.</span></div>';
     openModal({
       title: 'Enviar para o membro',
       eyebrow: 'Área do Auxiliar • ' + esc(target),
       icon: 'send',
-      body:
-        '<form id="adminAuxSendForm" data-admin-form="auxsend" data-nick="' + esc(target) + '" novalidate>' +
+      body: (remFg || remSpins)
+        ? ('<form id="adminAuxSendForm" data-admin-form="auxsend" data-nick="' + esc(target) + '" novalidate>' +
           '<div class="notice" style="margin-bottom:12px">' + icon('info') + '<span>Saldo da sua carteira de auxiliar: <strong class="gold-value">' + fmt(wallet.fg) + ' FG</strong> e <strong class="gold-value">' + fmt(wallet.spins) + ' giros</strong>.</span></div>' +
+          limitNote +
           '<div class="form-grid">' +
-            adminField('FG para enviar', '<input class="input" id="axFg" name="fg" type="number" min="0" step="1" inputmode="numeric" value="0" required>', { id: 'axFg' }) +
-            adminField('Giros para enviar', '<input class="input" id="axSpins" name="spins" type="number" min="0" step="1" inputmode="numeric" value="0" required>', { id: 'axSpins' }) +
+            adminField('FG para enviar (máx. ' + Math.min(remFg, Math.round(Number(wallet.fg) || 0)) + ')', '<input class="input" id="axFg" name="fg" type="number" min="0" max="' + remFg + '" step="1" inputmode="numeric" value="0" required>', { id: 'axFg' }) +
+            adminField('Giros para enviar (máx. ' + Math.min(remSpins, Math.round(Number(wallet.spins) || 0)) + ')', '<input class="input" id="axSpins" name="spins" type="number" min="0" max="' + remSpins + '" step="1" inputmode="numeric" value="0" required>', { id: 'axSpins' }) +
           '</div>' +
           '<div class="notice" style="margin-top:12px">' + icon('shield-check') + '<span>A distribuição é registrada no log do ADM (quem enviou, para quem, quanto e quando).</span></div>' +
           adminFormFoot('Enviar ao membro', 'send') +
-        '</form>'
+        '</form>')
+        : (limitNote + '<div class="notice">' + icon('lock') + '<span>Limite atingido para este membro: ' + AUX_MEMBER_MAX_FG + ' FG e ' + AUX_MEMBER_MAX_SPINS + ' giros já foram enviados.</span></div>')
     });
   }
 
@@ -4366,6 +4398,17 @@
     var fg = Math.max(0, Math.round(parseFloat(fd.get('fg')) || 0));
     var spins = Math.max(0, Math.round(parseFloat(fd.get('spins')) || 0));
     if (!fg && !spins) { toast('Informe um valor', 'Envie pelo menos FG ou giros.', 'gold'); return; }
+    var given = auxGivenTo(me, target);
+    var remFg = Math.max(0, AUX_MEMBER_MAX_FG - given.fg);
+    var remSpins = Math.max(0, AUX_MEMBER_MAX_SPINS - given.spins);
+    if (!remFg && !remSpins) {
+      toast('Limite atingido', 'Você já enviou o máximo de ' + AUX_MEMBER_MAX_FG + ' FG e ' + AUX_MEMBER_MAX_SPINS + ' giros para ' + target + '.', 'gold');
+      return;
+    }
+    if (fg > remFg || spins > remSpins) {
+      toast('Limite por membro', 'Você ainda pode enviar até ' + fmt(remFg) + ' FG e ' + fmt(remSpins) + ' giro(s) para ' + target + '. O limite é de ' + AUX_MEMBER_MAX_FG + ' FG e ' + AUX_MEMBER_MAX_SPINS + ' giros por membro.', 'gold');
+      return;
+    }
     if (fg > wallet.fg || spins > wallet.spins) {
       toast('Saldo insuficiente', 'Sua carteira tem ' + fmt(wallet.fg) + ' FG e ' + fmt(wallet.spins) + ' giros.', 'gold');
       return;
@@ -4381,6 +4424,7 @@
           ovS.bonusSpins = r.target.spins;
           S.adminData.members[target] = ovS;
         }
+        addAuxGiven(me, target, fg, spins);
         S.auxGrants.unshift({ from: me, to: target, fg: fg, spins: spins, at: Date.now() });
         adminLog('Auxiliar ' + me + ' enviou ' + fmt(fg) + ' FG e ' + fmt(spins) + ' giro(s) para ' + target + '.', 'GOLD', 'gold');
         save();
@@ -4399,6 +4443,7 @@
     ov.fg = round2((Number(m.fg) || 0) + fg);
     ov.bonusSpins = Math.round((Number(m.bonusSpins) || 0) + spins);
     S.adminData.members[target] = ov;
+    addAuxGiven(me, target, fg, spins);
     S.auxGrants.unshift({ from: me, to: target, fg: fg, spins: spins, at: Date.now() });
     if (S.auxGrants.length > 60) S.auxGrants.length = 60;
     adminLog('Auxiliar ' + me + ' enviou ' + fmt(fg) + ' FG e ' + fmt(spins) + ' giro(s) para ' + target + '.', 'GOLD', 'gold');
