@@ -5423,7 +5423,9 @@
 
   function submitAdminClan(form) {
     var fd = new FormData(form);
-    var xp = Math.max(0, Math.round(parseFloat(fd.get('xp')) || 0));
+    // Aceita 112.360.164, 112 360 164 ou 112360164
+    var xp = parseInt(String(fd.get('xp') || '').replace(/\D/g, ''), 10);
+    if (!isFinite(xp) || xp < 0) xp = 0;
     var rank = Math.max(0, Math.round(parseFloat(fd.get('rank')) || 0));
     S.clan = { xp: xp, rank: rank || null };
     var lv = U.clanLevel(xp);
