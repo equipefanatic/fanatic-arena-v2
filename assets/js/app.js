@@ -279,6 +279,26 @@
           time: 'Pendente agora', route: '#/adm'
         });
       }
+      // Resultado dos envios (aprovado / recusado) com detalhe.
+      (S.matchPrints || []).slice(0, 6).forEach(function (m) {
+        if (m.status === 'rejected') {
+          list.push({
+            id: 'n-print-rej-' + m.id, icon: 'x-circle', tone: 'muted', priority: 80,
+            at: m.reviewedAt || m.at, kind: 'event',
+            title: 'Print recusado',
+            text: (m.rejectNote || 'A partida não foi aceita.') + ' Envie um print válido.',
+            time: U.timeAgo(m.reviewedAt || m.at), route: '#/temporada'
+          });
+        } else if (m.status === 'approved' && !(m.fgAmount > 0)) {
+          list.push({
+            id: 'n-print-ok-' + m.id, icon: 'check-circle', tone: 'neon', priority: 74,
+            at: m.approvedAt || m.at, kind: 'event',
+            title: 'Print aprovado',
+            text: 'Partida validada e pontos distribuídos.',
+            time: U.timeAgo(m.approvedAt || m.at), route: '#/temporada'
+          });
+        }
+      });
     }
 
     /* 12) Bingo: abertura, andamento e resultado */
@@ -2145,12 +2165,16 @@
     rec.progress = 100;
     rec.seed = rec.seed;
 
+    // Antifraude: mesma imagem (assinatura) ou mesmo conteúdo lido = duplicada.
     var dup = (S.matchPrints || []).filter(function (m) {
-      return m.id !== rec.id && m.status !== 'rejected' && m.analysis && m.analysis.signature === analysis.signature;
+      if (m.id === rec.id) return false;
+      if (rec.imageSig && m.imageSig && m.imageSig === rec.imageSig) return true;
+      return m.analysis && m.analysis.signature && m.analysis.signature === analysis.signature;
     })[0];
 
     if (dup) {
       rec.status = 'rejected';
+      rec.reviewedAt = Date.now();
       rec.rejectNote = 'Partida duplicada: já registrada no print ' + String(dup.id).toUpperCase() + '.';
       rec.statusNote = 'Recusada • duplicidade comprovada';
     } else if (analysis.issues.length || analysis.confidence < 60) {
@@ -2192,6 +2216,7 @@
       thumb: info.thumb,
       imgW: info.w, imgH: info.h, bytes: info.bytes, fileName: info.name,
       seed: info.seed,
+      imageSig: 'img-' + info.seed + '-' + info.bytes,
       status: 'processing',
       progress: 0,
       stage: 'Preparando imagem',
@@ -2400,6 +2425,7 @@
     m.status = 'rejected';
     m.rejectNote = reason || 'Recusada pelo ADM';
     m.statusNote = 'Recusada pelo ADM';
+    m.reviewedAt = Date.now();
     m.review = { by: 'Master', at: Date.now() };
     save();
     closeModal();
