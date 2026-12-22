@@ -374,7 +374,9 @@
         o.points += Number(a.pts) || 0; if (win) o.wins++; o.fg += Number(a.fg) || 0;
       });
     });
-    var topPlayer = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return (b.points - a.points) || (b.wins - a.wins); })[0] || null;
+    var players = Object.keys(by).map(function (k) { return by[k]; });
+    var topPlayer = players.slice().sort(function (a, b) { return (b.points - a.points) || (b.wins - a.wins); })[0] || null;
+    var topWins = players.slice().filter(function (x) { return x.wins > 0; }).sort(function (a, b) { return (b.wins - a.wins) || (b.points - a.points); })[0] || null;
     var mapList = Object.keys(maps).map(function (k) { return maps[k]; });
     var topMap = mapList.slice().sort(function (a, b) { return (b.matches - a.matches) || (b.wins - a.wins); })[0] || null;
     var bestMap = mapList.slice().filter(function (x) { return x.matches > 0; }).sort(function (a, b) { return ((b.wins / b.matches) - (a.wins / a.matches)) || (b.wins - a.wins) || (b.matches - a.matches); })[0] || null;
@@ -384,7 +386,7 @@
       .filter(function (x) { return x.from != null && x.to != null && x.from > x.to; })
       .map(function (x) { return { nick: x.nick, delta: x.from - x.to, to: x.to }; })
       .sort(function (a, b) { return b.delta - a.delta; })[0] || null;
-    return { count: count, topPlayer: topPlayer, topRise: topRise, topMap: topMap, bestMap: bestMap };
+    return { count: count, topPlayer: topPlayer, topWins: topWins, topRise: topRise, topMap: topMap, bestMap: bestMap };
   }
 
   function highlightsCard(S) {
@@ -405,6 +407,8 @@
     }
     if (hl.topRise) {
       tiles += tile('trending-up', 'Maior subida', hl.topRise.nick, '#' + hl.topRise.to + ' • +' + hl.topRise.delta + ' posição' + (hl.topRise.delta === 1 ? '' : 'ões'), 'data-action="open-member" data-nick="' + esc(hl.topRise.nick) + '"', 'neon');
+    } else if (hl.topWins) {
+      tiles += tile('trending-up', 'Mais vitórias', hl.topWins.nick, hl.topWins.wins + ' vitória' + (hl.topWins.wins === 1 ? '' : 's') + ' nesta semana', 'data-action="open-member" data-nick="' + esc(hl.topWins.nick) + '"', 'neon');
     } else {
       tiles += tile('trending-up', 'Maior subida', '—', 'Aguardando mudanças no ranking', '', 'neon');
     }

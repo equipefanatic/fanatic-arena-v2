@@ -490,13 +490,13 @@
     return {
       members: {}, products: {}, draws: {}, seasonTiers: {}, premiumPrizes: {},
       season: {}, scoring: {}, roulette: null, storeGoal: {}, achievements: {},
-      matchPoints: null, matchFg: null, missionRewards: {}, sections: {}, playerNicks: {}, logs: []
+      matchPoints: null, matchFg: null, missionRewards: {}, sections: {}, playerNicks: {}, rankMove: null, logs: []
     };
   }
   function normalizeAdminData(a) {
     var out = emptyAdminData();
     if (!a || typeof a !== 'object') return out;
-    ['members', 'products', 'draws', 'seasonTiers', 'premiumPrizes', 'season', 'scoring', 'storeGoal', 'achievements', 'sections', 'playerNicks', 'missionRewards'].forEach(function (k) {
+    ['members', 'products', 'draws', 'seasonTiers', 'premiumPrizes', 'season', 'scoring', 'storeGoal', 'achievements', 'sections', 'playerNicks', 'missionRewards', 'rankMove'].forEach(function (k) {
       if (a[k] && typeof a[k] === 'object') out[k] = a[k];
     });
     if (a.matchPoints && typeof a.matchPoints === 'object') out.matchPoints = a.matchPoints;
