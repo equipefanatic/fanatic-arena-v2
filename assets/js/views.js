@@ -1077,6 +1077,39 @@
       '</article>';
     }).join('') + '</div>' : '';
 
+    /* Meus bilhetes comprados */
+    var myTickets = logged
+      ? Object.keys(S.tickets || {}).filter(function (k) { return S.tickets[k] > 0; }).map(function (k) {
+          var dd = D.draws.filter(function (x) { return x.id === k; })[0];
+          return { id: k, draw: dd, qty: S.tickets[k], price: dd ? Number(dd.ticketFg) || 0 : 0 };
+        })
+      : [];
+    var ticketsQty = myTickets.reduce(function (a, t) { return a + t.qty; }, 0);
+    var ticketsTotal = myTickets.reduce(function (a, t) { return a + t.qty * t.price; }, 0);
+    var myTicketsCard = logged
+      ? '<article class="card anim-in" style="--i:3">' +
+          cardHead('Meus bilhetes', 'ticket', { right: U.badge(ticketsQty + ' bilhete' + (ticketsQty === 1 ? '' : 's') + ' • ' + U.fmt(ticketsTotal) + ' FG', 'gold') }) +
+          (myTickets.length
+            ? '<div class="table-wrap"><table class="table">' +
+                '<thead><tr><th>Sorteio</th><th class="t-right">Bilhetes</th><th class="t-right hide-sm">Preço</th><th class="t-right">Total</th><th class="t-right">Situação</th></tr></thead>' +
+                '<tbody>' + myTickets.map(function (t) {
+                  var res = (S.drawResults || {})[t.id];
+                  var situacao = res
+                    ? (res.winner === D.user.nick ? U.badge('Você ganhou!', 'gold', 'trophy') : U.badge('Encerrado', 'muted', 'check'))
+                    : (t.draw && drawDeadline(S, t.draw) > Date.now() ? U.badge('Em aberto', 'online', 'clock') : U.badge('Encerrado', 'muted', 'check'));
+                  return '<tr>' +
+                    '<td>' + (t.draw ? esc(t.draw.title) : '<span class="muted">Sorteio removido</span>') + '</td>' +
+                    '<td class="t-right"><strong class="gold-value">' + t.qty + '</strong></td>' +
+                    '<td class="t-right hide-sm">' + U.fmt(t.price) + ' FG</td>' +
+                    '<td class="t-right">' + U.fmt(t.qty * t.price) + ' FG</td>' +
+                    '<td class="t-right">' + situacao + '</td>' +
+                  '</tr>';
+                }).join('') + '</tbody>' +
+              '</table></div>'
+            : '<div class="empty">' + icon('ticket') + '<strong>Nenhum bilhete ainda</strong><span>Compre um bilhete em qualquer sorteio aberto e ele aparece aqui.</span></div>') +
+        '</article>'
+      : '';
+
     var drawResultsList = Object.keys(S.drawResults || {}).map(function (id) {
       var res = S.drawResults[id];
       var dd = D.draws.filter(function (x) { return x.id === id; })[0];
@@ -1107,7 +1140,7 @@
         '</div>' +
       '</article>';
 
-    return head + featuredHtml + cards + '<div class="grid grid--2">' + winners + steps + '</div>';
+    return head + featuredHtml + cards + myTicketsCard + '<div class="grid grid--2">' + winners + steps + '</div>';
   }
 
   /* ==========================================================================
