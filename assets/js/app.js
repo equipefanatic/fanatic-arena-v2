@@ -4237,8 +4237,7 @@
     var target = form.dataset.nick;
     var me = getUser().nick;
     if (target === me) { toast('Não permitido', 'Use outro membro: sua própria conta não recebe a distribuição.', 'gold'); return; }
-    var wallet = S.auxWallets[me];
-    if (!wallet) { toast('Carteira indisponível', 'Recarregue a página e tente de novo.', 'gold'); return; }
+    var wallet = S.auxWallets[me] || (S.auxWallets[me] = { fg: 0, spins: 0, at: Date.now() });
     var fd = new FormData(form);
     var fg = Math.max(0, Math.round(parseFloat(fd.get('fg')) || 0));
     var spins = Math.max(0, Math.round(parseFloat(fd.get('spins')) || 0));
