@@ -1433,7 +1433,7 @@
     var tone = opts.tone === 'gold' ? ' modal--gold' : '';
     var size = opts.size ? ' modal--' + opts.size : '';
     document.getElementById('modalRoot').innerHTML =
-      '<div class="modal-backdrop"' + (opts.locked ? '' : ' data-action="backdrop-close"') + '>' +
+      '<div class="modal-backdrop">' +
         '<div class="modal' + tone + size + '" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1">' +
           '<div class="modal__head">' +
             '<div class="modal__heading">' +
