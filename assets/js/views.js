@@ -272,9 +272,11 @@
     '</article>';
   }
 
-  var MISSION_REWARDS = { bonus: 2, print: 3, approved: 5, wins: 10, maps: 8, prints: 12 };
+  var MISSION_REWARDS_DEFAULT = { bonus: 2, print: 3, approved: 5, wins: 10, maps: 8, prints: 12 };
+  function missionRewards() { return Object.assign({}, MISSION_REWARDS_DEFAULT, D.missionRewards || {}); }
 
   function missionBoard(S) {
+    var rewards = missionRewards();
     var now = Date.now();
     var dk = dayKey(now), wk = weekKey(now);
     var nick = sessionNick(S);
@@ -302,7 +304,7 @@
 
     function item(id, label, hint, progress, target, claimed) {
       progress = Math.min(target, progress);
-      return { id: id, label: label, hint: hint, progress: progress, target: target, reward: MISSION_REWARDS[id] || 0, claimed: !!claimed, reached: progress >= target };
+      return { id: id, label: label, hint: hint, progress: progress, target: target, reward: Math.max(0, Number(rewards[id]) || 0), claimed: !!claimed, reached: progress >= target };
     }
     return {
       day: dk, week: wk,
@@ -2622,6 +2624,25 @@
           '<div class="adm-form-actions"><button class="btn btn--primary btn--sm" type="submit">' + icon('check') + 'Salvar roleta</button></div>' +
         '</form>';
 
+      var mr = missionRewards();
+      var missionsForm =
+        '<form id="adminMissionRewardsForm" data-admin-form="missionrewards" novalidate>' +
+          '<div class="adm-subhead" style="margin-top:0">Missões diárias</div>' +
+          '<div class="form-grid">' +
+            fld('Bônus diário (FG)', '<input class="input" id="mrBonus" name="bonus" type="number" min="0" max="9999" step="0.5" inputmode="decimal" value="' + mr.bonus + '" required>', { id: 'mrBonus' }) +
+            fld('Enviar 1 print (FG)', '<input class="input" id="mrPrint" name="print" type="number" min="0" max="9999" step="0.5" inputmode="decimal" value="' + mr.print + '" required>', { id: 'mrPrint' }) +
+            fld('Tenha 1 partida aprovada (FG)', '<input class="input" id="mrApproved" name="approved" type="number" min="0" max="9999" step="0.5" inputmode="decimal" value="' + mr.approved + '" required>', { id: 'mrApproved' }) +
+          '</div>' +
+          '<div class="adm-subhead">Missões semanais</div>' +
+          '<div class="form-grid">' +
+            fld('Vença 2 partidas (FG)', '<input class="input" id="mrWins" name="wins" type="number" min="0" max="9999" step="0.5" inputmode="decimal" value="' + mr.wins + '" required>', { id: 'mrWins' }) +
+            fld('Jogue em 2 mapas diferentes (FG)', '<input class="input" id="mrMaps" name="maps" type="number" min="0" max="9999" step="0.5" inputmode="decimal" value="' + mr.maps + '" required>', { id: 'mrMaps' }) +
+            fld('Envie 3 prints (FG)', '<input class="input" id="mrPrints" name="prints" type="number" min="0" max="9999" step="0.5" inputmode="decimal" value="' + mr.prints + '" required>', { id: 'mrPrints' }) +
+          '</div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>As recompensas são creditadas em FG quando o membro clica em <strong>Resgatar</strong> na missão. Alterações valem para todos os membros e dispositivos; missões já resgatadas não são afetadas.</span></div>' +
+          '<div class="adm-form-actions"><button class="btn btn--primary btn--sm" type="submit">' + icon('check') + 'Salvar recompensas</button></div>' +
+        '</form>';
+
       var sectionForm =
         '<form id="adminSectionsForm" data-admin-form="sections" novalidate>' +
           '<div class="adm-subhead">Abas do site</div>' +
@@ -2637,6 +2658,10 @@
         '<article class="card anim-in" style="--i:3">' +
           cardHead('Temporada', 'trophy', { right: U.badge('Temporada ' + D.season.number + ' • ' + D.season.year, 'gold') }) +
           seasonForm +
+        '</article>' +
+        '<article class="card anim-in" style="--i:4">' +
+          cardHead('Recompensas das missões', 'target', { right: U.badge('Diárias e semanais', 'gold') }) +
+          missionsForm +
         '</article>' +
         '<article class="card anim-in" style="--i:4">' +
           cardHead('Seções do site', 'layers', { right: U.badge(D.sections && D.sections.brasileirao === false ? 'Brasileirão desativado' : 'Todas ativas', D.sections && D.sections.brasileirao === false ? 'muted' : 'online', D.sections && D.sections.brasileirao === false ? 'lock' : 'check') }) +

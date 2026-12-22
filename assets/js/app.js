@@ -26,6 +26,7 @@
      original). Toda vez que o estado muda, D é remontado a partir da base.
      ========================================================================== */
   var SELF_NICK = D.user.nick;
+  var DEFAULT_MISSION_REWARDS = { bonus: 2, print: 3, approved: 5, wins: 10, maps: 8, prints: 12 };
   function cloneList(list) { return list.map(function (item) { return Object.assign({}, item); }); }
   var BASE = {
     user: Object.assign({}, D.user),
@@ -489,13 +490,13 @@
     return {
       members: {}, products: {}, draws: {}, seasonTiers: {}, premiumPrizes: {},
       season: {}, scoring: {}, roulette: null, storeGoal: {}, achievements: {},
-      matchPoints: null, matchFg: null, sections: {}, playerNicks: {}, logs: []
+      matchPoints: null, matchFg: null, missionRewards: {}, sections: {}, playerNicks: {}, logs: []
     };
   }
   function normalizeAdminData(a) {
     var out = emptyAdminData();
     if (!a || typeof a !== 'object') return out;
-    ['members', 'products', 'draws', 'seasonTiers', 'premiumPrizes', 'season', 'scoring', 'storeGoal', 'achievements', 'sections', 'playerNicks'].forEach(function (k) {
+    ['members', 'products', 'draws', 'seasonTiers', 'premiumPrizes', 'season', 'scoring', 'storeGoal', 'achievements', 'sections', 'playerNicks', 'missionRewards'].forEach(function (k) {
       if (a[k] && typeof a[k] === 'object') out[k] = a[k];
     });
     if (a.matchPoints && typeof a.matchPoints === 'object') out.matchPoints = a.matchPoints;
@@ -764,6 +765,17 @@
     D.matchFg.others = Math.max(0, Number(D.matchFg.others) || 0);
     D.matchFg.loss = Math.max(0, Number(D.matchFg.loss) || 0);
     D.matchFg.windowMin = Math.max(1, toInt(D.matchFg.windowMin, 60, 1));
+
+    /* ---------- Recompensas das missões (FG) ---------- */
+    D.missionRewards = Object.assign({}, DEFAULT_MISSION_REWARDS);
+    if (A.missionRewards && typeof A.missionRewards === 'object') {
+      Object.keys(DEFAULT_MISSION_REWARDS).forEach(function (k) {
+        if (A.missionRewards[k] != null) {
+          var rv = Number(A.missionRewards[k]);
+          D.missionRewards[k] = isFinite(rv) ? Math.max(0, Math.round(rv * 100) / 100) : DEFAULT_MISSION_REWARDS[k];
+        }
+      });
+    }
 
     /* ---------- Seções do site (abas que o Master pode desativar) ----------
        Padrão: Brasileirão desativado; o ADM pode reativar quando quiser. */
@@ -6572,6 +6584,22 @@ function openPrintImageModal(id) {
     toast('Meta do Clã atualizada!', fmt(xp) + ' XP • nível ' + lv.level + (rank ? ' • TOP ' + rank : '') + '.', 'gold');
   }
 
+  function submitAdminMissionRewards(form) {
+    var fd = new FormData(form);
+    var out = {};
+    Object.keys(DEFAULT_MISSION_REWARDS).forEach(function (k) {
+      var v = Number(fd.get(k));
+      if (!isFinite(v) || v < 0) v = 0;
+      out[k] = Math.round(Math.min(9999, v) * 100) / 100;
+    });
+    S.adminData.missionRewards = out;
+    adminLog('Recompensas das missões atualizadas: diárias ' + out.bonus + '/' + out.print + '/' + out.approved + ' FG • semanais ' + out.wins + '/' + out.maps + '/' + out.prints + ' FG.', 'INFO', 'neon');
+    save();
+    applyAdminData();
+    refresh();
+    toast('Recompensas das missões salvas!', 'As novas recompensas em FG já valem para todos os membros.', 'gold');
+  }
+
   function submitAdminForm(kind, form) {
     switch (kind) {
       case 'member': submitAdminMember(form); return;
@@ -6591,6 +6619,7 @@ function openPrintImageModal(id) {
       case 'deliverorder': submitDeliverOrder(form); return;
       case 'clan': submitAdminClan(form); return;
       case 'matchrules': submitAdminMatchRules(form); return;
+      case 'missionrewards': submitAdminMissionRewards(form); return;
       case 'printreview': submitPrintReview(form); return;
       case 'rejectprint': submitRejectPrint(form); return;
       case 'renameplayer': submitAdminRenamePlayer(form); return;
