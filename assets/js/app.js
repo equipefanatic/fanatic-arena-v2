@@ -2198,16 +2198,16 @@
     (a.players || []).forEach(function (p) {
       if (!p.matchedNick) return;
       pos++;
-      // Regra do Master: sem TAG FANATIC/FNTC não recebe pontos nem FG.
+      // Pontos da temporada: qualquer membro do clã (brasão) na partida.
+      // FG e giros: só quem tem TAG FNTC/FANATIC no nick.
       p.tagMissing = !hasTag(p.matchedNick);
-      if (p.tagMissing) return;
       var pts = win ? (((table.win || {})[size] || [])[pos - 1] || 0) : (table.lossPoint || 0);
       var doubled = p.matchedNick === (rec.owner || SELF_NICK) && !!(rec.boost && rec.boost.pts);
       if (doubled) pts = pts * 2;
-      var fg = win ? (pos === 1 ? Number(fgR.first) || 0 : Number(fgR.others) || 0) : (Number(fgR.loss) || 0);
+      var fg = p.tagMissing ? 0 : (win ? (pos === 1 ? Number(fgR.first) || 0 : Number(fgR.others) || 0) : (Number(fgR.loss) || 0));
       list.push({
         nick: p.matchedNick, pos: pos, pts: pts, ptsBase: doubled ? pts / 2 : pts, doubled: doubled,
-        fg: fg, kills: p.kills || 0, deaths: p.deaths || 0, assists: p.assists || 0
+        fg: fg, tagged: !p.tagMissing, kills: p.kills || 0, deaths: p.deaths || 0, assists: p.assists || 0
       });
     });
     return list;
@@ -2226,7 +2226,7 @@
         var newWins = Math.max(0, (Number(cur.wins) || 0) + 1);
         ov.wins = newWins;
         // A cada 25 vitórias: 1 giro na roleta (entregue ao dono no resgate).
-        if (newWins % 25 === 0) w.spinBonus = true;
+        if (newWins % 25 === 0 && w.tagged !== false) w.spinBonus = true;
       } else {
         ov.losses = Math.max(0, (Number(cur.losses) || 0) + 1);
       }
