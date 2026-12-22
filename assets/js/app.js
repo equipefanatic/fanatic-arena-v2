@@ -968,7 +968,16 @@
   if (S.session && S.session.nick) SELF_NICK = S.session.nick;
 
   function save() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(S)); } catch (err) { /* modo privado / cota */ }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(S));
+      save.warned = false;
+    } catch (err) {
+      // Cota cheia / modo privado: avisa uma única vez em vez de falhar em silêncio.
+      if (!save.warned) {
+        save.warned = true;
+        try { toast('Não foi possível salvar', 'O armazenamento do navegador está cheio. Remova prints antigos ou itens para liberar espaço.', 'gold'); } catch (e2) { /* sem DOM */ }
+      }
+    }
     apiSaveSoon();
   }
 
