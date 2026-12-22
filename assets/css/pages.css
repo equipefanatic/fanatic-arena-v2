@@ -1577,3 +1577,11 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
 .premium-compact-row__title { flex: 1; min-width: 0; font-size: 12px; font-weight: 700; color: var(--c-white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .premium-compact-row__tag { flex: none; }
 .premium-compact-row__tag .badge { height: 18px; font-size: 9.5px; padding: 0 6px; }
+
+/* Podio da Temporada: preenche o card */
+.podium-extra { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.podium-extra__item { border: 1px solid var(--c-border); border-radius: 9px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; background: rgba(17, 17, 17, .6); min-width: 0; }
+.podium-extra__item span { font-family: var(--f-alt); font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c-gray); }
+.podium-extra__item strong { font-size: 13px; color: var(--c-white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.podium-finished { margin-top: 8px; font-size: 11px; color: var(--c-gray); }
+@media (max-width: 430px) { .podium-extra { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -350,6 +350,12 @@
         '<article class="card anim-in" style="--i:2">' +
           cardHead('Pódio da Temporada', 'crown', { right: U.badge('Top 3', 'gold') }) +
           U.podium(D.ranking.slice(0, 3)) +
+          '<div class="podium-extra">' +
+            '<div class="podium-extra__item"><span>Líder</span><strong>' + esc((D.ranking[0] || {}).nick || '—') + '</strong></div>' +
+            '<div class="podium-extra__item"><span>Pontos do líder</span><strong>' + U.fmt((D.ranking[0] || {}).points || 0) + '</strong></div>' +
+            '<div class="podium-extra__item"><span>Participantes</span><strong>' + U.fmt(D.season.participants) + '</strong></div>' +
+          '</div>' +
+          '<p class="podium-finished" style="text-align:center">Ranking atualizado em tempo real</p>' +
         '</article>' +
         '<article class="card anim-in" style="--i:3">' +
           cardHead('Premiações da Temporada', 'gift', { link: { label: 'Ver todas', href: '#/premiacoes' } }) +
