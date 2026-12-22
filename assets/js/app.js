@@ -969,6 +969,17 @@
   if (S.session && S.session.nick) SELF_NICK = S.session.nick;
 
   function save() {
+    // Espelha o saldo da conta logada no registro compartilhado do membro,
+    // para o ranking público mostrar o valor real mesmo sem sessão.
+    try {
+      if (isLoggedIn() && S.adminData && S.adminData.members) {
+        var selfOv = S.adminData.members[SELF_NICK] || {};
+        if (Number(selfOv.fg) !== Number(S.fg)) {
+          selfOv.fg = round2(S.fg);
+          S.adminData.members[SELF_NICK] = selfOv;
+        }
+      }
+    } catch (eMirror) { /* segue */ }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(S));
       save.warned = false;
