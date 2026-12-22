@@ -2423,7 +2423,15 @@
           finishServer(fields ? { fields: fields, source: 'leitor' } : null);
         });
       };
-      tryLocal();
+      if (apiEnabled()) {
+        window.FANATIC_API.analyzePrint(apiImage).then(function (r) {
+          if (r && r.duplicate) finishServer({ duplicate: true });
+          else if (r && r.fields) finishServer({ fields: r.fields, source: 'ia', sig: r.sig });
+          else tryLocal();
+        }).catch(tryLocal);
+      } else {
+        tryLocal();
+      }
     }
     if (printJobs[id]) clearInterval(printJobs[id]);
     printJobs[id] = setInterval(function () {
