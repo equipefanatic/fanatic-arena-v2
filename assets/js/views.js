@@ -1735,6 +1735,9 @@
     var offBadge = function (off) {
       return U.badge(off ? 'Inativo' : 'Ativo', off ? 'live' : 'online', off ? 'lock' : 'check');
     };
+    var searchField = function (scope, placeholder) {
+      return '<div class="field" style="margin-bottom:10px"><input class="input" type="search" data-table-search="' + scope + '" placeholder="' + esc(placeholder || 'Pesquisar...') + '"></div>';
+    };
 
     var usersTable = function (list, withActions) {
       return '<div class="table-wrap"><table class="table">' +
@@ -1760,7 +1763,8 @@
       content =
         '<article class="card anim-in" style="--i:3">' +
           cardHead('Contas cadastradas', 'users', { right: U.badge(D.members.length + ' contas • ' + nMembro + ' membros • ' + nAux + ' auxiliares' + (nMaster ? ' • ' + nMaster + ' master' : ''), 'muted') }) +
-          usersTable(D.members, true) +
+          searchField('users', 'Pesquisar conta por nick, cargo ou status...') +
+          '<div data-table-scope="users">' + usersTable(D.members, true) + '</div>' +
           '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Use <strong>+ FG</strong> ou <strong>+ Giros</strong> para creditar rapidamente, ou <strong>Editar</strong> para alterar cargo, status, patente e estatísticas. A conta logada recebe o saldo/giros direto no próprio saldo; as demais ficam salvas como ajustes do ADM.</span></div>' +
         '</article>' +
         '<article class="card anim-in" style="--i:4">' +
@@ -1784,7 +1788,8 @@
       content =
         '<article class="card anim-in" style="--i:3">' +
           cardHead('Saldos e giros dos membros', 'wallet', { right: U.badge(U.fmt(totalFg) + ' FG no total • ' + U.fmt(totalBonusSpins) + ' giros bônus', 'gold', 'coins') }) +
-          '<div class="table-wrap"><table class="table">' +
+          searchField('members', 'Pesquisar membro por nick ou cargo...') +
+          '<div class="table-wrap" data-table-scope="members"><table class="table">' +
             '<thead><tr><th>Membro</th><th>Cargo</th><th class="t-right">Saldo FG</th><th class="t-right">Giros bônus</th><th class="t-right">Ação</th></tr></thead>' +
             '<tbody>' + balanceRows + '</tbody>' +
           '</table></div>' +
@@ -1797,7 +1802,8 @@
         '</article>' +
         '<article class="card anim-in" style="--i:4">' +
           cardHead('Carteiras de distribuição', 'life-buoy', { right: U.badge('Auxiliares e Master • renova a cada 30 dias', 'gold', 'clock') }) +
-          '<div class="table-wrap"><table class="table">' +
+          searchField('wallets', 'Pesquisar auxiliar...') +
+          '<div class="table-wrap" data-table-scope="wallets"><table class="table">' +
             '<thead><tr><th>Auxiliar</th><th class="t-right">FG</th><th class="t-right">Giros</th><th class="hide-sm">Última recarga</th><th class="t-right hide-xs">Distribuído</th><th class="t-right">Ação</th></tr></thead>' +
             '<tbody>' + D.members.filter(function (a) { return a.role === 'Auxiliar' || a.role === 'Master'; }).map(function (a) {
               var w = (S.auxWallets || {})[a.nick] || { fg: 100, spins: 100, at: Date.now() };

@@ -5878,7 +5878,13 @@
     if (!t || !t.dataset) return;
     if (t.dataset.seloText) updateSeloPreview(t.dataset.seloText);
     else if (t.dataset.seloColor) updateSeloPreview(t.dataset.seloColor);
-    else if ('playerSearch' in t.dataset) {
+    else if (t.dataset.tableSearch) {
+      var q = String(t.value || '').trim().toLowerCase();
+      var rows = document.querySelectorAll('[data-table-scope="' + t.dataset.tableSearch + '"] tbody tr');
+      for (var i = 0; i < rows.length; i++) {
+        rows[i].hidden = !!q && rows[i].innerText.toLowerCase().indexOf(q) === -1;
+      }
+    } else if ('playerSearch' in t.dataset) {
       var q = String(t.value || '').trim().toLowerCase();
       var rows = document.querySelectorAll('[data-player-row]');
       for (var i = 0; i < rows.length; i++) {
