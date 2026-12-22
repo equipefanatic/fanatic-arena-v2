@@ -1513,19 +1513,38 @@
       }).join('') + '</div>' +
     '</article>';
 
-    /* ---------- Meus prêmios (Bingo, eventos, entregas do ADM) ---------- */
+    /* ---------- Meus prêmios (Bingo, eventos, entregas do ADM e Loja) ---------- */
     var prizeIcon = { fg: 'coins', spins: 'wheel', reet: 'zap', other: 'gift' };
+    var myNickPrize = (S.session && S.session.nick) || '';
+    var myStoreOrders = (S.storeOrders || []).filter(function (o) { return o && o.buyer && myNickPrize && o.buyer === myNickPrize; });
+    var prizeCount = (S.myPrizes || []).length + myStoreOrders.length;
+    var storePrizeRows = myStoreOrders.map(function (o) {
+      var isCash = o.category === 'pbcash';
+      var delivered = o.status === 'delivered';
+      var prizeLabel = isCash ? 'PIX' : 'KEY REETFPS';
+      return '<div class="list-row">' +
+        '<span class="history-row__icon">' + icon(isCash ? 'coins' : 'zap') + '</span>' +
+        '<div class="list-row__body">' +
+          '<div class="list-row__title">' + esc(o.name) + ' • ' + (delivered ? esc(prizeLabel) + ' entregue' : 'Aguardando entrega do ADM') + '</div>' +
+          '<div class="list-row__sub">Loja FANATIC • ' + (delivered ? 'Entregue ' + esc(U.timeAgo(o.deliveredAt || o.at)) : 'Pedido ' + esc(U.timeAgo(o.at)) + (isCash && o.pixKey ? ' • PIX informado: ' + esc(o.pixKey) : '')) + '</div>' +
+          (delivered && o.prize
+            ? '<div class="row" style="gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap"><code class="txt-sm" style="word-break:break-all;user-select:all">' + esc(o.prize) + '</code><button class="btn btn--secondary btn--sm" type="button" data-action="copy-text" data-text="' + esc(o.prize) + '">' + icon('copy') + 'Copiar ' + esc(prizeLabel) + '</button></div>'
+            : '') +
+        '</div>' +
+        U.badge(delivered ? 'Entregue' : 'Aguardando ADM', delivered ? 'online' : 'gold', delivered ? 'check' : 'clock') +
+      '</div>';
+    }).join('');
     var myPrizes = '<article class="card anim-in" style="--i:7">' +
-      cardHead('Meus prêmios', 'gift', { right: U.badge((S.myPrizes || []).length + ' prêmio' + ((S.myPrizes || []).length === 1 ? '' : 's'), 'gold') }) +
-      ((S.myPrizes || []).length
-        ? '<div class="list">' + S.myPrizes.map(function (p) {
+      cardHead('Meus prêmios', 'gift', { right: U.badge(prizeCount + ' prêmio' + (prizeCount === 1 ? '' : 's'), 'gold') }) +
+      (prizeCount
+        ? '<div class="list">' + storePrizeRows + (S.myPrizes || []).map(function (p) {
             return '<div class="list-row">' +
               '<span class="history-row__icon">' + icon(prizeIcon[p.type] || 'gift') + '</span>' +
               '<div class="list-row__body"><div class="list-row__title">' + esc(p.label) + '</div><div class="list-row__sub">' + esc(p.source) + ' • ' + esc(U.timeAgo(p.at)) + '</div></div>' +
               U.badge(p.delivered ? 'Entregue' : 'Entrega manual', p.delivered ? 'online' : 'gold', p.delivered ? 'check' : 'clock') +
             '</div>';
           }).join('') + '</div>'
-        : '<div class="empty">' + icon('gift') + '<strong>Nenhum prêmio ainda</strong><span>Prêmios do Bingo, eventos e entregas do ADM aparecem aqui.</span></div>') +
+        : '<div class="empty">' + icon('gift') + '<strong>Nenhum prêmio ainda</strong><span>Prêmios do Bingo, eventos, Loja e entregas do ADM aparecem aqui.</span></div>') +
     '</article>';
 
     /* ---------- Meus envios de print + FG a resgatar ---------- */
@@ -1662,6 +1681,19 @@
   function viewAdm(S) {
     var tab = S.admTab || 'overview';
     var logsAdmin = (S.adminData && S.adminData.logs) || [];
+    var ordersAdmin = Array.isArray(S.storeOrders) ? S.storeOrders : [];
+    var pendingOrders = ordersAdmin.filter(function (o) { return o && o.status !== 'delivered'; });
+    var deliveredOrders = ordersAdmin.filter(function (o) { return o && o.status === 'delivered'; });
+    var liveLogs = [];
+    var seenLogs = {};
+    (S.siteLogs || []).concat(logsAdmin).forEach(function (l) {
+      if (!l || !l.text) return;
+      var lk = l.id ? 'id:' + l.id : 't:' + (l.time || '') + '|' + l.text;
+      if (seenLogs[lk]) return;
+      seenLogs[lk] = true;
+      liveLogs.push(l);
+    });
+    liveLogs.sort(function (a, b) { return (Number(b.at) || 0) - (Number(a.at) || 0); });
 
     var head = U.pageHead(
       icon('dashboard') + 'Administração',
@@ -1703,6 +1735,7 @@
       { id: 'members', label: 'Membros & saldos', icon: 'wallet' },
       { id: 'players', label: 'Jogadores', icon: 'user' },
       { id: 'matches', label: 'Partidas', icon: 'scan' },
+      { id: 'orders', label: 'Entregas' + (pendingOrders.length ? ' (' + pendingOrders.length + ')' : ''), icon: 'send' },
       { id: 'store', label: 'Loja', icon: 'bag' },
       { id: 'draws', label: 'Sorteios', icon: 'ticket' },
       { id: 'bingo', label: 'Bingo', icon: 'bingo' },
@@ -1785,7 +1818,51 @@
 
     var content = '';
 
-    if (tab === 'users') {
+    if (tab === 'orders') {
+      var fmtStamp = function (ts) {
+        if (!ts) return '—';
+        try { return new Date(Number(ts)).toLocaleString('pt-BR'); } catch (eStamp) { return String(ts); }
+      };
+      var orderRow = function (o) {
+        var isCash = o.category === 'pbcash';
+        var delivered = o.status === 'delivered';
+        var prizeLabel = isCash ? 'PIX' : 'KEY REETFPS';
+        return '<div class="adm-edit-row" style="align-items:flex-start">' +
+          '<span class="shortcut__icon' + (isCash ? ' shortcut__icon--gold' : '') + '">' + icon(isCash ? 'coins' : 'zap') + '</span>' +
+          '<div class="adm-edit-row__body">' +
+            '<div class="adm-edit-row__title"><span>' + esc(o.name) + '</span>' + U.badge(o.catLabel || (isCash ? 'PB Cash' : 'REETFPS'), isCash ? 'gold' : 'online') + U.badge(delivered ? 'Entregue' : 'Aguardando entrega', delivered ? 'online' : 'gold', delivered ? 'check' : 'clock') + '</div>' +
+            '<div class="adm-edit-row__sub">Comprador: <strong>' + esc(o.buyer || '—') + '</strong> • ' + U.fmt(o.price || 0) + ' FG • ' + esc(fmtStamp(o.at)) + ' • Pedido ' + esc(o.id) + '</div>' +
+            (isCash && o.pixKey
+              ? '<div class="adm-edit-row__desc">Chave PIX informada pelo membro: <code style="word-break:break-all">' + esc(o.pixKey) + '</code> <button class="btn btn--secondary btn--sm" type="button" data-action="copy-text" data-text="' + esc(o.pixKey) + '">' + icon('copy') + 'Copiar</button></div>'
+              : '') +
+            (delivered
+              ? '<div class="notice" style="margin-top:8px">' + icon('check-circle') + '<span>Prêmio enviado por <strong>' + esc(o.deliveredBy || 'ADM') + '</strong> em ' + esc(fmtStamp(o.deliveredAt)) + ': <code style="word-break:break-all;user-select:all">' + esc(o.prize || '') + '</code> <button class="btn btn--secondary btn--sm" type="button" data-action="copy-text" data-text="' + esc(o.prize || '') + '">' + icon('copy') + 'Copiar</button></span></div>'
+              : '<form id="deliverOrderForm-' + esc(o.id) + '" data-admin-form="deliverorder" data-id="' + esc(o.id) + '" novalidate style="margin-top:8px">' +
+                  '<div class="field"><label class="field__label" for="deliverPrize-' + esc(o.id) + '">' + (isCash ? 'PIX do prêmio (PB Cash)' : 'KEY REETFPS do prêmio') + '</label>' +
+                  '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">' +
+                    '<input class="input" id="deliverPrize-' + esc(o.id) + '" name="prize" type="text" maxlength="500" required placeholder="' + (isCash ? 'Cole aqui o PIX/ID da transferência' : 'Cole aqui a KEY REETFPS') + '" style="flex:1;min-width:220px" autocomplete="off">' +
+                    '<button class="btn btn--gold btn--sm" type="submit">' + icon('send') + 'Enviar prêmio</button>' +
+                  '</div></div>' +
+                '</form>') +
+          '</div>' +
+        '</div>';
+      };
+
+      content =
+        '<article class="card anim-in" style="--i:3">' +
+          cardHead('Entregas pendentes', 'send', { right: U.badge(pendingOrders.length + ' pendente' + (pendingOrders.length === 1 ? '' : 's'), pendingOrders.length ? 'gold' : 'online', pendingOrders.length ? 'clock' : 'check') }) +
+          (pendingOrders.length
+            ? '<div class="adm-edit-list">' + pendingOrders.map(orderRow).join('') + '</div>'
+            : '<div class="empty">' + icon('check-circle') + '<strong>Nenhuma entrega pendente</strong><span>Compras de REETFPS e PB Cash aparecem aqui para envio manual de KEY ou PIX.</span></div>') +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Compras de <strong>REETFPS</strong> recebem a <strong>KEY REETFPS</strong>; compras de <strong>PB Cash</strong> recebem o <strong>PIX</strong> na chave informada pelo membro. Ao enviar, o prêmio aparece em <strong>Meus prêmios</strong> e o membro é notificado.</span></div>' +
+        '</article>' +
+        '<article class="card anim-in" style="--i:4">' +
+          cardHead('Entregas concluídas', 'history', { right: U.badge(deliveredOrders.length + ' entregue' + (deliveredOrders.length === 1 ? '' : 's'), 'muted') }) +
+          (deliveredOrders.length
+            ? '<div class="adm-edit-list">' + deliveredOrders.map(orderRow).join('') + '</div>'
+            : '<div class="empty">' + icon('history') + '<strong>Nenhuma entrega concluída ainda</strong><span>As KEYs e PIX enviados ficam registrados aqui e nos logs.</span></div>') +
+        '</article>';
+    } else if (tab === 'users') {
       content =
         '<article class="card anim-in" style="--i:3">' +
           cardHead('Contas cadastradas', 'users', { right: U.badge(D.members.length + ' contas • ' + nMembro + ' membros • ' + nAux + ' auxiliares' + (nMaster ? ' • ' + nMaster + ' master' : ''), 'muted') }) +
@@ -2329,17 +2406,20 @@
           cfg +
         '</article>';
     } else if (tab === 'logs') {
-      var logList = logsAdmin.concat(D.admLogs);
+      var logList = liveLogs.length ? liveLogs : (D.admLogs || []);
       content =
         '<article class="card anim-in" style="--i:3">' +
-          cardHead('Logs do sistema', 'file-text', { right: U.badge('Tempo real', 'online', 'check-circle') }) +
-          '<div>' + logList.map(function (l) {
-            return '<div class="ticket-row">' +
-              '<span class="ticket-row__id">' + esc(l.time) + '</span>' +
-              '<div class="ticket-row__body"><div class="ticket-row__title" style="font-weight:500">' + esc(l.text) + '</div></div>' +
-              U.badge(l.level, l.tone === 'gold' ? 'live' : 'online') +
-            '</div>';
-          }).join('') + '</div>' +
+          cardHead('Logs do sistema', 'file-text', { right: U.badge(logList.length + ' evento' + (logList.length === 1 ? '' : 's') + ' • Tempo real', 'online', 'check-circle') }) +
+          (logList.length
+            ? '<div>' + logList.map(function (l) {
+                return '<div class="ticket-row">' +
+                  '<span class="ticket-row__id">' + esc(l.time || '') + '</span>' +
+                  '<div class="ticket-row__body"><div class="ticket-row__title" style="font-weight:500">' + esc(l.text) + '</div></div>' +
+                  U.badge(l.level || 'INFO', l.tone === 'gold' ? 'live' : 'online') +
+                '</div>';
+              }).join('') + '</div>'
+            : '<div class="empty">' + icon('file-text') + '<strong>Nenhum log ainda</strong><span>Envios de print, compras da Loja, entregas e logins aparecem aqui.</span></div>') +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Os logs guardam <strong>quem enviou cada partida</strong>, <strong>quais membros pontuaram</strong>, <strong>quem entrou no site</strong> e todas as compras/entregas da Loja.</span></div>' +
         '</article>';
     } else {
       var maxVal = Math.max.apply(null, D.weeklyActivity.map(function (d) { return d.value; }));
@@ -2356,6 +2436,36 @@
         return U.progressBlock(m.label, m.value, m.value + '%', { gold: m.value === Math.max.apply(null, D.modeDistribution.map(function (x) { return x.value; })) });
       }).join('') + '</div>';
 
+      var adminNoticeRows = '';
+      if (pendingOrders.length) {
+        adminNoticeRows += '<div class="notice notice--gold" style="margin-bottom:10px">' + icon('send') + '<span><strong>' + pendingOrders.length + ' pedido' + (pendingOrders.length > 1 ? 's' : '') + ' da Loja aguardando entrega.</strong> Envie a KEY REETFPS ou o PIX na aba Entregas. <button class="btn btn--gold btn--sm" type="button" data-action="adm-tab" data-tab="orders" style="margin-left:6px">' + icon('send') + 'Abrir Entregas</button></span></div>';
+        adminNoticeRows += '<div class="list">' + pendingOrders.slice(0, 4).map(function (o) {
+          var cash = o.category === 'pbcash';
+          return '<div class="list-row">' +
+            '<span class="history-row__icon">' + icon(cash ? 'coins' : 'zap') + '</span>' +
+            '<div class="list-row__body"><div class="list-row__title">' + esc(o.buyer || '—') + ' comprou ' + esc(o.name) + '</div><div class="list-row__sub">' + esc(o.catLabel || (cash ? 'PB Cash' : 'REETFPS')) + ' • ' + U.fmt(o.price || 0) + ' FG • ' + esc(U.timeAgo(o.at)) + '</div></div>' +
+            U.badge(cash ? 'Enviar PIX' : 'Enviar KEY', 'gold', 'send') +
+          '</div>';
+        }).join('') + '</div>';
+      }
+      var adminRecentLogs = liveLogs.slice(0, 6).map(function (l) {
+        return '<div class="ticket-row">' +
+          '<span class="ticket-row__id">' + esc(l.time || '') + '</span>' +
+          '<div class="ticket-row__body"><div class="ticket-row__title" style="font-weight:500">' + esc(l.text) + '</div></div>' +
+          U.badge(l.level || 'INFO', l.tone === 'gold' ? 'live' : 'online') +
+        '</div>';
+      }).join('');
+      var adminNoticeCard =
+        '<article class="card anim-in" style="--i:5">' +
+          cardHead('Notificações do ADM', 'bell', { right: U.badge(pendingOrders.length ? pendingOrders.length + ' entrega' + (pendingOrders.length > 1 ? 's' : '') + ' pendente' + (pendingOrders.length > 1 ? 's' : '') : 'Tudo em dia', pendingOrders.length ? 'gold' : 'online', pendingOrders.length ? 'send' : 'check') }) +
+          (adminNoticeRows || '<div class="notice" style="margin-bottom:10px">' + icon('check-circle') + '<span>Nenhum pedido aguardando entrega. Novas compras de REETFPS/PB Cash e os últimos logs do site aparecem aqui.</span></div>') +
+          (adminRecentLogs || '<div class="empty">' + icon('bell') + '<strong>Sem notificações ainda</strong><span>Logins, envios de print e compras da Loja aparecem aqui em tempo real.</span></div>') +
+          '<div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">' +
+            '<button class="btn btn--secondary btn--sm" type="button" data-action="adm-tab" data-tab="orders">' + icon('send') + 'Entregas</button>' +
+            '<button class="btn btn--secondary btn--sm" type="button" data-action="adm-tab" data-tab="logs">' + icon('file-text') + 'Ver todos os logs</button>' +
+          '</div>' +
+        '</article>';
+
       content =
         '<div class="grid grid--2 anim-in" style="--i:3">' +
           '<article class="card">' + cardHead('Atividade semanal', 'trending-up', { right: U.badge('Partidas por dia', 'muted') }) + bars + '</article>' +
@@ -2367,9 +2477,11 @@
           cardHead('Contas recentes', 'users', { right: '<button class="card__link" type="button" data-action="adm-tab" data-tab="users">Gerenciar usuários' + icon('arrow-right') + '</button>' }) +
           usersTable(D.recentUsers, true) +
         '</article>' +
+        adminNoticeCard +
         '<article class="card anim-in" style="--i:5">' +
           cardHead('Atalhos do editor ADM', 'settings') +
           '<div class="chips">' +
+            '<button class="chip" type="button" data-action="adm-tab" data-tab="orders">' + icon('send') + 'Entregas' + (pendingOrders.length ? ' (' + pendingOrders.length + ')' : '') + '</button>' +
             '<button class="chip" type="button" data-action="adm-tab" data-tab="members">' + icon('wallet') + 'Saldos & giros</button>' +
             '<button class="chip" type="button" data-action="adm-tab" data-tab="store">' + icon('bag') + 'Loja</button>' +
             '<button class="chip" type="button" data-action="adm-tab" data-tab="draws">' + icon('ticket') + 'Sorteios</button>' +

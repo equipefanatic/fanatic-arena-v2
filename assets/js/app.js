@@ -392,6 +392,37 @@
       });
     });
 
+    /* 14a) Pedidos da Loja: entregas pendentes (ADM) e prêmios entregues/aguardando (membro) */
+    var ordersAll = Array.isArray(S.storeOrders) ? S.storeOrders : [];
+    var pendingOrdersAll = ordersAll.filter(function (o) { return o && o.status !== 'delivered'; });
+    if (isMaster() && pendingOrdersAll.length) {
+      list.push({
+        id: 'n-adm-orders-' + pendingOrdersAll.length, icon: 'send', tone: 'gold', priority: 99,
+        title: pendingOrdersAll.length + ' pedido' + (pendingOrdersAll.length > 1 ? 's' : '') + ' aguardando entrega',
+        text: 'Compras de REETFPS/PB Cash na Loja precisam de KEY ou PIX. Abra a aba Entregas do Painel ADM.',
+        time: 'Ação necessária', route: '#/adm', admTab: 'orders'
+      });
+    }
+    ordersAll.forEach(function (o) {
+      if (!o || o.buyer !== u.nick) return;
+      var isCash = o.category === 'pbcash';
+      if (o.status === 'delivered') {
+        list.push({
+          id: 'n-order-' + o.id + '-delivered', icon: 'gift', tone: 'gold', priority: 96, at: o.deliveredAt || o.at,
+          kind: 'event', title: 'Prêmio da Loja entregue!',
+          text: o.name + ' • ' + (isCash ? 'PIX' : 'KEY REETFPS') + ' disponível em Meus prêmios.',
+          time: U.timeAgo(o.deliveredAt || o.at), route: '#/membro'
+        });
+      } else {
+        list.push({
+          id: 'n-order-' + o.id + '-pending', icon: 'bag', tone: 'neon', priority: 82, at: o.at,
+          title: 'Pedido na Loja aguardando entrega',
+          text: o.name + ' • o ADM vai enviar ' + (isCash ? 'o PIX' : 'a KEY REETFPS') + '.',
+          time: U.timeAgo(o.at), route: '#/membro'
+        });
+      }
+    });
+
     /* 14b) Movimentações recentes (roleta, Loja, bônus, conquistas...) */
     var LEDGER_META = {
       bonus: { icon: 'gift', route: '#/inicio', title: 'Bônus diário' },
@@ -444,7 +475,7 @@
       });
     }
 
-    var EVENT_IDS = /^(n-aux-|n-prize-|n-draw-win-|n-season-payout-|n-match-fg-|n-print-|n-bingo-win-|n-bingo-open-)/;
+    var EVENT_IDS = /^(n-aux-|n-prize-|n-order-|n-draw-win-|n-season-payout-|n-match-fg-|n-print-|n-bingo-win-|n-bingo-open-)/;
     list.forEach(function (n) {
       if (!n.at) n.at = now;
       if (EVENT_IDS.test(n.id) || (/^n-bonus-/.test(n.id) && U.isSameDay(S.lastBonusDate, now))) n.kind = 'event';
@@ -474,11 +505,22 @@
   }
 
   function adminLog(text, level, tone) {
-    if (!S || !S.adminData) return;
+    if (!S) return;
     var d = new Date();
     var hh = ('0' + d.getHours()).slice(-2);
     var mm = ('0' + d.getMinutes()).slice(-2);
-    S.adminData.logs.unshift({ time: hh + ':' + mm, level: level || 'INFO', tone: tone || 'neon', text: text });
+    var at = Date.now();
+    var entry = {
+      id: 'log-' + at.toString(36) + '-' + Math.floor(Math.random() * 900 + 100),
+      at: at, time: hh + ':' + mm, level: level || 'INFO', tone: tone || 'neon',
+      text: String(text || '')
+    };
+    S.siteLogs = Array.isArray(S.siteLogs) ? S.siteLogs : [];
+    S.siteLogs.unshift(entry);
+    if (S.siteLogs.length > 120) S.siteLogs.length = 120;
+    if (!S.adminData) return;
+    S.adminData.logs = Array.isArray(S.adminData.logs) ? S.adminData.logs : [];
+    S.adminData.logs.unshift(entry);
     if (S.adminData.logs.length > 30) S.adminData.logs.length = 30;
   }
 
@@ -837,6 +879,8 @@
       roomFilter: 'all',
       storeCategory: 'all',
       storeSales: 1560,
+      siteLogs: [],
+      storeOrders: [],
       clan: { xp: D.clan.xp, rank: D.clan.rank },
       auxTickets: {},
       auxReports: {},
@@ -973,6 +1017,8 @@
           });
         }
         merged.myPrizes = Array.isArray(merged.myPrizes) ? merged.myPrizes : [];
+        merged.siteLogs = Array.isArray(merged.siteLogs) ? merged.siteLogs : [];
+        merged.storeOrders = Array.isArray(merged.storeOrders) ? merged.storeOrders : [];
         if (!Array.isArray(merged.ownedItems)) merged.ownedItems = [];
         merged.clan = Object.assign(defaultState().clan, merged.clan || {});
         merged.ticketNumbers = merged.ticketNumbers && typeof merged.ticketNumbers === 'object' ? merged.ticketNumbers : {};
@@ -1156,7 +1202,7 @@
     var unread = unreadNotifications().length;
     var items = D.notifications.map(function (n) {
       var read = S.readNotifications.indexOf(n.id) !== -1;
-      return '<button class="notif-item' + (n.tone === 'gold' ? ' notif-item--gold' : '') + (read ? ' is-read' : '') + '" type="button" data-action="open-notification" data-id="' + n.id + '" data-route="' + n.route + '" data-print="' + esc(n.printId || '') + '">' +
+      return '<button class="notif-item' + (n.tone === 'gold' ? ' notif-item--gold' : '') + (read ? ' is-read' : '') + '" type="button" data-action="open-notification" data-id="' + n.id + '" data-route="' + n.route + '" data-print="' + esc(n.printId || '') + '" data-adm-tab="' + esc(n.admTab || '') + '">' +
         '<span class="notif-item__icon">' + icon(n.icon) + '</span>' +
         '<span class="notif-item__body"><span class="notif-item__title">' + esc(n.title) + '</span><span class="notif-item__text">' + esc(n.text) + '</span>' + notifTimeHtml(n) + '</span>' +
         '<span class="notif-item__unread" aria-hidden="true"></span>' +
@@ -1325,7 +1371,7 @@
       return b.priority - a.priority;
     }).slice(0, 4).map(function (n) {
       var read = S.readNotifications.indexOf(n.id) !== -1;
-      return '<button class="notif-item' + (n.tone === 'gold' ? ' notif-item--gold' : '') + (read ? ' is-read' : '') + '" type="button" data-action="open-notification" data-id="' + n.id + '" data-route="' + n.route + '" data-print="' + esc(n.printId || '') + '">' +
+      return '<button class="notif-item' + (n.tone === 'gold' ? ' notif-item--gold' : '') + (read ? ' is-read' : '') + '" type="button" data-action="open-notification" data-id="' + n.id + '" data-route="' + n.route + '" data-print="' + esc(n.printId || '') + '" data-adm-tab="' + esc(n.admTab || '') + '">' +
         '<span class="notif-item__icon">' + icon(n.icon) + '</span>' +
         '<span class="notif-item__body"><span class="notif-item__title">' + esc(n.title) + '</span><span class="notif-item__text">' + esc(n.text) + '</span>' + notifTimeHtml(n) + '</span>' +
         '<span class="notif-item__unread" aria-hidden="true"></span>' +
@@ -2320,6 +2366,12 @@
     return awards;
   }
 
+  function printAwardsLogText(rec) {
+    return (rec.awards || []).map(function (w) {
+      return w.nick + ' +' + toInt(w.pts, 0, 0) + ' pts' + (w.fg > 0 ? ' / +' + fmt(w.fg) + ' FG' : '');
+    }).join(', ');
+  }
+
   /* ---------- Leitura local do print (OCR no próprio navegador) ---------- */
   function loadTesseract(cb) {
     if (window.Tesseract) return cb(null);
@@ -2601,6 +2653,7 @@
       rec.reviewedAt = Date.now();
       rec.rejectNote = 'Partida duplicada: esta imagem já foi enviada por outro membro.';
       rec.statusNote = 'Recusada • duplicidade comprovada';
+      adminLog('Print ' + String(rec.id).toUpperCase() + ' enviado por ' + (rec.owner || SELF_NICK) + ' recusado: ' + rec.rejectNote, 'WARN', 'gold');
       save();
       applyAdminData();
       refresh();
@@ -2663,6 +2716,14 @@
         autoCreditOwnPrints();
       }
     }
+    var ownerLog = rec.owner || SELF_NICK;
+    if (rec.status === 'approved') {
+      adminLog('Partida ' + String(rec.id).toUpperCase() + ' enviada por ' + ownerLog + ' aprovada' + (rec.autoPending ? ' automaticamente' : ' pelo ADM') + '. Pontos: ' + (printAwardsLogText(rec) || 'sem jogadores') + (rec.fgAmount > 0 ? ' • FG liberado: ' + fmt(rec.fgAmount) : '') + '.', 'GOLD', 'gold');
+    } else if (rec.status === 'rejected') {
+      adminLog('Partida ' + String(rec.id).toUpperCase() + ' enviada por ' + ownerLog + ' recusada: ' + (rec.rejectNote || 'não aceita') + '.', 'WARN', 'gold');
+    } else {
+      adminLog('Print ' + String(rec.id).toUpperCase() + ' enviado por ' + ownerLog + ' aguardando conferência do ADM (' + (rec.statusNote || 'leitura inconclusiva') + ').', 'INFO', 'neon');
+    }
     save();
     applyAdminData();
     refresh();
@@ -2708,6 +2769,7 @@
       trimPrintList();
       created.push({ id: rec.id, image: info.apiImage });
     });
+    adminLog(SELF_NICK + ' enviou ' + infos.length + ' print' + (infos.length > 1 ? 's' : '') + ' de partida para ' + (infos.length > 1 ? 'análise' : 'a análise') + '.', 'INFO', 'neon');
     save();
     closeModal();
     refresh();
@@ -2929,6 +2991,7 @@
     m.statusNote = 'Aprovada pelo ADM';
     m.review = { by: 'Master', at: Date.now() };
     applyPrintAwards(m);
+    adminLog('Partida ' + String(m.id).toUpperCase() + ' enviada por ' + (m.owner || SELF_NICK) + ' aprovada pelo ADM. Pontos: ' + (printAwardsLogText(m) || 'sem jogadores') + (m.fgAmount > 0 ? ' • FG liberado: ' + fmt(m.fgAmount) : '') + '.', 'GOLD', 'gold');
     save();
     closeModal();
     applyAdminData();
@@ -2961,6 +3024,7 @@
     m.statusNote = 'Recusada pelo ADM';
     m.reviewedAt = Date.now();
     m.review = { by: 'Master', at: Date.now() };
+    adminLog('Partida ' + String(m.id).toUpperCase() + ' enviada por ' + (m.owner || SELF_NICK) + ' recusada pelo ADM: ' + (m.rejectNote || 'não aceita') + '.', 'WARN', 'gold');
     save();
     closeModal();
     applyAdminData();
@@ -3009,6 +3073,7 @@
         m.status = 'rejected';
         m.rejectNote = 'Aprovação desfeita pelo ADM';
         m.statusNote = 'Aprovação desfeita';
+        adminLog('Partida ' + String(m.id).toUpperCase() + ' enviada por ' + (m.owner || SELF_NICK) + ': aprovação desfeita pelo ADM (pontos e FG estornados).', 'WARN', 'gold');
         save();
         applyAdminData();
         refresh();
@@ -3031,6 +3096,7 @@
     m.statusNote = 'Aprovada pelo ADM';
     m.review = { by: 'Master', at: Date.now() };
     applyPrintAwards(m);
+    adminLog('Partida ' + String(m.id).toUpperCase() + ' enviada por ' + (m.owner || SELF_NICK) + ' aprovada pelo ADM. Pontos: ' + (printAwardsLogText(m) || 'sem jogadores') + (m.fgAmount > 0 ? ' • FG liberado: ' + fmt(m.fgAmount) : '') + '.', 'GOLD', 'gold');
     save();
     applyAdminData();
     refresh();
@@ -3079,15 +3145,48 @@
     var after = round2(balance - p.price);
     var afterHtml = U.fgValue(after);
     var curHtml = U.fgValue(balance);
-    var effectNote = p.effect === 'points-double'
-      ? 'Ativa o multiplicador de pontos da temporada por 24 horas. Pode ser comprado novamente quando expirar.'
-      : p.effect === 'fg-double'
-        ? 'Ativa o multiplicador de FG por 24 horas. Pode ser comprado novamente quando expirar.'
-        : p.effect === 'spin'
-          ? 'Entrega 1 giro bônus na roleta na hora, usado antes do saldo em FG.'
-          : p.consumable
-            ? 'Item consumível: a entrega é imediata e pode ser comprado novamente quando quiser.'
-            : 'Item permanente: ficará disponível em "Meus itens".';
+    var manual = p.category === 'reetfps' || p.category === 'pbcash';
+    var isCash = p.category === 'pbcash';
+    var effectNote = manual
+      ? (isCash
+        ? 'Entrega manual pelo ADM: informe sua chave PIX. O PIX do prêmio será enviado pelo Painel ADM e aparecerá em "Meus prêmios".'
+        : 'Entrega manual pelo ADM: a KEY REETFPS será enviada pelo Painel ADM e aparecerá em "Meus prêmios".')
+      : p.effect === 'points-double'
+        ? 'Ativa o multiplicador de pontos da temporada por 24 horas. Pode ser comprado novamente quando expirar.'
+        : p.effect === 'fg-double'
+          ? 'Ativa o multiplicador de FG por 24 horas. Pode ser comprado novamente quando expirar.'
+          : p.effect === 'spin'
+            ? 'Entrega 1 giro bônus na roleta na hora, usado antes do saldo em FG.'
+            : p.consumable
+              ? 'Item consumível: a entrega é imediata e pode ser comprado novamente quando quiser.'
+              : 'Item permanente: ficará disponível em "Meus itens".';
+
+    if (manual) {
+      openModal({
+        tone: p.media === 'gold' ? 'gold' : 'neon',
+        icon: 'cart',
+        eyebrow: 'Loja FANATIC',
+        title: isCash ? 'Comprar PB Cash' : 'Comprar REETFPS',
+        body:
+          '<form id="storeBuyForm" data-admin-form="storebuy" data-id="' + esc(p.id) + '" novalidate>' +
+            '<div class="row" style="margin-bottom:12px;gap:12px">' +
+              '<span class="shortcut__icon' + (p.media === 'gold' ? ' shortcut__icon--gold' : '') + '">' + icon(p.icon) + '</span>' +
+              '<div><div class="fw-700" style="font-size:14px">' + esc(p.name) + '</div><div class="txt-sm muted">' + esc(p.catLabel) + '</div></div>' +
+            '</div>' +
+            '<div class="kv-list">' +
+              '<div class="kv-row"><span>Preço</span><span class="gold">' + fmt(p.price) + ' FG</span></div>' +
+              '<div class="kv-row"><span>Saldo atual</span><span>' + curHtml + '</span></div>' +
+              '<div class="kv-row kv-row--total"><span>Saldo após a compra</span><span>' + afterHtml + '</span></div>' +
+            '</div>' +
+            (isCash
+              ? adminField('Chave PIX para recebimento', '<input class="input" name="pixKey" type="text" maxlength="160" required autocomplete="off" placeholder="CPF, celular, e-mail ou chave aleatória">', { full: true })
+              : '') +
+            '<div class="notice" style="margin-top:10px">' + icon('info') + '<span>' + effectNote + '</span></div>' +
+            adminFormFoot(isCash ? 'Comprar PB Cash' : 'Comprar REETFPS', 'cart') +
+          '</form>'
+      });
+      return;
+    }
 
     confirmModal({
       tone: p.media === 'gold' ? 'gold' : 'neon',
@@ -3130,12 +3229,86 @@
         }
         S.storeSales += 1;
         addLedger('loja', 'Entrega automática: ' + p.name + (delivered ? ' (' + delivered + ')' : ''), 0, 'fg');
+        adminLog(SELF_NICK + ' comprou ' + p.name + ' por ' + fmt(p.price) + ' FG (entrega imediata).', 'GOLD', 'gold');
         save();
         closeModal();
         refresh();
         toast('Compra realizada!', p.name + ' •' + extra, 'gold');
       }
     });
+  }
+
+  /* Compra manual (REETFPS/PB Cash): cria pedido pendente para o ADM enviar KEY/PIX. */
+  function submitStoreBuy(form) {
+    if (!requireLogin('comprar na Loja')) return;
+    var p = D.products.filter(function (x) { return x.id === form.dataset.id; })[0];
+    if (!p || p.active === false) return;
+    if (p.category !== 'reetfps' && p.category !== 'pbcash') return;
+    var fd = new FormData(form);
+    var pixKey = String(fd.get('pixKey') || '').trim().slice(0, 160);
+    if (p.category === 'pbcash' && !pixKey) {
+      toast('Informe a chave PIX', 'Digite a chave PIX que receberá o prêmio em PB Cash.', 'gold');
+      return;
+    }
+    var balance = round2(S.fg);
+    if (balance < p.price) {
+      toast('Saldo insuficiente em FG', 'Você precisa de ' + fmt(round2(p.price - balance)) + ' FG a mais para comprar "' + p.name + '".', 'gold');
+      return;
+    }
+    var now = Date.now();
+    var isCash = p.category === 'pbcash';
+    S.fg = round2(S.fg - p.price);
+    addLedger('loja', 'Compra: ' + p.name, -p.price, 'fg');
+    var order = {
+      id: 'so' + now.toString(36) + Math.floor(Math.random() * 900 + 100),
+      at: now,
+      buyer: SELF_NICK,
+      productId: p.id,
+      name: p.name,
+      category: p.category,
+      catLabel: p.catLabel || (isCash ? 'PB Cash' : 'REETFPS'),
+      price: p.price,
+      currency: 'fg',
+      status: 'pending',
+      pixKey: isCash ? pixKey : '',
+      prize: '',
+      deliveredAt: null,
+      deliveredBy: null
+    };
+    S.storeOrders = Array.isArray(S.storeOrders) ? S.storeOrders : [];
+    S.storeOrders.unshift(order);
+    if (S.storeOrders.length > 150) S.storeOrders.length = 150;
+    S.storeSales = (Number(S.storeSales) || 0) + 1;
+    adminLog(SELF_NICK + ' comprou ' + p.name + ' por ' + fmt(p.price) + ' FG (entrega manual: ' + (isCash ? 'PIX' : 'KEY REETFPS') + ').', 'GOLD', 'gold');
+    save();
+    closeModal();
+    applyAdminData();
+    refresh();
+    toast('Pedido registrado!', p.name + ' • aguardando o ADM enviar ' + (isCash ? 'o PIX' : 'a KEY REETFPS') + '.', 'gold');
+  }
+
+  /* ADM: envia a KEY (REETFPS) ou o PIX (PB Cash) de um pedido da Loja. */
+  function submitDeliverOrder(form) {
+    if (!isMaster() || !isLoggedIn()) return;
+    var id = form.dataset.id;
+    var o = (S.storeOrders || []).filter(function (x) { return x && x.id === id; })[0];
+    if (!o) { toast('Pedido não encontrado', 'Atualize o painel e tente novamente.', 'gold'); return; }
+    if (o.status === 'delivered') { toast('Pedido já entregue', 'Este prêmio já foi enviado ao membro.', 'muted'); return; }
+    var prize = String(new FormData(form).get('prize') || '').trim().slice(0, 500);
+    if (!prize) {
+      toast('Informe o prêmio', o.category === 'pbcash' ? 'Digite o PIX antes de enviar.' : 'Digite a KEY REETFPS antes de enviar.', 'gold');
+      return;
+    }
+    var isCash = o.category === 'pbcash';
+    o.status = 'delivered';
+    o.prize = prize;
+    o.deliveredAt = Date.now();
+    o.deliveredBy = SELF_NICK;
+    adminLog('ADM ' + SELF_NICK + ' enviou ' + (isCash ? 'o PIX' : 'a KEY REETFPS') + ' do pedido "' + o.name + '" para ' + o.buyer + '.', 'GOLD', 'gold');
+    save();
+    applyAdminData();
+    refresh();
+    toast(isCash ? 'PIX enviado!' : 'KEY enviada!', o.name + ' • ' + o.buyer + ' já pode ver o prêmio em "Meus prêmios".', 'gold');
   }
 
   /* ==========================================================================
@@ -3327,7 +3500,7 @@
 
   /* Campos COMPARTILHADOS do site (todos os visitantes veem o mesmo):
      configuração do ADM, ranking, loja, bingo, sorteios, XP do clã, etc. */
-  var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'auxGiven', 'drawResults', 'bingo', 'storeSales', 'seasonPayout', 'newPlayers', 'learning', 'deadlines', 'matchPrints'];
+  var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'auxGiven', 'drawResults', 'bingo', 'storeSales', 'storeOrders', 'siteLogs', 'seasonPayout', 'newPlayers', 'learning', 'deadlines', 'matchPrints'];
 
   function accountKey(nick) {
     return D.nickKey ? D.nickKey(nick) : String(nick == null ? '' : nick).toLowerCase();
@@ -3388,20 +3561,23 @@
     }, 1500);
   }
 
-  function apiApplyAccount(res) {
+  function apiApplyAccount(res, mode) {
     snapshotAccount();
-    loadAccountData(res.player.nick);
+    var nick = res.player.nick;
+    loadAccountData(nick);
     return window.FANATIC_API.getState().then(function (out) {
       var data = out.data || {};
       ACCOUNT_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
       accountSavedHash = accountSnapshotHash();
       if (out.updatedAt) accountVersion = out.updatedAt;
       autoCreditOwnPrints();
+      if (mode === 'register') adminLog('Nova conta criada e conectada: ' + nick + '.', 'GOLD', 'gold');
+      else adminLog('Membro ' + nick + ' entrou no site.', 'INFO', 'neon');
       save();
       closeModal();
       applyAdminData();
       refresh();
-      toast('Bem-vindo!', 'Sessão iniciada como ' + res.player.nick + '. Seus dados foram carregados.', 'neon');
+      toast('Bem-vindo!', 'Sessão iniciada como ' + nick + '. Seus dados foram carregados.', 'neon');
     });
   }
 
@@ -3728,7 +3904,7 @@
       return;
     }
     if (apiEnabled()) {
-      window.FANATIC_API.login(typed, pass).then(apiApplyAccount).catch(function (err) {
+      window.FANATIC_API.login(typed, pass).then(function (r) { return apiApplyAccount(r, 'login'); }).catch(function (err) {
         toast('Não foi possível entrar', err.message || 'Verifique seu ID e senha.', 'gold');
       });
       return;
@@ -3750,6 +3926,7 @@
       snapshotAccount();
       loadAccountData(acc.nick);
       S.savedLoginId = fd.get('saveId') ? acc.nick : '';
+      adminLog('Membro ' + acc.nick + ' entrou no site.', 'INFO', 'neon');
       save();
       closeModal();
       applyAdminData();
@@ -3792,7 +3969,7 @@
     if (pass.length < 6) { toast('Senha curta', 'Use pelo menos 6 caracteres.', 'gold'); return; }
     if (pass !== pass2) { toast('Senhas diferentes', 'Confirme a mesma senha nos dois campos.', 'gold'); return; }
     if (apiEnabled()) {
-      window.FANATIC_API.register(typed, pass, aux).then(apiApplyAccount).catch(function (err) {
+      window.FANATIC_API.register(typed, pass, aux).then(function (r) { return apiApplyAccount(r, 'register'); }).catch(function (err) {
         toast('Não foi possível criar a conta', err.message || 'Tente novamente.', 'gold');
       });
       return;
@@ -5728,6 +5905,8 @@
       case 'scoring': submitAdminScoring(form); return;
       case 'roulette': submitAdminRoulette(form); return;
       case 'goal': submitAdminGoal(form); return;
+      case 'storebuy': submitStoreBuy(form); return;
+      case 'deliverorder': submitDeliverOrder(form); return;
       case 'clan': submitAdminClan(form); return;
       case 'matchrules': submitAdminMatchRules(form); return;
       case 'printreview': submitPrintReview(form); return;
@@ -5915,6 +6094,29 @@
         closeModal();
         return;
       case 'backdrop-close': return;
+      case 'copy-text': {
+        var copyTxt = String(el.dataset.text || '');
+        if (!copyTxt) return 'keep';
+        var copied = function () { toast('Copiado!', 'Conteúdo copiado para a área de transferência.', 'gold'); };
+        var copyFallback = function () {
+          try {
+            var ta = document.createElement('textarea');
+            ta.value = copyTxt;
+            ta.setAttribute('readonly', 'readonly');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            copied();
+          } catch (eCopy) { toast('Copie manualmente', copyTxt, 'gold'); }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(copyTxt).then(copied).catch(copyFallback);
+        } else copyFallback();
+        return 'keep';
+      }
       case 'close-panels': closePanels(); return;
       case 'open-notif-panel': togglePanel('notif'); return 'keep';
       case 'read-all-notifs':
@@ -5932,6 +6134,7 @@
         renderHeaderBits(); renderNotifPanel(); renderRight();
         var href = el.dataset.route || '#/inicio';
         var printId = el.dataset.print || '';
+        if (el.dataset.admTab) { S.admTab = el.dataset.admTab; save(); }
         closePanels();
         if (location.hash === href) refresh(); else location.hash = href;
         if (printId) {

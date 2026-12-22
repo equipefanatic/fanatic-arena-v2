@@ -15,6 +15,102 @@ function canManage(acc) {
    pontos/FG, nem apagar prints de outros; o ADM continua decidindo o status. */
 function normNick(v) { return String(v || '').normalize('NFKC').trim().toLowerCase(); }
 
+/* Logs compartilhados (visíveis a todos): só entram novos registros; nunca
+   sobrescrevem nem apagam entradas já gravadas no servidor. */
+function cleanLogEntry(e) {
+  if (!e || typeof e !== 'object') return null;
+  const text = String(e.text || '').trim().slice(0, 400);
+  if (!text) return null;
+  const at = Number(e.at) || Date.now();
+  const level = ['INFO', 'GOLD', 'WARN', 'ERRO'].indexOf(String(e.level || 'INFO').toUpperCase()) !== -1
+    ? String(e.level || 'INFO').toUpperCase() : 'INFO';
+  const tone = ['neon', 'gold', 'muted', 'live'].indexOf(String(e.tone || 'neon')) !== -1
+    ? String(e.tone || 'neon') : 'neon';
+  const id = String(e.id || '').slice(0, 80) || ('log-' + at + '-' + text.slice(0, 24));
+  return { id: id, at: at, time: String(e.time || '').slice(0, 12), level: level, tone: tone, text: text };
+}
+
+function mergeSiteLogs(serverLogs, incomingLogs) {
+  const out = [];
+  const seen = {};
+  const add = function (list) {
+    if (!Array.isArray(list)) return;
+    list.forEach(function (e) {
+      const c = cleanLogEntry(e);
+      if (!c || seen[c.id]) return;
+      seen[c.id] = true;
+      out.push(c);
+    });
+  };
+  // Banco primeiro: um membro não consegue sobrescrever log existente pelo id.
+  add(serverLogs);
+  add(incomingLogs);
+  out.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+  return out.slice(0, 150);
+}
+
+/* Pedidos da Loja (entrega manual de REETFPS/PB Cash). Na visão pública só
+   ficam os pedidos do próprio comprador; o Master recebe todos. */
+function cleanOrder(o, buyer, allowDelivery) {
+  if (!o || typeof o !== 'object') return null;
+  const category = String(o.category || '') === 'reetfps' ? 'reetfps'
+    : (String(o.category || '') === 'pbcash' ? 'pbcash' : '');
+  if (!category) return null;
+  const id = String(o.id || '').slice(0, 60);
+  const productId = String(o.productId || '').slice(0, 80);
+  const name = String(o.name || '').slice(0, 100);
+  if (!id || !productId || !name) return null;
+  const out = {
+    id: id,
+    at: Number(o.at) || Date.now(),
+    buyer: String(buyer || o.buyer || '').trim().slice(0, 60),
+    productId: productId,
+    name: name,
+    category: category,
+    catLabel: category === 'reetfps' ? 'REETFPS' : 'PB Cash',
+    price: Math.max(0, Math.round(Number(o.price) || 0)),
+    currency: 'fg',
+    status: 'pending',
+    pixKey: category === 'pbcash' ? String(o.pixKey || '').trim().slice(0, 160) : '',
+    prize: '',
+    deliveredAt: null,
+    deliveredBy: null
+  };
+  if (allowDelivery && String(o.status) === 'delivered') {
+    out.status = 'delivered';
+    out.prize = String(o.prize || '').trim().slice(0, 500);
+    out.deliveredAt = Number(o.deliveredAt) || Date.now();
+    out.deliveredBy = String(o.deliveredBy || '').slice(0, 60);
+  }
+  return out;
+}
+
+function mergeOrdersForMaster(serverOrders, incomingOrders) {
+  const byId = {};
+  const ids = [];
+  const upsert = function (o) {
+    const c = cleanOrder(o, o && o.buyer, true);
+    if (!c) return;
+    const prev = byId[c.id];
+    if (!prev) {
+      byId[c.id] = c;
+      ids.push(c.id);
+      return;
+    }
+    // Entrega já registrada nunca regride por um snapshot antigo do painel.
+    if (prev.status === 'delivered') return;
+    if (c.status === 'delivered') { byId[c.id] = c; return; }
+    if (!c.pixKey && prev.pixKey) c.pixKey = prev.pixKey;
+    byId[c.id] = c;
+  };
+  // Servidor primeiro; o snapshot do Master só entrega/atualiza pedidos.
+  (Array.isArray(serverOrders) ? serverOrders : []).forEach(upsert);
+  (Array.isArray(incomingOrders) ? incomingOrders : []).forEach(upsert);
+  return ids.map(function (id) { return byId[id]; })
+    .sort(function (a, b) { return (b.at || 0) - (a.at || 0); })
+    .slice(0, 150);
+}
+
 /* Só aprova sozinho print com leitura completa, placar válido, sem duplicidade. */
 function validAutoPrint(p, serverPrints) {
   const awards = Array.isArray(p.awards) ? p.awards : [];
@@ -136,7 +232,18 @@ module.exports = async function handler(req, res) {
         return send(res, 200, { ok: true, updatedAt: meta ? meta.updated_at : null });
       }
       const row = (await sql`select data, updated_at from site_state where id = 1 limit 1`)[0];
-      return send(res, 200, { ok: true, data: row ? row.data : {}, updatedAt: row ? row.updated_at : null });
+      let viewer = null;
+      try { viewer = await auth.currentAccount(sql, req); } catch (eViewer) { viewer = null; }
+      const rawData = (row && row.data) || {};
+      const data = Object.assign({}, rawData);
+      const master = canManage(viewer);
+      const me = viewer ? normNick(viewer.nick) : '';
+      if (Array.isArray(data.storeOrders)) {
+        data.storeOrders = data.storeOrders.filter(function (o) {
+          return o && (master || (me && normNick(o.buyer) === me));
+        });
+      }
+      return send(res, 200, { ok: true, data: data, updatedAt: row ? row.updated_at : null });
     }
 
     const acc = await auth.currentAccount(sql, req);
@@ -146,14 +253,43 @@ module.exports = async function handler(req, res) {
     let data = body && body.data;
     if (!data || typeof data !== 'object' || Array.isArray(data)) return fail(res, 400, 'Dados inválidos');
 
+    const rowNow = (await sql`select data, updated_at from site_state where id = 1 limit 1`)[0];
+    const currentNow = (rowNow && rowNow.data) || {};
+
     let autoBase = null;
     if (!canManage(acc)) {
       // Membros comuns só podem alterar o andamento dos jogos, não a configuração.
-      const row = (await sql`select data, updated_at from site_state where id = 1 limit 1`)[0];
-      const current = (row && row.data) || {};
+      const row = rowNow;
+      const current = currentNow;
       const MEMBER_WRITABLE = ['bingo', 'drawResults', 'learning'];
       const next = Object.assign({}, current);
       MEMBER_WRITABLE.forEach(function (k) { if (data[k] !== undefined) next[k] = data[k]; });
+      // Logs: membros só acrescentam registros novos; o servidor preserva o histórico.
+      next.siteLogs = mergeSiteLogs(current.siteLogs, data.siteLogs);
+      // Pedidos da Loja: membro só cria pedido pendente em nome próprio.
+      const currentOrders = Array.isArray(current.storeOrders) ? current.storeOrders : [];
+      const knownOrders = {};
+      currentOrders.forEach(function (o) { if (o && o.id) knownOrders[String(o.id)] = true; });
+      const additions = [];
+      const meKey = normNick(acc.nick);
+      (Array.isArray(data.storeOrders) ? data.storeOrders : []).forEach(function (o) {
+        if (!o || typeof o !== 'object') return;
+        const id = String(o.id || '').slice(0, 60);
+        if (!id || knownOrders[id]) return;
+        if (normNick(o.buyer) !== meKey) return;
+        if (String(o.status) === 'delivered' || o.prize) return;
+        const clean = cleanOrder(o, acc.nick, false);
+        if (!clean) return;
+        clean.at = Date.now();
+        knownOrders[id] = true;
+        additions.push(clean);
+      });
+      if (additions.length) {
+        next.storeOrders = additions.concat(currentOrders)
+          .sort(function (a, b) { return (Number(b.at) || 0) - (Number(a.at) || 0); })
+          .slice(0, 150);
+        next.storeSales = Math.max(0, Math.round(Number(current.storeSales) || 0)) + additions.length;
+      }
       const me = normNick(acc.nick);
       const serverPrints = Array.isArray(current.matchPrints) ? current.matchPrints : [];
       const incomingPrints = Array.isArray(data.matchPrints) ? data.matchPrints : [];
@@ -193,6 +329,12 @@ module.exports = async function handler(req, res) {
       });
       next.matchPrints = mergeMemberPrints(baseList, incomingPrints, acc.nick, autoIds);
       data = next;
+    } else {
+      // Master: preserva logs/pedidos criados por membros em snapshots antigos.
+      data = Object.assign({}, data);
+      data.siteLogs = mergeSiteLogs(currentNow.siteLogs, data.siteLogs);
+      data.storeOrders = mergeOrdersForMaster(currentNow.storeOrders, data.storeOrders);
+      data.storeSales = Math.max(Number(currentNow.storeSales) || 0, Number(data.storeSales) || 0);
     }
 
     const size = JSON.stringify(data).length;
