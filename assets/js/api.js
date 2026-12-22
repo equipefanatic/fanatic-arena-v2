@@ -1,0 +1,40 @@
+/* ==========================================================================
+   FANATIC ARENA 2.0 — CLIENTE DA API (backend de contas)
+   Só é usado quando window.FANATIC_API_ENABLED = true no index.html.
+   Sem a API ligada, o site continua funcionando com os dados locais.
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  var enabled = !!window.FANATIC_API_ENABLED;
+
+  function call(path, opts) {
+    opts = opts || {};
+    return fetch(path, {
+      method: opts.method || 'GET',
+      credentials: 'same-origin',
+      headers: opts.body ? { 'Content-Type': 'application/json' } : {},
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) {
+          var err = new Error(data.error || 'Falha na comunicação com o servidor');
+          err.status = res.status;
+          throw err;
+        }
+        return data;
+      });
+    });
+  }
+
+  window.FANATIC_API = {
+    enabled: enabled,
+    me: function () { return call('/api/auth/me'); },
+    login: function (nick, password) { return call('/api/auth/login', { method: 'POST', body: { nick: nick, password: password } }); },
+    register: function (nick, password, aux) { return call('/api/auth/register', { method: 'POST', body: { nick: nick, password: password, aux: aux } }); },
+    logout: function () { return call('/api/auth/logout', { method: 'POST' }); },
+    getState: function () { return call('/api/state'); },
+    putState: function (data) { return call('/api/state', { method: 'PUT', body: { data: data } }); },
+    players: function () { return call('/api/players'); }
+  };
+})();

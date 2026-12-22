@@ -1,0 +1,9 @@
+{
+  "name": "fanatic-arena-v2",
+  "private": true,
+  "version": "2.0.0",
+  "description": "FANATIC Arena 2.0 - site estático + funções serverless de contas",
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0"
+  }
+}

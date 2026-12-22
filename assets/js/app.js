@@ -347,6 +347,7 @@
       m.bonusSpins = toInt(m.bonusSpins, b.bonusSpins, 0);
       m.patente = m.patente ? String(m.patente) : null;
       m.photo = validPhoto(m.photo);
+      if (!m.photo && S.remotePhotos && S.remotePhotos[b.nick]) m.photo = validPhoto(S.remotePhotos[b.nick]);
       return m;
     });
 
@@ -645,9 +646,10 @@
       rankingSort: 'points',
       rankingPeriod: 'season',
       rankingFull: false,
-      session: { nick: D.user.nick, at: Date.now() },
+      session: null,
       accounts: {},
       profiles: {},
+      remotePhotos: {},
       savedLoginId: '',
       bingoSound: true,
       myPrizes: [],
@@ -790,6 +792,7 @@
 
   function save() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(S)); } catch (err) { /* modo privado / cota */ }
+    apiSaveSoon();
   }
 
   function addLedger(type, label, amount, currency) {
@@ -2559,6 +2562,39 @@
     S.session = { nick: nick, at: Date.now() };
   }
 
+  /* ---------- Integração com o backend (opcional) ----------
+     Só entra em ação quando window.FANATIC_API_ENABLED = true (index.html)
+     e as funções /api estão publicadas. Sem isso, tudo continua local. */
+  function apiEnabled() {
+    return !!(window.FANATIC_API && window.FANATIC_API.enabled);
+  }
+
+  var apiSaveTimer = null;
+  function apiSaveSoon() {
+    if (!apiEnabled() || !isLoggedIn()) return;
+    if (apiSaveTimer) clearTimeout(apiSaveTimer);
+    apiSaveTimer = setTimeout(function () {
+      apiSaveTimer = null;
+      var data = {};
+      ACCOUNT_FIELDS.forEach(function (f) { data[f] = S[f]; });
+      window.FANATIC_API.putState(data).catch(function () { /* offline: mantém local */ });
+    }, 1500);
+  }
+
+  function apiApplyAccount(res) {
+    snapshotAccount();
+    loadAccountData(res.player.nick);
+    return window.FANATIC_API.getState().then(function (out) {
+      var data = out.data || {};
+      ACCOUNT_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
+      save();
+      closeModal();
+      applyAdminData();
+      refresh();
+      toast('Bem-vindo!', 'Sessão iniciada como ' + res.player.nick + '. Seus dados foram carregados.', 'neon');
+    });
+  }
+
   /* ---------- Hash de senha (PBKDF2 no navegador; nunca texto puro) ---------- */
   function bytesToB64(bytes) {
     var s = '';
@@ -2609,7 +2645,6 @@
   }
 
   function openLoginModal(feature) {
-    var nicks = (D.players || []).map(function (p) { return p.nick; });
     openModal({
       title: 'Entre no site',
       eyebrow: 'Acesso do membro',
@@ -2618,7 +2653,7 @@
       body:
         '<form id="loginForm" novalidate>' +
           '<div class="notice" style="margin-bottom:12px">' + icon('lock') + '<span>Para <strong>' + esc(feature || 'continuar') + '</strong> você precisa estar logado no site.</span></div>' +
-          adminField('ID (nick do jogo)', '<input class="input" id="lgNick" name="nick" type="text" value="' + esc(S.savedLoginId || '') + '" list="lgNickList" autocomplete="off" placeholder="Digite seu nick"><datalist id="lgNickList">' + nicks.map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('') + '</datalist>', { full: true, id: 'lgNick' }) +
+          adminField('ID (nick do jogo)', '<input class="input" id="lgNick" name="nick" type="text" value="' + esc(S.savedLoginId || '') + '" autocomplete="off" placeholder="Digite seu nick">', { full: true, id: 'lgNick' }) +
           adminField('Senha', '<input class="input" id="lgPass" name="password" type="password" autocomplete="current-password" placeholder="Digite sua senha" required>', { full: true, id: 'lgPass' }) +
           '<label class="check-inline"><input type="checkbox" name="saveId" value="true"' + (S.savedLoginId ? ' checked' : '') + '> <span>Salvar ID para o próximo acesso</span></label>' +
           adminFormFoot('Entrar', 'check') +
@@ -2635,6 +2670,12 @@
     var pass = String(fd.get('password') || '');
     if (!typed) {
       toast('Informe seu ID', 'Digite o nick do jogo para entrar.', 'gold');
+      return;
+    }
+    if (apiEnabled()) {
+      window.FANATIC_API.login(typed, pass).then(apiApplyAccount).catch(function (err) {
+        toast('Não foi possível entrar', err.message || 'Verifique seu ID e senha.', 'gold');
+      });
       return;
     }
     // Chave interna normalizada (NFKC + minúsculas) separada do nick exibido.
@@ -2664,7 +2705,6 @@
 
   function openRegisterModal(prefillNick) {
     var auxes = D.members.filter(function (m) { return m.role === 'Auxiliar'; });
-    var nicks = (D.players || []).map(function (p) { return p.nick; });
     openModal({
       title: 'Criar conta',
       eyebrow: 'Cadastro de membro',
@@ -2674,7 +2714,7 @@
       body:
         '<form id="registerForm" data-admin-form="register" novalidate>' +
           '<div class="form-grid">' +
-            adminField('ID (nick do jogo)', '<input class="input" id="rgNick" name="nick" type="text" maxlength="32" value="' + esc(prefillNick || '') + '" list="rgNickList" autocomplete="off" placeholder="Digite seu nick" required><datalist id="rgNickList">' + nicks.map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('') + '</datalist>', { full: true, id: 'rgNick' }) +
+            adminField('ID (nick do jogo)', '<input class="input" id="rgNick" name="nick" type="text" maxlength="32" value="' + esc(prefillNick || '') + '" autocomplete="off" placeholder="Digite seu nick" required>', { full: true, id: 'rgNick' }) +
             adminField('Auxiliar que recrutou', '<select class="select" id="rgAux" name="aux" required><option value="">Selecione o auxiliar...</option>' + auxes.map(function (a) { return '<option value="' + esc(a.nick) + '">' + esc(a.nick) + '</option>'; }).join('') + '</select>', { full: true, id: 'rgAux' }) +
             adminField('Senha', '<input class="input" id="rgPass" name="password" type="password" minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres" required>', { id: 'rgPass' }) +
             adminField('Confirmar senha', '<input class="input" id="rgPass2" name="password2" type="password" minlength="6" autocomplete="new-password" placeholder="Repita a senha" required>', { id: 'rgPass2' }) +
@@ -2696,6 +2736,12 @@
     if (!aux) { toast('Informe o auxiliar', 'Selecione quem recrutou você.', 'gold'); return; }
     if (pass.length < 6) { toast('Senha curta', 'Use pelo menos 6 caracteres.', 'gold'); return; }
     if (pass !== pass2) { toast('Senhas diferentes', 'Confirme a mesma senha nos dois campos.', 'gold'); return; }
+    if (apiEnabled()) {
+      window.FANATIC_API.register(typed, pass, aux).then(apiApplyAccount).catch(function (err) {
+        toast('Não foi possível criar a conta', err.message || 'Tente novamente.', 'gold');
+      });
+      return;
+    }
     var key = D.nickKey ? D.nickKey(typed) : typed.toLowerCase();
     if (S.accounts[key]) { toast('Este ID já tem conta', 'Use Entrar para acessar sua conta.', 'gold'); return; }
     var player = (D.players || []).filter(function (p) { return p.key === key || (D.nickKey && D.nickKey(p.nick) === key); })[0] || null;
@@ -2728,6 +2774,7 @@
   }
 
   function logoutSession() {
+    if (apiEnabled()) window.FANATIC_API.logout().catch(function () { });
     snapshotAccount();
     S.session = null;
     save();
@@ -4520,7 +4567,14 @@
   /* ==========================================================================
      DESPACHO DE AÇÕES
      ========================================================================== */
+  /* Ações exclusivas do painel ADM: exigem sessão + cargo Master. */
+  var ADMIN_ONLY = /^(adm-|view-user|edit-member|add-fg|add-spins|edit-product|toggle-product|delete-product|restore-removed|add-product|edit-draw|add-draw|run-draw|delete-draw|edit-tier|toggle-tier|delete-tier|add-tier|edit-premium|toggle-premium|delete-premium|add-premium|edit-achievement|toggle-achievement|delete-achievement|add-achievement|rename-player|bingo-open|bingo-start|bingo-stop|bingo-cancel|bingo-mode|bingo-next-ball|delete-bingo-history|clear-bingo-history|auto-check-bingo)/;
+
   function handleAction(action, el, event) {
+    if (ADMIN_ONLY.test(action) && (!isMaster() || !isLoggedIn())) {
+      toast('Acesso restrito', 'Entre com uma conta Master para usar o painel de administração.', 'gold');
+      return;
+    }
     switch (action) {
       case 'close-modal': closeModal(); return;
       case 'confirm-modal':
@@ -4608,7 +4662,7 @@
         return;
       case 'buy-product': buyProduct(el.dataset.id); return;
       case 'join-draw': joinDraw(el.dataset.id); return;
-      case 'edit-profile': openEditProfile(); return;
+      case 'edit-profile': if (!requireLogin('editar o perfil')) return; openEditProfile(); return;
       case 'take-ticket': {
         var tid = el.dataset.id;
         S.auxTickets[tid] = 'mine';
@@ -5088,6 +5142,27 @@
     tick();
     setInterval(tick, 1000);
     initAutoUpdate();
+
+    /* Backend opcional: restaura sessão e fotos públicas quando a API está ligada. */
+    if (apiEnabled()) {
+      window.FANATIC_API.me().then(function (res) {
+        S.session = { nick: res.player.nick, at: Date.now() };
+        SELF_NICK = res.player.nick;
+        return window.FANATIC_API.getState().then(function (out) {
+          var data = out.data || {};
+          ACCOUNT_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
+          save();
+          applyAdminData();
+          refresh();
+        });
+      }).catch(function () { /* visitante: segue local */ });
+      window.FANATIC_API.players().then(function (out) {
+        S.remotePhotos = {};
+        (out.players || []).forEach(function (p) { if (p.photo) S.remotePhotos[p.nick] = p.photo; });
+        applyAdminData();
+        refresh();
+      }).catch(function () { });
+    }
   }
 
   function safeInit() {
