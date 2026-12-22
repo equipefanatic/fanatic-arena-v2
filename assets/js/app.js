@@ -2041,24 +2041,43 @@
     return prev[b.length];
   }
 
+  function normNick(s) {
+    return String(s == null ? '' : s).toLowerCase()
+      .replace(/rn/g, 'm')
+      .replace(/0/g, 'o')
+      .replace(/1/g, 'l')
+      .replace(/[^a-z]/g, '');
+  }
+
   function resolveNick(read, memberNicks, aliases) {
     if (!read) return { nick: null, how: 'null' };
     var clean = String(read).replace(/[^A-Za-z0-9À-ÿ_.\[\]-]/g, '');
     if (!clean) return { nick: null, how: 'null' };
+    var norm = normNick(clean);
     var exact = memberNicks.filter(function (n) { return n.toLowerCase() === clean.toLowerCase(); })[0];
     if (exact) return { nick: exact, how: 'exato' };
+    var normExact = norm.length >= 4 ? memberNicks.filter(function (n) { return normNick(n) === norm; })[0] : null;
+    if (normExact) return { nick: normExact, how: 'normalizado' };
     var aliasTarget = aliases[read] || aliases[clean];
     if (aliasTarget) {
       var byAlias = memberNicks.filter(function (n) { return n === aliasTarget; })[0];
       if (byAlias) return { nick: byAlias, how: 'aprendido' };
     }
+    // OCR costuma cortar o final do nick: aceita prefixo único com 5+ letras.
+    if (norm.length >= 5) {
+      var prefixHits = memberNicks.filter(function (n) {
+        var nn = normNick(n);
+        return nn.indexOf(norm) === 0 || norm.indexOf(nn) === 0;
+      });
+      if (prefixHits.length === 1) return { nick: prefixHits[0], how: 'prefixo' };
+    }
     // Aproximação SÓ para nicks longos e com 1 letra de diferença (evita falso positivo).
     var best = null, bestDist = 99;
     memberNicks.forEach(function (n) {
-      var d = levenshtein(clean.toLowerCase(), n.toLowerCase());
+      var d = levenshtein(norm, normNick(n));
       if (d < bestDist) { bestDist = d; best = n; }
     });
-    var minLen = Math.min(clean.length, best ? best.length : 0);
+    var minLen = Math.min(norm.length, best ? normNick(best).length : 0);
     if (best && bestDist === 1 && minLen >= 6) return { nick: best, how: 'aproximado', dist: 1 };
     return { nick: null, how: 'desconhecido' };
   }
@@ -2092,7 +2111,7 @@
       else if (roll < 0.31) readNick = nick.toUpperCase().replace(/FANATIC$/, 'FANTIC');
       var res = resolveNick(readNick, memberNicks, aliases);
       if (!res.nick) issues.push('Nick não cadastrado: ' + readNick);
-      else if (res.how === 'aproximado' && (res.dist || 0) >= 2) issues.push('Nick duvidoso: ' + readNick + ' → ' + res.nick);
+      else if (res.how && res.how !== 'exato' && res.how !== 'aprendido') issues.push('Nick incerto: ' + readNick + ' → ' + res.nick + ' (confira)');
 
       var kills = 6 + Math.floor(rng() * 20);
       var deaths = 2 + Math.floor(rng() * 12);
@@ -2237,8 +2256,40 @@
       if (err) return cb(null);
       var cur = findPrint(id);
       if (cur) { cur.stage = 'Lendo o print no navegador...'; save(); }
+      // Amplia e realça o contraste: o texto do placar é pequeno.
+      var prepared = image;
       try {
-        window.Tesseract.recognize(image, 'eng')
+        var probe = new Image();
+        var ready = false;
+        probe.onload = function () {
+          var scale = probe.width < 2200 ? 2 : 1;
+          var c = document.createElement('canvas');
+          c.width = Math.round(probe.width * scale);
+          c.height = Math.round(probe.height * scale);
+          var ctx = c.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          try { ctx.filter = 'grayscale(1) contrast(1.45) brightness(1.08)'; } catch (e) { }
+          ctx.drawImage(probe, 0, 0, c.width, c.height);
+          prepared = c.toDataURL('image/jpeg', 0.9);
+          ready = true;
+          start();
+        };
+        probe.onerror = start;
+        probe.src = image;
+        function start() {
+          try {
+            window.Tesseract.recognize(prepared, 'eng')
+              .then(function (res) { cb(parseOcrResult(res && res.data)); })
+              .catch(function () { cb(null); });
+          } catch (e) { cb(null); }
+        }
+        return;
+      } catch (e) {
+        prepared = image;
+      }
+      try {
+        window.Tesseract.recognize(prepared, 'eng')
           .then(function (res) { cb(parseOcrResult(res && res.data)); })
           .catch(function () { cb(null); });
       } catch (e) { cb(null); }
@@ -2276,18 +2327,16 @@
     var rows = [];
     Object.keys(lineMap).sort(function (a, b) { return Number(a) - Number(b); }).forEach(function (k) {
       var ws = lineMap[k].sort(function (a, b) { return a.x - b.x; });
-      var best = null, bestD = 99;
+      var best = null;
       ws.forEach(function (w) {
+        if (best) return;
         if (!/[A-Za-zÀ-ÿ]{3,}/.test(w.text)) return;
         var clean = w.text.replace(/[^A-Za-z0-9À-ÿ_.\[\]-]/g, '');
         if (clean.length < 3) return;
-        memberNicks.forEach(function (mn) {
-          var dist = levenshtein(clean.toLowerCase(), mn.toLowerCase());
-          if (dist < bestD) { bestD = dist; best = { nick: mn, x: w.x, read: clean }; }
-        });
+        var res = resolveNick(clean, memberNicks, aliases);
+        if (res.nick) best = { nick: res.nick, x: w.x, read: clean };
       });
-      // Aceita só exato ou 1 letra de diferença em nick longo (evita falso positivo).
-      if (!best || bestD > 1 || (bestD === 1 && Math.min(best.read.length, best.nick.length) < 6)) return;
+      if (!best) return;
       var nums = [];
       ws.forEach(function (w) {
         var mm = String(w.text).match(/\d+/g);
@@ -2400,7 +2449,7 @@
       var readNick = String(p.nick || '').trim();
       var res = resolveNick(readNick, memberNicks, aliases);
       if (readNick && !res.nick) issues.push('Nick não cadastrado: ' + readNick);
-      else if (res.how === 'aproximado' && (res.dist || 0) >= 2) issues.push('Nick duvidoso: ' + readNick + ' → ' + res.nick);
+      else if (res.how && res.how !== 'exato' && res.how !== 'aprendido') issues.push('Nick incerto: ' + readNick + ' → ' + res.nick + ' (confira)');
       return {
         order: i + 1, readNick: readNick, matchedNick: res.nick, isFanatic: !!res.nick, teamPos: i + 1,
         kills: numOrNull(p.kills), deaths: numOrNull(p.deaths), assists: numOrNull(p.assists),
@@ -2457,6 +2506,10 @@
     }
     if (srv && srv.sig) rec.serverSig = srv.sig;
     if (!analysis) analysis = makePrintAnalysis(rec);
+    // Leitura local (OCR heurístico) nunca aprova sozinha: vai para conferência.
+    if (analysis.source === 'ocr' && !(analysis.issues || []).length) {
+      analysis.issues = ['Leitura local (OCR): confira o print antes de aprovar'];
+    }
     rec.analysis = analysis;
     rec.progress = 100;
     rec.seed = rec.seed;
