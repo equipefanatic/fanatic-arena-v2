@@ -1,7 +1,7 @@
 'use strict';
-const { sql } = require('../../server/lib/db');
-const { send, fail, readBody, allowMethods } = require('../../server/lib/http');
-const auth = require('../../server/lib/auth');
+const { sql } = require('../server/lib/db');
+const { send, fail, readBody, allowMethods } = require('../server/lib/http');
+const auth = require('../server/lib/auth');
 
 module.exports = async function handler(req, res) {
   if (!allowMethods(req, res, ['GET', 'PUT'])) return;

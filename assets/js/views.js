@@ -1474,7 +1474,7 @@
             return '<div class="list-row">' +
               U.avatar(String(a.nick).slice(0, 2).toUpperCase(), m ? m.tone : 'green', { size: 34, photo: m ? m.photo : null }) +
               '<div class="list-row__body"><div class="list-row__title">' + esc(a.nick) + '</div>' +
-                '<div class="list-row__sub">' + (m ? U.fmt(m.fg) + ' FG • ' + U.fmt(m.bonusSpins) + ' giros' : 'Sem registro de membro') + ' • desde ' + esc(joined) + '</div></div>' +
+                '<div class="list-row__sub">Recrutado em ' + esc(joined) + '</div></div>' +
               (m
                 ? '<button class="btn btn--gold btn--sm" type="button" data-action="aux-send" data-nick="' + esc(a.nick) + '">' + icon('send') + 'Enviar</button>'
                 : U.badge('Sem cadastro de membro', 'muted', 'lock')) +
@@ -1505,26 +1505,28 @@
       '</div>' +
     '</article>';
 
-    var priorityBadge = { alta: 'live', media: 'outline-gold', baixa: 'muted' };
-    var reports = D.auxReports.map(function (r) {
-      return Object.assign({}, r, { st: S.auxReports[r.id] || r.status });
-    });
-    var reportsCard = '<article class="card anim-in" style="--i:5">' +
-      cardHead('Denúncias recentes', 'shield', { right: U.badge(reports.filter(function (r) { return r.st === 'open'; }).length + ' pendentes', 'gold') }) +
-      '<div class="list">' + reports.map(function (r) {
-        var action;
-        if (r.st === 'warned') action = U.badge('Advertência aplicada', 'gold', 'check');
-        else if (r.st === 'archived') action = U.badge('Arquivada', 'muted', 'check');
-        else action = '<button class="btn btn--secondary btn--sm" type="button" data-action="open-report" data-id="' + r.id + '">' + icon('eye') + 'Analisar</button>';
-        return '<div class="list-row">' +
-          '<span class="history-row__icon">' + icon('shield') + '</span>' +
-          '<div class="list-row__body"><div class="list-row__title">' + esc(r.target) + ' <span class="txt-xs muted">• ' + esc(r.id) + '</span></div><div class="list-row__sub">' + esc(r.reason) + ' — denunciado por ' + esc(r.reporter) + ' (' + esc(r.time) + ')</div></div>' +
-          '<div class="list-row__end">' + action + '</div>' +
-        '</div>';
-      }).join('') + '</div>' +
+    var balancesCard = '<article class="card anim-in" style="--i:5">' +
+      cardHead('Saldos dos membros', 'wallet', { right: U.badge(recruited.length + ' membro' + (recruited.length === 1 ? '' : 's'), 'muted') }) +
+      (recruited.length
+        ? '<div class="table-wrap"><table class="table">' +
+            '<thead><tr><th>Membro</th><th class="t-right">Saldo FG</th><th class="t-right">Giros</th><th class="t-right">Ação</th></tr></thead>' +
+            '<tbody>' + recruited.map(function (a) {
+              var m = D.members.filter(function (x) { return x.nick === a.nick; })[0];
+              return '<tr>' +
+                '<td><div class="cell-user">' + U.avatar(String(a.nick).slice(0, 2).toUpperCase(), m ? m.tone : 'green', { size: 28, photo: m ? m.photo : null }) +
+                  '<div class="cell-user__meta"><span class="cell-user__name">' + esc(a.nick) + '</span></div></div></td>' +
+                '<td class="t-right"><strong class="gold-value">' + U.fmt(m ? m.fg : 0) + '</strong></td>' +
+                '<td class="t-right"><strong>' + U.fmt(m ? m.bonusSpins : 0) + '</strong></td>' +
+                '<td class="t-right">' + (m
+                  ? '<button class="btn btn--gold btn--sm" type="button" data-action="aux-send" data-nick="' + esc(a.nick) + '">' + icon('send') + 'Enviar</button>'
+                  : U.badge('Sem cadastro', 'muted', 'lock')) + '</td>' +
+              '</tr>';
+            }).join('') + '</tbody>' +
+          '</table></div>'
+        : '<div class="empty">' + icon('wallet') + '<strong>Nenhum saldo para mostrar</strong><span>Os membros recrutados aparecem aqui com o saldo de cada um.</span></div>') +
     '</article>';
 
-    return head + stats + '<div class="grid grid--2">' + membersCard + grantsCard + '</div>' + '<div class="grid grid--2">' + rules + reportsCard + '</div>';
+    return head + stats + '<div class="grid grid--2">' + membersCard + grantsCard + '</div>' + '<div class="grid grid--2">' + rules + balancesCard + '</div>';
   }
 
   /* ==========================================================================
