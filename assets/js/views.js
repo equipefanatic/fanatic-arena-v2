@@ -715,10 +715,11 @@
      ========================================================================== */
   function viewRoleta(S) {
     var R = D.roulette;
-    var active = goldActive(S);
-    var baseSpins = (D.user && D.user.spinsTotal) || 0;
-    var totalWon = S.spins.reduce(function (acc, s) { return acc + s.prize; }, 0);
-    var best = S.spins.reduce(function (m, s) { return Math.max(m, s.prize); }, 0);
+    var logged = !!(S.session && S.session.nick);
+    var active = logged && goldActive(S);
+    var baseSpins = logged ? ((D.user && D.user.spinsTotal) || 0) : 0;
+    var totalWon = logged ? S.spins.reduce(function (acc, s) { return acc + s.prize; }, 0) : 0;
+    var best = logged ? S.spins.reduce(function (m, s) { return Math.max(m, s.prize); }, 0) : 0;
 
     var head = U.pageHead(
       icon('wheel') + 'Jogos & prêmios',
@@ -751,7 +752,7 @@
       '<article class="card wheel-card anim-in" style="--i:1">' +
         '<div class="card__head">' +
           '<h2 class="card__title card__title--neon">' + icon('wheel') + '<span>Roleta FANATIC</span></h2>' +
-          U.badge(U.fmt(S.bonusSpins) + ' giro' + (S.bonusSpins === 1 ? '' : 's') + ' disponível' + (S.bonusSpins === 1 ? '' : 'is'), 'gold', 'wheel') +
+          (logged ? U.badge(U.fmt(S.bonusSpins) + ' giro' + (S.bonusSpins === 1 ? '' : 's') + ' disponível' + (S.bonusSpins === 1 ? '' : 'is'), 'gold', 'wheel') : U.badge('Entre para jogar', 'muted', 'lock')) +
         '</div>' +
         '<div class="wheel-stage">' +
           '<span class="wheel-pointer" aria-hidden="true"><svg viewBox="0 0 36 42" fill="currentColor"><path d="M18 42 2 10a3 3 0 0 1 2.7-4.3h26.6A3 3 0 0 1 34 10L18 42Z"/><circle cx="18" cy="14" r="4.2" fill="#0A0A0A"/></svg></span>' +
@@ -762,8 +763,11 @@
           '<div class="wheel__hub" aria-hidden="true"><b>FG</b><small>Roleta</small></div>' +
         '</div>' +
         '<div class="wheel-actions">' +
-          '<button class="btn btn--primary btn--lg" type="button" id="spinBtn" data-action="spin-wheel"' + (S.spinning || S.bonusSpins <= 0 ? ' disabled' : '') + '>' + icon('rotate-ccw') + (S.spinning ? 'Girando...' : (S.bonusSpins > 0 ? 'Girar com giro bônus (' + U.fmt(S.bonusSpins) + ')' : 'Sem giros disponíveis')) + '</button>' +
-          '<p class="wheel-actions__note"><b>Giros bônus disponíveis:</b> ' + U.fmt(S.bonusSpins) + '. Ganhe giros comprando na Loja, em eventos do ADM, em sorteios ou em conquistas. Prêmio creditado na hora.' + (active ? ' <b>Gold em Dobro ativo:</b> prêmios em FG dobrados!' : '') + '</p>' +
+          (logged
+            ? '<button class="btn btn--primary btn--lg" type="button" id="spinBtn" data-action="spin-wheel"' + (S.spinning || S.bonusSpins <= 0 ? ' disabled' : '') + '>' + icon('rotate-ccw') + (S.spinning ? 'Girando...' : (S.bonusSpins > 0 ? 'Girar com giro bônus (' + U.fmt(S.bonusSpins) + ')' : 'Sem giros disponíveis')) + '</button>' +
+              '<p class="wheel-actions__note"><b>Giros bônus disponíveis:</b> ' + U.fmt(S.bonusSpins) + '. Ganhe giros comprando na Loja, em eventos do ADM, em sorteios ou em conquistas. Prêmio creditado na hora.' + (active ? ' <b>Gold em Dobro ativo:</b> prêmios em FG dobrados!' : '') + '</p>'
+            : '<button class="btn btn--gold btn--lg" type="button" data-action="login-required" data-feature="girar a roleta">' + icon('user') + 'Entrar para girar</button>' +
+              '<p class="wheel-actions__note">Entre na sua conta para ver seus giros e concorrer aos prêmios. Visitantes podem acompanhar a roleta.</p>') +
         '</div>' +
       '</article>';
 
@@ -776,13 +780,15 @@
         '</article>' +
         '<article class="card anim-in" style="--i:3">' +
           cardHead('Seus giros', 'clock') +
-          '<div class="stat-tiles stat-tiles--mini stat-tiles--2" style="margin-bottom:12px">' +
-            U.statTile('wheel', U.fmt(baseSpins + S.spins.length), 'Giros') +
-            U.statTile('gift', U.fmt(S.bonusSpins), 'Giros bônus') +
-            U.statTile('coins', U.fmt(totalWon), 'Total ganho', { gold: true }) +
-            U.statTile('crown', U.fmt(best), 'Maior prêmio', { gold: true }) +
-          '</div>' +
-          history +
+          (logged
+            ? '<div class="stat-tiles stat-tiles--mini stat-tiles--2" style="margin-bottom:12px">' +
+                U.statTile('wheel', U.fmt(baseSpins + S.spins.length), 'Giros') +
+                U.statTile('gift', U.fmt(S.bonusSpins), 'Giros bônus') +
+                U.statTile('coins', U.fmt(totalWon), 'Total ganho', { gold: true }) +
+                U.statTile('crown', U.fmt(best), 'Maior prêmio', { gold: true }) +
+              '</div>' +
+              history
+            : '<div class="empty">' + icon('lock') + '<strong>Entre para ver seus giros</strong><span>Giros, prêmios ganhos e histórico ficam na sua conta.</span><button class="btn btn--primary btn--sm" style="margin-top:8px" type="button" data-action="login-required" data-feature="ver seus giros">' + icon('user') + 'Entrar ou criar conta</button></div>') +
         '</article>' +
       '</div>';
 
@@ -919,6 +925,7 @@
   }
 
   function viewLoja(S) {
+    var logged = !!(S.session && S.session.nick);
     var cat = S.storeCategory || 'all';
     if (cat !== 'all' && !D.storeCategories.some(function (c) { return c.id === cat; })) cat = 'all';
     var products = D.products.filter(function (p) { return p.active !== false && (cat === 'all' || p.category === cat); });
@@ -929,9 +936,11 @@
       icon('bag') + 'Loja oficial',
       'Loja <em>FANATIC</em>',
       'Pacotes REETFPS, PB Cash, giros na roleta e itens em dobro. Use seu saldo em FG.',
-      '<div class="balance-chips">' +
-        '<span class="balance-chip">' + icon('wallet') + U.fmt(S.fg) + ' ' + U.fgMark() + '</span>' +
-      '</div>'
+      (logged
+        ? '<div class="balance-chips">' +
+            '<span class="balance-chip">' + icon('wallet') + U.fmt(S.fg) + ' ' + U.fgMark() + '</span>' +
+          '</div>'
+        : U.badge('Entre para comprar', 'muted', 'lock'))
     );
 
     var banner =
@@ -997,6 +1006,7 @@
   }
 
   function viewSorteios(S) {
+    var logged = !!(S.session && S.session.nick);
     // Fonte única: apenas sorteios com prazo em aberto (mesma lista do card
     // "Eventos da Arena" na barra lateral).
     var openDraws = D.draws.filter(function (d) { return drawDeadline(S, d) > Date.now(); });
@@ -1033,7 +1043,7 @@
                     ? '<button class="btn btn--secondary btn--lg" type="button" disabled>' + icon('check') + 'Bilhete garantido</button>'
                     : '<button class="btn btn--primary btn--lg" type="button" data-action="join-draw" data-id="' + featured.id + '">' + icon('ticket') + 'Participar grátis</button>')
                 : '<button class="btn btn--primary btn--lg" type="button" data-action="join-draw" data-id="' + featured.id + '">' + icon('ticket') + (fTickets > 0 ? 'Comprar mais um bilhete' : 'Comprar bilhete') + ' • ' + U.fmt(featured.ticketFg) + ' FG</button>') +
-              '<span class="txt-sm" style="color:#C9C9C9">' + icon('users') + ' ' + U.fmt(featured.participants + fTickets) + ' participantes • <strong class="gold">Seus bilhetes: ' + fTickets + '</strong></span>' +
+              '<span class="txt-sm" style="color:#C9C9C9">' + icon('users') + ' ' + U.fmt(featured.participants + fTickets) + ' participantes' + (logged ? ' • <strong class="gold">Seus bilhetes: ' + fTickets + '</strong>' : '') + '</span>' +
             '</div>' +
           '</div>' +
         '</section>'
@@ -1055,7 +1065,7 @@
           '<p class="txt-sm muted">' + esc(d.desc) + '</p>' +
           '<div class="draw-card__meta">' +
             '<span>' + icon('users') + U.fmt(d.participants + tickets) + ' participantes</span>' +
-            '<span>' + icon('ticket') + 'Seus bilhetes: ' + tickets + '</span>' +
+            (logged ? '<span>' + icon('ticket') + 'Seus bilhetes: ' + tickets + '</span>' : '') +
           '</div>' +
           '<div class="draw-card__timer"><span>' + icon('clock') + (dl > Date.now() ? 'Encerra em' : 'Encerrado') + '</span>' + (dl > Date.now() ? U.countdown(dl, { sm: true, label: 'Fim do sorteio' }) : '') + '</div>' +
           drawButton(d, S) +
@@ -1158,8 +1168,8 @@
     var st = b.status || 'idle';
     var drawn = b.drawn || [];
     var myNick = D.user.nick;
-    var card = (b.cards || {})[myNick] || null;
     var logged = !!(S.session && S.session.nick);
+    var card = logged ? ((b.cards || {})[myNick] || null) : null;
     var allowed = Array.isArray(b.allowed) ? b.allowed : D.members.filter(function (m) { return m.status === 'Aprovada'; }).map(function (m) { return m.nick; });
     var canPlay = allowed.indexOf(myNick) !== -1;
     var last = drawn.length ? drawn[drawn.length - 1] : null;
@@ -1256,7 +1266,9 @@
             '<button class="btn btn--gold btn--block" type="button" style="margin-top:8px" data-action="request-bingo"' + (st !== 'running' || b.pendingCheck || checksLeft <= 0 ? ' disabled' : '') + '>' +
               icon('star') + 'BINGO! (' + checksLeft + ' pedido' + (checksLeft === 1 ? '' : 's') + ' restante' + (checksLeft === 1 ? '' : 's') + ')' +
             '</button>'
-          : '<div class="empty">' + icon('bingo') + '<strong>Você ainda não tem cartela</strong><span>Escolha uma das 4 cartelas disponíveis quando a edição estiver aberta.</span></div>') +
+          : logged
+            ? '<div class="empty">' + icon('bingo') + '<strong>Você ainda não tem cartela</strong><span>Escolha uma das 4 cartelas disponíveis quando a edição estiver aberta.</span></div>'
+            : '<div class="empty">' + icon('lock') + '<strong>Entre para jogar</strong><span>A cartela, as marcações e o prêmio ficam na sua conta.</span><button class="btn btn--primary btn--sm" style="margin-top:8px" type="button" data-action="login-required" data-feature="jogar bingo">' + icon('user') + 'Entrar ou criar conta</button></div>') +
       '</article>';
 
     var lastCheck = b.lastCheck;
