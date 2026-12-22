@@ -257,18 +257,20 @@
     var mapGalleryCard =
       '<div class="map-gallery-block">' +
         '<div class="map-gallery__head"><span class="map-gallery__label">' + icon('image') + 'Mapas de Destruição</span>' + U.badge(gallery.length + ' mapas', 'muted') + '</div>' +
-        '<div class="map-gallery">' + gallery.map(function (g) {
-          return '<figure class="map-gallery__item">' +
-            '<img src="' + g.img + '" alt="Mapa ' + esc(g.name) + '" width="156" height="78" loading="lazy">' +
-            '<figcaption>' + esc(g.name) + '</figcaption>' +
-          '</figure>';
-        }).join('') + '</div>' +
+        '<div class="map-gallery-marquee" aria-label="Galeria de mapas">' +
+          '<div class="map-gallery-track">' + gallery.concat(gallery).map(function (g, idx) {
+            return '<button class="map-gallery__item" type="button" data-action="open-map" data-map="' + esc(g.name) + '"' + (idx >= gallery.length ? ' aria-hidden="true" tabindex="-1"' : '') + '>' +
+              '<img src="' + g.img + '" alt="' + (idx >= gallery.length ? '' : 'Mapa ' + esc(g.name)) + '" width="156" height="78" loading="lazy">' +
+              '<span class="map-gallery__cap">' + esc(g.name) + '</span>' +
+            '</button>';
+          }).join('') + '</div>' +
+        '</div>' +
       '</div>';
     var latest =
       '<article class="card anim-in" style="--i:4">' +
         cardHead('Mapas', 'map-pin', mapList.length ? { right: U.badge(mapList.length + ' mapa' + (mapList.length === 1 ? '' : 's'), 'muted') } : {}) +
         (mapList.length
-          ? '<div class="map-list">' + mapList.slice(0, 5).map(function (o) {
+          ? '<div class="map-list">' + mapList.slice(0, 4).map(function (o) {
               return '<button class="map-line" type="button" data-action="open-map" data-map="' + esc(o.map) + '">' +
                 '<span class="map-thumb map-thumb--lg' + (mapArt(o.map) ? ' map-thumb--photo' : '') + '" style="--h:' + mapHue(o.map) + '" aria-hidden="true">' + (mapArt(o.map) ? '<img src="' + esc(mapArt(o.map)) + '" alt="">' : '<span>' + esc(mapInitials(o.map)) + '</span>') + '</span>' +
                 '<span class="map-line__body">' +

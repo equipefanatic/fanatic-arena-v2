@@ -4840,14 +4840,16 @@
 
 
   function openMapModal(name) {
-    var stats = H.mapSummary(S).filter(function (x) { return x.map === name; })[0];
-    if (!stats) return;
+    name = String(name || '').trim();
+    if (!name) return;
+    var stats = (H.mapSummary ? H.mapSummary(S) : []).filter(function (x) { return x.map === name; })[0];
+    if (!stats) stats = { map: name, matches: 0, wins: 0, losses: 0, top: null, rows: [] };
     openModal({
       title: esc(name),
       eyebrow: 'Mapas • ranking individual',
       icon: 'map-pin',
       size: 'lg',
-      body: H.mapDetailHtml(stats)
+      body: H.mapDetailHtml ? H.mapDetailHtml(stats) : '<div class="empty">Sem dados para este mapa.</div>'
     });
   }
 
