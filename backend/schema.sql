@@ -71,5 +71,15 @@ create table if not exists print_signatures (
   created_at timestamptz not null default now()
 );
 
+-- Estado COMPARTILHADO do site (configuração, ranking, loja, bingo, sorteios,
+-- XP do clã, carteiras dos auxiliares...). Todos os visitantes leem o mesmo.
+create table if not exists site_state (
+  id         integer primary key default 1,
+  data       jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+insert into site_state (id, data) values (1, '{}'::jsonb) on conflict (id) do nothing;
+
 -- Limpeza de sessões vencidas (rode no cron ou manualmente).
 -- delete from sessions where expires_at < now();

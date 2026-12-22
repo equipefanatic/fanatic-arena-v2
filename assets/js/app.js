@@ -980,6 +980,7 @@
       }
     }
     apiSaveSoon();
+    maybeSaveShared();
   }
 
   function addLedger(type, label, amount, currency) {
@@ -3125,6 +3126,10 @@
     'goldDoubleUntil', 'pointsDoubleUntil', 'spins', 'ledger', 'claimedAchievements', 'ownedItems', 'tickets', 'ticketNumbers', 'ticketSeq',
     'matchPrints', 'myPrizes', 'readNotifications', 'profile'];
 
+  /* Campos COMPARTILHADOS do site (todos os visitantes veem o mesmo):
+     configuração do ADM, ranking, loja, bingo, sorteios, XP do clã, etc. */
+  var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'drawResults', 'bingo', 'storeSales', 'seasonPayout', 'newPlayers', 'learning'];
+
   function accountKey(nick) {
     return D.nickKey ? D.nickKey(nick) : String(nick == null ? '' : nick).toLowerCase();
   }
@@ -3153,7 +3158,9 @@
     S.profiles = S.profiles || {};
     var snap = S.profiles[key] || freshAccountData(nick);
     ACCOUNT_FIELDS.forEach(function (f) {
-      if (snap[f] !== undefined) S[f] = snap[f];
+      if (snap[f] === undefined) return;
+      if (f === 'adminData' && !snap[f]) return; // mantém a configuração atual se não houver uma salva
+      S[f] = snap[f];
     });
     SELF_NICK = nick;
     S.session = { nick: nick, at: Date.now() };
@@ -3190,6 +3197,95 @@
       refresh();
       toast('Bem-vindo!', 'Sessão iniciada como ' + res.player.nick + '. Seus dados foram carregados.', 'neon');
     });
+  }
+
+  /* ---------- Estado compartilhado do site ---------- */
+  var sharedVersion = null;
+  var sharedSavedHash = null;
+  var sharedSaveTimer = null;
+
+  function sharedSnapshot() {
+    var o = {};
+    SHARED_FIELDS.forEach(function (f) { o[f] = S[f]; });
+    return o;
+  }
+  function hashText(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(16);
+  }
+  function sharedHashNow() { return hashText(JSON.stringify(sharedSnapshot())); }
+
+  function applySharedSite(data) {
+    if (!data || typeof data !== 'object') return;
+    SHARED_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
+    sharedSavedHash = sharedHashNow();
+  }
+
+  function loadSharedSite() {
+    if (!apiEnabled()) return;
+    fetch('/api/site', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (out) {
+        if (!out || !out.ok) return;
+        sharedVersion = out.updatedAt || null;
+        var data = out.data || {};
+        if (!Object.keys(data).length) {
+          // Primeira vez: publica o que está neste navegador (só o Master consegue).
+          if (isLoggedIn()) { sharedSavedHash = 'seed'; saveSharedSite(); }
+          return;
+        }
+        applySharedSite(data);
+        applyAdminData();
+        refresh();
+      }).catch(function () { });
+  }
+
+  function pollSharedSite() {
+    if (!apiEnabled()) return;
+    fetch('/api/site', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (out) {
+        if (!out || !out.ok || !out.updatedAt) return;
+        if (out.updatedAt === sharedVersion) return;
+        // Não sobrescreve alterações locais ainda não salvas.
+        if (sharedSavedHash && sharedHashNow() !== sharedSavedHash) return;
+        if (isBusyForReload()) return;
+        sharedVersion = out.updatedAt;
+        applySharedSite(out.data || {});
+        applyAdminData();
+        refresh();
+      }).catch(function () { });
+  }
+
+  function saveSharedSite() {
+    if (!apiEnabled() || !isLoggedIn()) return;
+    if (sharedSaveTimer) clearTimeout(sharedSaveTimer);
+    sharedSaveTimer = setTimeout(function () {
+      sharedSaveTimer = null;
+      var data = sharedSnapshot();
+      var sent = hashText(JSON.stringify(data));
+      fetch('/api/site', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: data })
+      }).then(function (r) {
+        return r.json().then(function (j) { return { status: r.status, j: j }; });
+      }).then(function (r) {
+        if (r.status === 200 && r.j && r.j.ok) {
+          sharedSavedHash = sent;
+          if (r.j.updatedAt) sharedVersion = r.j.updatedAt;
+        }
+      }).catch(function () { });
+    }, 1800);
+  }
+
+  function maybeSaveShared() {
+    if (!apiEnabled() || !isLoggedIn()) return;
+    if (!sharedSavedHash) return;
+    if (sharedHashNow() === sharedSavedHash) return;
+    saveSharedSite();
   }
 
   /* ---------- Hash de senha (PBKDF2 no navegador; nunca texto puro) ---------- */
@@ -5959,13 +6055,17 @@
           applyAdminData();
           refresh();
         });
-      }).catch(function () { /* visitante: segue local */ });
+      }).then(loadSharedSite).catch(function () { loadSharedSite(); });
       window.FANATIC_API.players().then(function (out) {
         S.remotePhotos = {};
         (out.players || []).forEach(function (p) { if (p.photo) S.remotePhotos[p.nick] = p.photo; });
         applyAdminData();
         refresh();
       }).catch(function () { });
+      setInterval(pollSharedSite, 15000);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) pollSharedSite();
+      });
     }
   }
 
