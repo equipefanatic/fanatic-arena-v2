@@ -1153,7 +1153,7 @@
       '<div class="drawer-head">' +
         '<a class="brand" href="#/inicio" aria-label="FANATIC Arena 2.0">' +
           '<img class="brand__logo" src="assets/img/logo-fanatic.png" alt="" width="34" height="34">' +
-          '<span class="brand__text"><span class="brand__name">FANATIC <em>ARENA</em></span><span class="brand__tag">ESPORTS PLATFORM</span></span>' +
+          '<span class="brand__text"><span class="brand__name">FANATIC <em>ARENA</em></span><span class="brand__tag">EQUIPE</span></span>' +
         '</a>' +
         '<button class="icon-btn" type="button" id="drawerClose" aria-label="Fechar menu">' + icon('x') + '</button>' +
       '</div>' +
