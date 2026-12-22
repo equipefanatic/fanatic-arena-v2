@@ -716,6 +716,20 @@
           });
         }
 
+        /* Estatísticas da temporada: partidas, vitórias, derrotas e mortes
+           zeram junto com a temporada. Kills e assistências são acumulativos. */
+        var statsTag = seasonTag + '|stats1';
+        if (merged.seasonStatsTag !== statsTag) {
+          merged.seasonStatsTag = statsTag;
+          D.members.forEach(function (m) {
+            var ov = merged.adminData.members[m.nick] || {};
+            ov.wins = 0;
+            ov.losses = 0;
+            ov.deaths = 0;
+            merged.adminData.members[m.nick] = ov;
+          });
+        }
+
         if (!merged.deadlines.seasonEnd || merged.deadlines.seasonEnd < Date.now() + 60 * 60000) {
           // Temporada vencida: guarda a data original para pagar a premiação
           // automática antes de reiniciar o contador da demo.
