@@ -1048,6 +1048,14 @@
                     : '<button class="btn btn--primary btn--lg" type="button" data-action="join-draw" data-id="' + featured.id + '">' + icon('ticket') + 'Participar grátis</button>')
                 : '<button class="btn btn--primary btn--lg" type="button" data-action="join-draw" data-id="' + featured.id + '">' + icon('ticket') + (fTickets > 0 ? 'Comprar mais um bilhete' : 'Comprar bilhete') + ' • ' + U.fmt(featured.ticketFg) + ' FG</button>') +
               '<span class="txt-sm" style="color:#C9C9C9">' + icon('users') + ' ' + U.fmt(featured.participants + fTickets) + ' participantes' + (logged ? ' • <strong class="gold">Seus bilhetes: ' + fTickets + '</strong>' : '') + '</span>' +
+              (logged && fTickets
+                ? '<span class="ticket-nums">' +
+                    ((S.ticketNumbers || {})[featured.id] || []).slice(0, 8).map(function (n) { return '<span class="ticket-num">#' + n + '</span>'; }).join('') +
+                    (((S.ticketNumbers || {})[featured.id] || []).length > 8
+                      ? '<span class="ticket-num">+' + (((S.ticketNumbers || {})[featured.id] || []).length - 8) + '</span>'
+                      : '') +
+                  '</span>'
+                : '') +
             '</div>' +
           '</div>' +
         '</section>'
@@ -1091,14 +1099,16 @@
           cardHead('Meus bilhetes', 'ticket', { right: U.badge(ticketsQty + ' bilhete' + (ticketsQty === 1 ? '' : 's') + ' • ' + U.fmt(ticketsTotal) + ' FG', 'gold') }) +
           (myTickets.length
             ? '<div class="table-wrap"><table class="table">' +
-                '<thead><tr><th>Sorteio</th><th class="t-right">Bilhetes</th><th class="t-right hide-sm">Preço</th><th class="t-right">Total</th><th class="t-right">Situação</th></tr></thead>' +
+                '<thead><tr><th>Sorteio</th><th>Números</th><th class="t-right">Bilhetes</th><th class="t-right hide-sm">Preço</th><th class="t-right">Total</th><th class="t-right">Situação</th></tr></thead>' +
                 '<tbody>' + myTickets.map(function (t) {
+                  var nums = (S.ticketNumbers || {})[t.id] || [];
                   var res = (S.drawResults || {})[t.id];
                   var situacao = res
                     ? (res.winner === D.user.nick ? U.badge('Você ganhou!', 'gold', 'trophy') : U.badge('Encerrado', 'muted', 'check'))
                     : (t.draw && drawDeadline(S, t.draw) > Date.now() ? U.badge('Em aberto', 'online', 'clock') : U.badge('Encerrado', 'muted', 'check'));
                   return '<tr>' +
                     '<td>' + (t.draw ? esc(t.draw.title) : '<span class="muted">Sorteio removido</span>') + '</td>' +
+                    '<td>' + (nums.length ? nums.map(function (n) { return '<span class="ticket-num">#' + n + '</span>'; }).join('') : '<span class="muted">—</span>') + '</td>' +
                     '<td class="t-right"><strong class="gold-value">' + t.qty + '</strong></td>' +
                     '<td class="t-right hide-sm">' + U.fmt(t.price) + ' FG</td>' +
                     '<td class="t-right">' + U.fmt(t.qty * t.price) + ' FG</td>' +

@@ -739,6 +739,7 @@
       claimedAchievements: [],
       ownedItems: [],
       tickets: {},
+      ticketNumbers: {},
       joinedRooms: [],
       customRooms: [],
       roomFilter: 'all',
@@ -880,6 +881,18 @@
         merged.myPrizes = Array.isArray(merged.myPrizes) ? merged.myPrizes : [];
         if (!Array.isArray(merged.ownedItems)) merged.ownedItems = [];
         merged.clan = Object.assign(defaultState().clan, merged.clan || {});
+        merged.ticketNumbers = merged.ticketNumbers && typeof merged.ticketNumbers === 'object' ? merged.ticketNumbers : {};
+        // Numera os bilhetes antigos (comprados antes da numeração existir).
+        Object.keys(merged.tickets || {}).forEach(function (id) {
+          var n = Number(merged.tickets[id]) || 0;
+          if (n <= 0) return;
+          var arr = merged.ticketNumbers[id];
+          if (Array.isArray(arr) && arr.length) return;
+          var dr = D.draws.filter(function (x) { return x.id === id; })[0];
+          var base = dr ? (Number(dr.participants) || 0) : 0;
+          merged.ticketNumbers[id] = [];
+          for (var i = 1; i <= n; i++) merged.ticketNumbers[id].push(base + i);
+        });
         merged.accounts = merged.accounts && typeof merged.accounts === 'object' ? merged.accounts : {};
         merged.profiles = merged.profiles && typeof merged.profiles === 'object' ? merged.profiles : {};
         merged.auxWallets = merged.auxWallets && typeof merged.auxWallets === 'object' ? merged.auxWallets : {};
@@ -2561,6 +2574,15 @@
   /* ==========================================================================
      AÇÕES — SORTEIOS
      ========================================================================== */
+  function issueTicketNumbers(draw, count) {
+    S.ticketNumbers = S.ticketNumbers || {};
+    var arr = S.ticketNumbers[draw.id];
+    if (!Array.isArray(arr)) arr = S.ticketNumbers[draw.id] = [];
+    var last = arr.length ? Math.max.apply(null, arr) : (Number(draw.participants) || 0);
+    for (var i = 0; i < count; i++) { last++; arr.push(last); }
+    return arr;
+  }
+
   function joinDraw(id) {
     if (!requireLogin('participar do sorteio')) return;
     var draw = D.draws.filter(function (d) { return d.id === id; })[0];
@@ -2575,6 +2597,7 @@
     if (draw.ticketFg === 0) {
       if (tickets >= draw.freeTickets) return;
       S.tickets[draw.id] = tickets + 1;
+      issueTicketNumbers(draw, 1);
       addLedger('sorteio', 'Bilhete grátis: ' + draw.title, 0, 'fg');
       save();
       refresh();
@@ -2587,6 +2610,7 @@
     }
     S.fg -= draw.ticketFg;
     S.tickets[draw.id] = tickets + 1;
+    issueTicketNumbers(draw, 1);
     addLedger('sorteio', 'Bilhete: ' + draw.title, -draw.ticketFg, 'fg');
     save();
     refresh();
@@ -2722,7 +2746,7 @@
      são salvos no perfil da conta atual (S.profiles) e os da próxima são
      carregados. A identidade exibida acompanha a sessão. */
   var ACCOUNT_FIELDS = ['fg', 'bonusSpins', 'lastBonusDate', 'lastSpinBonusDate', 'lastBonusAmount', 'bonusStreak',
-    'goldDoubleUntil', 'pointsDoubleUntil', 'spins', 'ledger', 'claimedAchievements', 'ownedItems', 'tickets',
+    'goldDoubleUntil', 'pointsDoubleUntil', 'spins', 'ledger', 'claimedAchievements', 'ownedItems', 'tickets', 'ticketNumbers',
     'matchPrints', 'myPrizes', 'readNotifications', 'profile'];
 
   function accountKey(nick) {
@@ -2743,7 +2767,7 @@
       bonusSpins: member ? Number(member.bonusSpins) || 0 : 0,
       lastBonusDate: null, lastSpinBonusDate: null, lastBonusAmount: 0, bonusStreak: 0,
       goldDoubleUntil: 0, pointsDoubleUntil: 0,
-      spins: [], ledger: [], claimedAchievements: [], ownedItems: [], tickets: {},
+      spins: [], ledger: [], claimedAchievements: [], ownedItems: [], tickets: {}, ticketNumbers: {},
       matchPrints: [], myPrizes: [], readNotifications: [], profile: null
     };
   }
@@ -5300,10 +5324,11 @@
 
   function syncNotifications() {
     var fresh = buildNotifications();
-    var oldSig = (D.notifications || []).map(function (n) { return n.id; }).join('|');
-    var newSig = fresh.map(function (n) { return n.id; }).join('|');
-    if (oldSig === newSig) return;
+    var old = D.notifications || [];
+    var sig = function (list) { return list.map(function (n) { return n.id; }).join('|'); };
+    var mudou = sig(old) !== sig(fresh);
     D.notifications = fresh;
+    if (!mudou) return;
     renderHeaderBits();
     renderNotifPanel();
     renderRight();
@@ -5401,8 +5426,8 @@
       if (route === 'bingo' || route === 'adm') refresh();
     }
 
-    // Mantém as notificações sincronizadas em tempo real (a cada ~10s).
-    if (tickCount % 10 === 0 && isLoggedIn()) syncNotifications();
+    // Mantém as notificações (sino, painel e card lateral) sincronizadas em tempo real.
+    if (tickCount % 5 === 0 && isLoggedIn()) syncNotifications();
   }
 
   /* ==========================================================================

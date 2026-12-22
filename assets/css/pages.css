@@ -1461,5 +1461,17 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
 .map-detail__stat--l strong { color: #D98A8A; }
 @media (max-width: 560px) { .map-thumb--lg { width: 52px; height: 40px; } }
 
+/* Números dos bilhetes de sorteio */
+.ticket-num {
+  display: inline-block;
+  font-family: var(--f-alt); font-size: 10px; font-weight: 700; letter-spacing: .04em;
+  padding: 2px 5px; border-radius: 5px;
+  background: rgba(240, 201, 75, .1);
+  border: 1px solid rgba(240, 201, 75, .3);
+  color: var(--c-gold-light);
+  margin: 1px 3px 1px 0;
+}
+.ticket-nums { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
+
 
 
