@@ -1121,3 +1121,9 @@ a.card:hover {
 .grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .grid--auto { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .hide { display: none !important; }
+
+/* Cores dos nomes no ranking por cargo/status */
+.cell-user__name.is-member { color: var(--c-white); }
+.cell-user__name.is-aux { color: var(--c-neon-hover); }
+.cell-user__name.is-master { color: var(--c-gold-light); }
+.cell-user__name.is-banned { color: #E5484D; }

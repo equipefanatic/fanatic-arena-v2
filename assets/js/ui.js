@@ -130,6 +130,14 @@
     }).join('') + '</div>';
   }
 
+  function memberNameClass(r) {
+    if (!r) return '';
+    if (r.status === 'Bloqueada' || r.status === 'Suspensa') return ' is-banned';
+    if (r.role === 'Master') return ' is-master';
+    if (r.role === 'Auxiliar') return ' is-aux';
+    return ' is-member';
+  }
+
   function rankingTable(list, opts) {
     opts = opts || {};
     var compact = !!opts.compact;
@@ -144,7 +152,7 @@
           '<td><span class="cell-rank' + rankCls + '">' + pos + '</span></td>' +
           '<td><div class="cell-user">' +
             avatar(r.initials, r.tone, { size: 26, photo: r.photo || null }) +
-            '<div class="cell-user__meta"><span class="cell-user__name">' + esc(r.nick) + '</span><span class="cell-user__tag">' + esc(r.tag) + '</span></div>' +
+            '<div class="cell-user__meta"><span class="cell-user__name' + memberNameClass(r) + '">' + esc(r.nick) + '</span><span class="cell-user__tag">' + esc(r.tag) + '</span></div>' +
           '</div></td>' +
           '<td class="t-right"><strong class="gold-value">' + fmt(r.points) + '</strong></td>' +
           '<td class="t-right hide-sm">' + fmt(r.kills || 0) + '</td>' +
@@ -158,7 +166,7 @@
         '<td><span class="cell-rank' + rankCls + '">' + pos + '</span></td>' +
         '<td><div class="cell-user">' +
           avatar(r.initials, r.tone, { size: compact ? 28 : 30, photo: r.photo || null }) +
-          '<div class="cell-user__meta"><span class="cell-user__name">' + esc(r.nick) + '</span>' + (compact ? '' : '<span class="cell-user__tag">' + esc(r.tag) + '</span>') + '</div>' +
+          '<div class="cell-user__meta"><span class="cell-user__name' + memberNameClass(r) + '">' + esc(r.nick) + '</span>' + (compact ? '' : '<span class="cell-user__tag">' + esc(r.tag) + '</span>') + '</div>' +
         '</div></td>' +
         (compact ? '' : '<td class="t-right hide-sm">' + fmt(r.matches) + '</td><td class="t-right hide-xs">' + fmt(r.wins) + '</td>') +
         '<td class="t-right"><strong class="gold-value">' + fmt(r.points) + '</strong></td>' +
