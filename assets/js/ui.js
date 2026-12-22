@@ -170,7 +170,6 @@
         '</div></td>' +
         (compact ? '' : '<td class="t-right hide-sm">' + fmt(r.matches) + '</td><td class="t-right hide-xs">' + fmt(r.wins) + '</td>') +
         '<td class="t-right"><strong class="gold-value">' + fmt(r.points) + '</strong></td>' +
-        '<td class="t-right"><span class="fg-value">' + fmt(r.fg) + '<span class="fg-mark" aria-hidden="true">FG</span></span></td>' +
       '</tr>';
     }).join('');
     if (season) {
@@ -180,7 +179,7 @@
       '</table></div>';
     }
     return '<div class="table-wrap"><table class="table' + (compact ? ' table--compact' : '') + '">' +
-      '<thead><tr><th style="width:34px">#</th><th>Membro</th>' + (compact ? '' : '<th class="t-right hide-sm">Partidas</th><th class="t-right hide-xs">Vitórias</th>') + '<th class="t-right">Pontos</th><th class="t-right">FG</th></tr></thead>' +
+      '<thead><tr><th style="width:34px">#</th><th>Membro</th>' + (compact ? '' : '<th class="t-right hide-sm">Partidas</th><th class="t-right hide-xs">Vitórias</th>') + '<th class="t-right">Pontos</th></tr></thead>' +
       '<tbody>' + rows + '</tbody>' +
     '</table></div>';
   }
