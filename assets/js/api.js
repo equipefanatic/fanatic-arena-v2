@@ -33,6 +33,7 @@
     login: function (nick, password) { return call('/api/auth/login', { method: 'POST', body: { nick: nick, password: password } }); },
     register: function (nick, password, aux) { return call('/api/auth/register', { method: 'POST', body: { nick: nick, password: password, aux: aux } }); },
     logout: function () { return call('/api/auth/logout', { method: 'POST' }); },
+    recover: function (nick, code, newPassword) { return call('/api/auth/recover', { method: 'POST', body: { nick: nick, code: code, newPassword: newPassword } }); },
     getState: function () { return call('/api/state'); },
     putState: function (data) { return call('/api/state', { method: 'PUT', body: { data: data } }); },
     players: function () { return call('/api/players'); }

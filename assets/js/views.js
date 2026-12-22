@@ -931,6 +931,10 @@
     var products = D.products.filter(function (p) { return p.active !== false && (cat === 'all' || p.category === cat); });
     var goalPct = Math.min(100, (S.storeSales / D.storeGoal.target) * 100);
     var active = goldActive(S);
+    var goldProd = D.products.filter(function (x) { return x.effect === 'fg-double' && x.active !== false; })[0];
+    var ptsProd = D.products.filter(function (x) { return x.effect === 'points-double' && x.active !== false; })[0];
+    var goldPrice = goldProd ? Number(goldProd.price) || 0 : 0;
+    var ptsPrice = ptsProd ? Number(ptsProd.price) || 0 : 0;
 
     var head = U.pageHead(
       icon('bag') + 'Loja oficial',
@@ -952,7 +956,7 @@
         '</div>' +
         (active
           ? '<span class="badge badge--gold badge--lg">' + icon('check') + 'Gold em Dobro ativo</span>'
-          : '<button class="btn btn--gold btn--lg" type="button" data-action="activate-gold">' + icon('sparkles') + 'Ativar agora</button>') +
+          : '<button class="btn btn--gold btn--lg" type="button" data-action="activate-gold">' + icon('sparkles') + 'Ativar' + (goldPrice > 0 ? ' • ' + U.fmt(goldPrice) + ' FG' : ' agora') + '</button>') +
       '</section>';
 
     var chips = '<div class="chips" role="group" aria-label="Categorias da loja">' + D.storeCategories.map(function (c) {
@@ -969,7 +973,7 @@
         '</div>' +
         (pointsOn
           ? '<span class="badge badge--gold badge--lg">' + icon('check') + 'Pontos em Dobro ativo</span>'
-          : '<button class="btn btn--gold btn--lg" type="button" data-action="activate-points">' + icon('trending-up') + 'Ativar agora</button>') +
+          : '<button class="btn btn--gold btn--lg" type="button" data-action="activate-points">' + icon('trending-up') + 'Ativar' + (ptsPrice > 0 ? ' • ' + U.fmt(ptsPrice) + ' FG' : ' agora') + '</button>') +
       '</section>';
 
     var grid = '<div class="product-grid">' + products.map(function (p) { return productCard(p, S); }).join('') + '</div>';
@@ -1439,51 +1443,73 @@
      ÁREA DO AUXILIAR
      ========================================================================== */
   function viewAuxiliar(S) {
-    var tickets = D.auxTickets.map(function (t) {
-      return Object.assign({}, t, { st: S.auxTickets[t.id] || t.status });
-    });
-    var openCount = tickets.filter(function (t) { return t.st !== 'done'; }).length;
-    var doneCount = tickets.filter(function (t) { return t.st === 'done'; }).length;
+    var u = D.user;
+    var me = u.nick;
+    var wallet = (S.auxWallets || {})[me] || { fg: 100, spins: 100, at: Date.now() };
+    var recruited = Object.keys(S.accounts || {}).map(function (k) { return S.accounts[k]; }).filter(function (a) { return a && a.aux === me; });
+    var grants = (S.auxGrants || []).filter(function (g) { return g.from === me; });
+    var nextAt = (Number(wallet.at) || Date.now()) + 30 * 86400000;
+    var refreshIn = Math.max(0, Math.ceil((nextAt - Date.now()) / 86400000));
 
     var head = U.pageHead(
-      icon('life-buoy') + 'Moderação',
+      icon('life-buoy') + 'Auxiliar',
       'Área do <em>Auxiliar</em>',
-      'Atenda chamados da comunidade, analise denúncias e mantenha a arena organizada e segura para todos.',
-      '<span class="badge badge--online badge--lg"><span class="dot dot--online"></span>Plantão ativo</span>' + U.badge('Nível 2', 'gold', 'shield-check')
+      'Acompanhe os membros que você recrutou e distribua FG e giros com a sua carteira de auxiliar.',
+      '<span class="badge badge--online badge--lg"><span class="dot dot--online"></span>Plantão ativo</span>' + U.badge(u.nick, 'gold', 'user')
     );
 
     var stats = '<div class="stat-tiles stat-tiles--4 anim-in" style="--i:1">' +
-      U.statTile('message', String(openCount), 'Em aberto') +
-      U.statTile('check-circle', String(12 + doneCount), 'Resolvidos hoje', { gold: true }) +
-      U.statTile('clock', '8 min', 'Tempo médio') +
-      U.statTile('star', '96%', 'Satisfação', { gold: true }) +
+      U.statTile('users', String(recruited.length), 'Membros recrutados') +
+      U.statTile('coins', U.fmt(wallet.fg), 'FG para distribuir', { gold: true }) +
+      U.statTile('wheel', U.fmt(wallet.spins), 'Giros para distribuir', { gold: true }) +
+      U.statTile('clock', refreshIn + ' dias', 'Próxima recarga') +
     '</div>';
 
-    var priorityBadge = { alta: 'live', media: 'outline-gold', baixa: 'muted' };
-
-    var queue = '<article class="card anim-in" style="--i:2">' +
-      cardHead('Fila de atendimento', 'headset', { right: U.badge(tickets.length + ' chamados', 'muted') }) +
-      '<div>' + tickets.map(function (t) {
-        var action;
-        if (t.st === 'done') action = '<span class="badge badge--muted">' + icon('check') + 'Resolvido</span>';
-        else if (t.st === 'mine') action = '<span class="badge badge--online">' + icon('headset') + 'Em atendimento</span><button class="btn btn--secondary btn--sm" type="button" data-action="resolve-ticket" data-id="' + t.id + '">' + icon('check') + 'Resolver</button>';
-        else action = '<button class="btn btn--primary btn--sm" type="button" data-action="take-ticket" data-id="' + t.id + '">' + icon('headset') + 'Assumir</button>';
-        return '<div class="ticket-row">' +
-          '<span class="ticket-row__id">' + esc(t.id) + '</span>' +
-          '<div class="ticket-row__body"><div class="ticket-row__title">' + esc(t.subject) + '</div><div class="ticket-row__sub">' + esc(t.user) + ' • ' + esc(t.detail) + '</div></div>' +
-          '<div class="ticket-row__end">' +
-            U.badge(t.priority, priorityBadge[t.priority] || 'muted') +
-            '<span class="txt-xs muted nowrap">' + icon('clock') + ' ' + esc(t.time) + '</span>' +
-            action +
-          '</div>' +
-        '</div>';
-      }).join('') + '</div>' +
+    var membersCard = '<article class="card anim-in" style="--i:2">' +
+      cardHead('Membros que vieram por você', 'users', { right: U.badge(recruited.length + ' membro' + (recruited.length === 1 ? '' : 's'), 'muted') }) +
+      (recruited.length
+        ? '<div class="list">' + recruited.map(function (a) {
+            var m = D.members.filter(function (x) { return x.nick === a.nick; })[0];
+            var joined = a.createdAt ? U.dateTime(new Date(a.createdAt).toISOString().slice(0, 16).replace('T', ' ')) : '—';
+            return '<div class="list-row">' +
+              U.avatar(String(a.nick).slice(0, 2).toUpperCase(), m ? m.tone : 'green', { size: 34, photo: m ? m.photo : null }) +
+              '<div class="list-row__body"><div class="list-row__title">' + esc(a.nick) + '</div>' +
+                '<div class="list-row__sub">' + (m ? U.fmt(m.fg) + ' FG • ' + U.fmt(m.bonusSpins) + ' giros' : 'Sem registro de membro') + ' • desde ' + esc(joined) + '</div></div>' +
+              (m
+                ? '<button class="btn btn--gold btn--sm" type="button" data-action="aux-send" data-nick="' + esc(a.nick) + '">' + icon('send') + 'Enviar</button>'
+                : U.badge('Sem cadastro de membro', 'muted', 'lock')) +
+            '</div>';
+          }).join('') + '</div>'
+        : '<div class="empty">' + icon('users') + '<strong>Nenhum membro recrutado ainda</strong><span>Quando alguém se cadastrar escolhendo você como auxiliar, aparece aqui.</span></div>') +
     '</article>';
 
+    var grantsCard = '<article class="card anim-in" style="--i:3">' +
+      cardHead('Suas distribuições', 'history', { right: U.badge(grants.length + ' envio' + (grants.length === 1 ? '' : 's'), 'muted') }) +
+      (grants.length
+        ? '<div class="list">' + grants.slice(0, 8).map(function (g) {
+            return '<div class="list-row">' +
+              '<span class="history-row__icon">' + icon('send') + '</span>' +
+              '<div class="list-row__body"><div class="list-row__title">' + esc(g.to) + '</div><div class="list-row__sub">' + esc(U.timeAgo(g.at)) + '</div></div>' +
+              '<div class="list-row__end"><span class="gold-value" style="font-size:13px">' + (g.fg ? U.fmt(g.fg) + ' FG ' : '') + (g.spins ? U.fmt(g.spins) + ' giros' : '') + '</span></div>' +
+            '</div>';
+          }).join('') + '</div>'
+        : '<div class="empty">' + icon('send') + '<strong>Nenhuma distribuição ainda</strong><span>Use "Enviar" em um membro recrutado.</span></div>') +
+    '</article>';
+
+    var rules = '<article class="card anim-in" style="--i:4">' +
+      cardHead('Regras da carteira de auxiliar', 'shield-check') +
+      '<div class="stack--sm" style="display:flex;flex-direction:column;gap:10px">' +
+        '<div class="notice">' + icon('wallet') + '<span>Você recebe <strong>100 FG + 100 giros</strong> por ciclo e mais 100 de cada a cada <strong>30 dias</strong> (próxima em ' + refreshIn + ' dias).</span></div>' +
+        '<div class="notice notice--gold">' + icon('ban') + '<span>Não é permitido usar esta carteira na <strong>própria conta</strong>. Envie apenas para membros que você recrutou.</span></div>' +
+        '<div class="notice">' + icon('shield-check') + '<span>Todo envio vai para o <strong>log do ADM</strong> (quem enviou, para quem, quanto e quando) — evita trapaça.</span></div>' +
+      '</div>' +
+    '</article>';
+
+    var priorityBadge = { alta: 'live', media: 'outline-gold', baixa: 'muted' };
     var reports = D.auxReports.map(function (r) {
       return Object.assign({}, r, { st: S.auxReports[r.id] || r.status });
     });
-    var reportsCard = '<article class="card anim-in" style="--i:3">' +
+    var reportsCard = '<article class="card anim-in" style="--i:5">' +
       cardHead('Denúncias recentes', 'shield', { right: U.badge(reports.filter(function (r) { return r.st === 'open'; }).length + ' pendentes', 'gold') }) +
       '<div class="list">' + reports.map(function (r) {
         var action;
@@ -1498,16 +1524,7 @@
       }).join('') + '</div>' +
     '</article>';
 
-    var guide = '<article class="card anim-in" style="--i:4">' +
-      cardHead('Orientações do plantão', 'info') +
-      '<div class="stack--sm" style="display:flex;flex-direction:column;gap:10px">' +
-        '<div class="notice">' + icon('check-circle') + '<span><strong>Assuma o chamado</strong> antes de responder ao membro para evitar atendimentos duplicados.</span></div>' +
-        '<div class="notice">' + icon('clock') + '<span>Responda em até <strong>10 minutos</strong>. Casos de FG e saldo têm prioridade alta.</span></div>' +
-        '<div class="notice notice--gold">' + icon('shield') + '<span>Denúncias com indícios claros devem receber <strong>advertência</strong>. Na dúvida, encaminhe para um administrador.</span></div>' +
-      '</div>' +
-    '</article>';
-
-    return head + stats + queue + '<div class="grid grid--2">' + reportsCard + guide + '</div>';
+    return head + stats + '<div class="grid grid--2">' + membersCard + grantsCard + '</div>' + '<div class="grid grid--2">' + rules + reportsCard + '</div>';
   }
 
   /* ==========================================================================
@@ -1665,6 +1682,26 @@
             '<tbody>' + balanceRows + '</tbody>' +
           '</table></div>' +
           '<div class="notice" style="margin-top:12px">' + icon('info') + '<span><strong>+ FG</strong> credita FG no saldo do membro (com extrato para a conta logada). <strong>+ Giros</strong> adiciona giros bônus usados primeiro na Roleta. Para definir valores exatos, use <strong>Editar</strong>.</span></div>' +
+        '</article>' +
+        '<article class="card anim-in" style="--i:4">' +
+          cardHead('Carteiras dos auxiliares', 'life-buoy', { right: U.badge('Renova a cada 30 dias', 'gold', 'clock') }) +
+          '<div class="table-wrap"><table class="table">' +
+            '<thead><tr><th>Auxiliar</th><th class="t-right">FG</th><th class="t-right">Giros</th><th class="hide-sm">Última recarga</th><th class="t-right hide-xs">Distribuído</th></tr></thead>' +
+            '<tbody>' + D.members.filter(function (a) { return a.role === 'Auxiliar'; }).map(function (a) {
+              var w = (S.auxWallets || {})[a.nick] || { fg: 100, spins: 100, at: Date.now() };
+              var grants = (S.auxGrants || []).filter(function (g) { return g.from === a.nick; });
+              var totalFg = grants.reduce(function (acc, g) { return acc + (Number(g.fg) || 0); }, 0);
+              var totalSpins = grants.reduce(function (acc, g) { return acc + (Number(g.spins) || 0); }, 0);
+              return '<tr>' +
+                '<td><div class="cell-user">' + U.avatar(a.initials, a.tone, { size: 28, photo: a.photo || null }) + '<div class="cell-user__meta"><span class="cell-user__name">' + esc(a.nick) + '</span></div></div></td>' +
+                '<td class="t-right"><strong class="gold-value">' + U.fmt(w.fg) + '</strong></td>' +
+                '<td class="t-right"><strong>' + U.fmt(w.spins) + '</strong></td>' +
+                '<td class="hide-sm muted txt-sm">' + esc(U.timeAgo(w.at)) + '</td>' +
+                '<td class="t-right hide-xs txt-sm">' + U.fmt(totalFg) + ' FG • ' + U.fmt(totalSpins) + ' giros</td>' +
+              '</tr>';
+            }).join('') + '</tbody>' +
+          '</table></div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('shield-check') + '<span>Cada auxiliar recebe 100 FG + 100 giros e mais 100 de cada a cada 30 dias. Todo envio aos membros recrutados aparece em <strong>Logs</strong>.</span></div>' +
         '</article>';
     } else if (tab === 'players') {
       var players = D.players || [];

@@ -1,0 +1,40 @@
+'use strict';
+const crypto = require('crypto');
+const { sql } = require('../../server/lib/db');
+const { send, fail, readBody, allowMethods } = require('../../server/lib/http');
+const auth = require('../../server/lib/auth');
+
+/* Recuperação de senha com código mestre definido no servidor.
+   Configure MASTER_RECOVERY_CODE nas variáveis de ambiente do Vercel. */
+module.exports = async function handler(req, res) {
+  if (!allowMethods(req, res, ['POST'])) return;
+  try {
+    const root = process.env.MASTER_RECOVERY_CODE || '';
+    if (!root) return fail(res, 503, 'Recuperação não configurada no servidor');
+    const body = await readBody(req);
+    const nick = String(body.nick || '').trim();
+    const code = String(body.code || '');
+    const newPassword = String(body.newPassword || '');
+    if (!nick || !code) return fail(res, 400, 'Informe o ID e o código de recuperação');
+    if (newPassword.length < 6) return fail(res, 400, 'A nova senha precisa ter pelo menos 6 caracteres');
+
+    const got = Buffer.from(code);
+    const exp = Buffer.from(root);
+    if (got.length !== exp.length || !crypto.timingSafeEqual(got, exp)) {
+      return fail(res, 401, 'Código de recuperação inválido');
+    }
+
+    const rows = await sql`
+      select a.id, p.nick from players p join accounts a on a.player_id = p.id
+      where p.nick_key = ${auth.nickKey(nick)} limit 1`;
+    const acc = rows[0];
+    if (!acc) return fail(res, 404, 'ID não encontrado');
+
+    const hashed = auth.hashPassword(newPassword);
+    await sql`update accounts set pass_salt = ${hashed.salt}, pass_hash = ${hashed.hash} where id = ${acc.id}`;
+    await sql`delete from sessions where account_id = ${acc.id}`;
+    return send(res, 200, { ok: true, player: { nick: acc.nick } });
+  } catch (err) {
+    return fail(res, 500, err.message || 'Erro interno');
+  }
+};

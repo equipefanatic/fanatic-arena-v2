@@ -38,4 +38,5 @@ backend/schema.sql
 - Senhas com **scrypt + salt** (nunca em texto puro).
 - Sessão por **cookie HttpOnly/Secure/SameSite=Lax**; no banco fica só o hash do token.
 - Sem autorização de admin vinda do navegador: cargos ficam no banco (`accounts.role`).
-- Faltam para produção: rate limit de login, verificação de e-mail/canal verificado, recuperação de senha, CSRF explícito e backups do banco.
+- **Recuperação de senha:** defina `MASTER_RECOVERY_CODE` nas variáveis do Vercel (um código longo e privado). O membro usa "Recuperar acesso" no login com o ID + esse código + a nova senha. Sem o código configurado, a recuperação responde 503.
+- Faltam para produção: rate limit de login, verificação de e-mail/canal verificado, CSRF explícito e backups do banco.

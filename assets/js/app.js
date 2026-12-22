@@ -650,6 +650,8 @@
       accounts: {},
       profiles: {},
       remotePhotos: {},
+      auxWallets: {},
+      auxGrants: [],
       savedLoginId: '',
       bingoSound: true,
       myPrizes: [],
@@ -775,6 +777,8 @@
         merged.clan = Object.assign(defaultState().clan, merged.clan || {});
         merged.accounts = merged.accounts && typeof merged.accounts === 'object' ? merged.accounts : {};
         merged.profiles = merged.profiles && typeof merged.profiles === 'object' ? merged.profiles : {};
+        merged.auxWallets = merged.auxWallets && typeof merged.auxWallets === 'object' ? merged.auxWallets : {};
+        merged.auxGrants = Array.isArray(merged.auxGrants) ? merged.auxGrants : [];
         merged.newPlayers = Array.isArray(merged.newPlayers) ? merged.newPlayers : [];
         // Sorteios com prazo vencido voltam ao prazo original ao recarregar, para a demo continuar utilizável.
         // Sorteios já realizados (com ganhador) permanecem encerrados.
@@ -1046,6 +1050,8 @@
     var u = getUser();
     var clanState = S.clan || { xp: 0, rank: null };
     var clanLv = U.clanLevel(clanState.xp);
+    var goldPrice = Number((D.products.filter(function (x) { return x.effect === 'fg-double' && x.active !== false; })[0] || {}).price) || 0;
+    var pointsPrice = Number((D.products.filter(function (x) { return x.effect === 'points-double' && x.active !== false; })[0] || {}).price) || 0;
 
     var notifList = D.notifications.slice(0, 4).map(function (n) {
       var read = S.readNotifications.indexOf(n.id) !== -1;
@@ -1108,7 +1114,7 @@
             '<div><div class="double-card__title">Gold em Dobro</div><div class="eyebrow" style="letter-spacing:.12em;font-size:10.5px">Multiplicador 2x</div></div>' +
           '</div>' +
           '<p class="double-card__text">Ative o multiplicador e receba <strong class="gold">2x FG</strong> nas vitórias, no bônus diário e nos prêmios da roleta por 24 horas.</p>' +
-          '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="activate-gold">' + icon('sparkles') + 'Ativar agora</button>' +
+          '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="activate-gold">' + icon('sparkles') + (goldPrice > 0 ? 'Ativar • ' + fmt(goldPrice) + ' FG' : 'Ativar agora') + '</button>' +
         '</section>';
 
     var pointsCard = pointsOn
@@ -1125,7 +1131,7 @@
             '<div><div class="double-card__title">Pontos em Dobro</div><div class="eyebrow" style="letter-spacing:.12em;font-size:10.5px">Multiplicador 2x</div></div>' +
           '</div>' +
           '<p class="double-card__text">Ative o multiplicador e receba <strong class="gold">2x pontos</strong> nas partidas da temporada por 24 horas.</p>' +
-          '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="activate-points">' + icon('trending-up') + 'Ativar agora</button>' +
+          '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="activate-points">' + icon('trending-up') + (pointsPrice > 0 ? 'Ativar • ' + fmt(pointsPrice) + ' FG' : 'Ativar agora') + '</button>' +
         '</section>';
 
     var goalCard =
@@ -1170,6 +1176,7 @@
 
   function refresh(animate) {
     if (!isLoggedIn()) closePanels();
+    refreshAuxWallets();
     var autoFg = autoClaimAchievements();
     syncLiveSelf();
     // Notificações sempre reflitam o estado ao vivo do site (saldo, prints,
@@ -1342,25 +1349,79 @@
   }
 
   function activateGold() {
+    if (!requireLogin('ativar o Gold em Dobro')) return;
     if (H.goldActive(S)) {
       toast('Gold em Dobro já está ativo', 'Aproveite o multiplicador 2x enquanto o tempo não expira.', 'muted');
       return;
     }
-    S.goldDoubleUntil = Date.now() + 24 * HOUR;
-    save();
-    refresh();
-    toast('Gold em Dobro ativado!', 'Seus ganhos em FG serão dobrados pelas próximas 24 horas.', 'gold');
+    var prod = D.products.filter(function (x) { return x.effect === 'fg-double' && x.active !== false; })[0];
+    var price = prod ? Math.max(0, Number(prod.price) || 0) : 0;
+    if (price > S.fg) {
+      toast('Saldo insuficiente em FG', 'O Gold em Dobro custa ' + fmt(price) + ' FG e seu saldo é ' + fmt(S.fg) + ' FG.', 'gold');
+      return;
+    }
+    if (price <= 0) {
+      S.goldDoubleUntil = Date.now() + 24 * HOUR;
+      save(); refresh();
+      toast('Gold em Dobro ativado!', 'Seus ganhos em FG serão dobrados pelas próximas 24 horas.', 'gold');
+      return;
+    }
+    confirmModal({
+      tone: 'gold', icon: 'sparkles', eyebrow: 'Multiplicador 2x', title: 'Ativar Gold em Dobro?',
+      confirmLabel: 'Ativar • ' + fmt(price) + ' FG',
+      body: '<div class="kv-list">' +
+          '<div class="kv-row"><span>Preço</span><span class="gold">' + fmt(price) + ' FG</span></div>' +
+          '<div class="kv-row"><span>Saldo atual</span><span>' + U.fgValue(S.fg) + '</span></div>' +
+          '<div class="kv-row kv-row--total"><span>Saldo após ativar</span><span>' + U.fgValue(round2(S.fg - price)) + '</span></div>' +
+        '</div>' +
+        '<p class="txt-sm muted" style="margin-top:10px">O multiplicador 2x de FG fica ativo por 24 horas.</p>',
+      onConfirm: function () {
+        S.fg = round2(S.fg - price);
+        addLedger('loja', 'Gold em Dobro ativado', -price, 'fg');
+        S.goldDoubleUntil = Date.now() + 24 * HOUR;
+        save();
+        refresh();
+        toast('Gold em Dobro ativado!', fmt(price) + ' FG descontados • ganhos dobrados por 24 horas.', 'gold');
+      }
+    });
   }
 
   function activatePoints() {
+    if (!requireLogin('ativar os Pontos em Dobro')) return;
     if (H.pointsActive(S)) {
       toast('Pontos em Dobro já está ativo', 'Aproveite o multiplicador 2x de pontos enquanto o tempo não expira.', 'muted');
       return;
     }
-    S.pointsDoubleUntil = Date.now() + 24 * HOUR;
-    save();
-    refresh();
-    toast('Pontos em Dobro ativado!', 'Seus pontos em partidas serão dobrados pelas próximas 24 horas.', 'gold');
+    var prod = D.products.filter(function (x) { return x.effect === 'points-double' && x.active !== false; })[0];
+    var price = prod ? Math.max(0, Number(prod.price) || 0) : 0;
+    if (price > S.fg) {
+      toast('Saldo insuficiente em FG', 'Os Pontos em Dobro custam ' + fmt(price) + ' FG e seu saldo é ' + fmt(S.fg) + ' FG.', 'gold');
+      return;
+    }
+    if (price <= 0) {
+      S.pointsDoubleUntil = Date.now() + 24 * HOUR;
+      save(); refresh();
+      toast('Pontos em Dobro ativado!', 'Seus pontos em partidas serão dobrados pelas próximas 24 horas.', 'gold');
+      return;
+    }
+    confirmModal({
+      tone: 'gold', icon: 'trending-up', eyebrow: 'Multiplicador 2x', title: 'Ativar Pontos em Dobro?',
+      confirmLabel: 'Ativar • ' + fmt(price) + ' FG',
+      body: '<div class="kv-list">' +
+          '<div class="kv-row"><span>Preço</span><span class="gold">' + fmt(price) + ' FG</span></div>' +
+          '<div class="kv-row"><span>Saldo atual</span><span>' + U.fgValue(S.fg) + '</span></div>' +
+          '<div class="kv-row kv-row--total"><span>Saldo após ativar</span><span>' + U.fgValue(round2(S.fg - price)) + '</span></div>' +
+        '</div>' +
+        '<p class="txt-sm muted" style="margin-top:10px">O multiplicador 2x de pontos fica ativo por 24 horas.</p>',
+      onConfirm: function () {
+        S.fg = round2(S.fg - price);
+        addLedger('loja', 'Pontos em Dobro ativado', -price, 'fg');
+        S.pointsDoubleUntil = Date.now() + 24 * HOUR;
+        save();
+        refresh();
+        toast('Pontos em Dobro ativado!', fmt(price) + ' FG descontados • pontos dobrados por 24 horas.', 'gold');
+      }
+    });
   }
 
   /* ==========================================================================
@@ -2684,7 +2745,53 @@
         '</form>' +
         '<p class="txt-sm muted" style="margin-top:10px;text-align:center">Ainda não tem conta? ' +
           '<button class="card__link" type="button" data-action="register-account">Criar conta</button>' +
+        '</p>' +
+        '<p class="txt-sm muted" style="margin-top:4px;text-align:center">' +
+          'Esqueceu a senha? <button class="card__link" type="button" data-action="recover-account">Recuperar acesso</button>' +
         '</p>'
+    });
+  }
+
+  function openRecoverModal(prefillNick) {
+    openModal({
+      title: 'Recuperar acesso',
+      eyebrow: 'Acesso do membro',
+      icon: 'lock',
+      locked: true,
+      body:
+        '<form id="recoverForm" data-admin-form="recover" novalidate>' +
+          '<div class="notice" style="margin-bottom:12px">' + icon('info') + '<span>Informe seu ID, o código de recuperação e a nova senha. O código é definido pelo Master no servidor.</span></div>' +
+          adminField('ID (nick do jogo)', '<input class="input" id="rcNick" name="nick" type="text" value="' + esc(prefillNick || '') + '" autocomplete="off" placeholder="Digite seu nick" required>', { full: true, id: 'rcNick' }) +
+          adminField('Código de recuperação', '<input class="input" id="rcCode" name="code" type="password" autocomplete="off" placeholder="Código fornecido pelo Master" required>', { full: true, id: 'rcCode' }) +
+          adminField('Nova senha', '<input class="input" id="rcPass" name="newPassword" type="password" minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres" required>', { id: 'rcPass' }) +
+          adminField('Confirmar nova senha', '<input class="input" id="rcPass2" name="newPassword2" type="password" minlength="6" autocomplete="new-password" placeholder="Repita a nova senha" required>', { id: 'rcPass2' }) +
+          adminFormFoot('Redefinir senha', 'check') +
+        '</form>'
+    });
+  }
+
+  function submitRecover(form) {
+    var fd = new FormData(form);
+    var nick = String(fd.get('nick') || '').trim();
+    var code = String(fd.get('code') || '');
+    var pass = String(fd.get('newPassword') || '');
+    var pass2 = String(fd.get('newPassword2') || '');
+    if (!nick || !code) { toast('Dados incompletos', 'Informe o ID e o código de recuperação.', 'gold'); return; }
+    if (pass.length < 6) { toast('Senha curta', 'A nova senha precisa ter pelo menos 6 caracteres.', 'gold'); return; }
+    if (pass !== pass2) { toast('Senhas diferentes', 'Confirme a mesma senha nos dois campos.', 'gold'); return; }
+    if (!apiEnabled()) {
+      toast('Recuperação com backend', 'A recuperação de senha funciona no site publicado (API ligada).', 'muted');
+      return;
+    }
+    window.FANATIC_API.recover(nick, code, pass).then(function (res) {
+      S.savedLoginId = res && res.player ? res.player.nick : nick;
+      save();
+      closeModal();
+      refresh();
+      toast('Senha redefinida!', 'Entre novamente com a nova senha.', 'gold');
+      openLoginModal('entrar com a nova senha');
+    }).catch(function (err) {
+      toast('Não foi possível recuperar', err.message || 'Verifique o ID e o código.', 'gold');
     });
   }
 
@@ -3361,6 +3468,91 @@
       size: 'lg',
       body: H.mapDetailHtml(stats)
     });
+  }
+
+  /* ==========================================================================
+     CARTEIRA DO AUXILIAR
+     Cada auxiliar recebe 100 FG + 100 giros para distribuir aos membros que
+     recrutou. Não pode usar na própria conta. Renova +100 a cada 30 dias.
+     Tudo registrado no log do ADM.
+     ========================================================================== */
+  var AUX_REFRESH_MS = 30 * DAY;
+  var AUX_START_FG = 100;
+  var AUX_START_SPINS = 100;
+
+  function refreshAuxWallets() {
+    var changed = false;
+    var now = Date.now();
+    D.members.forEach(function (m) {
+      if (m.role !== 'Auxiliar') return;
+      var w = S.auxWallets[m.nick];
+      if (!w) {
+        S.auxWallets[m.nick] = { fg: AUX_START_FG, spins: AUX_START_SPINS, at: now };
+        changed = true;
+      } else if (now - (Number(w.at) || 0) >= AUX_REFRESH_MS) {
+        w.fg = Math.max(0, Number(w.fg) || 0) + AUX_START_FG;
+        w.spins = Math.max(0, Number(w.spins) || 0) + AUX_START_SPINS;
+        w.at = now;
+        changed = true;
+      }
+    });
+    if (changed) save();
+  }
+
+  function openAuxSendModal(target) {
+    var me = getUser().nick;
+    if (target === me) { toast('Não permitido', 'O auxiliar não pode usar o saldo de distribuição na própria conta.', 'gold'); return; }
+    var wallet = S.auxWallets[me] || { fg: 0, spins: 0 };
+    var m = getMember(target);
+    if (!m) { toast('Membro sem cadastro', 'Esta conta ainda não tem registro de membro para receber.', 'muted'); return; }
+    openModal({
+      title: 'Enviar para o membro',
+      eyebrow: 'Área do Auxiliar • ' + esc(target),
+      icon: 'send',
+      body:
+        '<form id="adminAuxSendForm" data-admin-form="auxsend" data-nick="' + esc(target) + '" novalidate>' +
+          '<div class="notice" style="margin-bottom:12px">' + icon('info') + '<span>Saldo da sua carteira de auxiliar: <strong class="gold-value">' + fmt(wallet.fg) + ' FG</strong> e <strong class="gold-value">' + fmt(wallet.spins) + ' giros</strong>.</span></div>' +
+          '<div class="form-grid">' +
+            adminField('FG para enviar', '<input class="input" id="axFg" name="fg" type="number" min="0" step="1" inputmode="numeric" value="0" required>', { id: 'axFg' }) +
+            adminField('Giros para enviar', '<input class="input" id="axSpins" name="spins" type="number" min="0" step="1" inputmode="numeric" value="0" required>', { id: 'axSpins' }) +
+          '</div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('shield-check') + '<span>A distribuição é registrada no log do ADM (quem enviou, para quem, quanto e quando).</span></div>' +
+          adminFormFoot('Enviar ao membro', 'send') +
+        '</form>'
+    });
+  }
+
+  function submitAuxSend(form) {
+    if (!requireLogin('distribuir saldo')) return;
+    var target = form.dataset.nick;
+    var me = getUser().nick;
+    if (target === me) { toast('Não permitido', 'Use outro membro: sua própria conta não recebe a distribuição.', 'gold'); return; }
+    var wallet = S.auxWallets[me];
+    if (!wallet) { toast('Carteira indisponível', 'Recarregue a página e tente de novo.', 'gold'); return; }
+    var fd = new FormData(form);
+    var fg = Math.max(0, Math.round(parseFloat(fd.get('fg')) || 0));
+    var spins = Math.max(0, Math.round(parseFloat(fd.get('spins')) || 0));
+    if (!fg && !spins) { toast('Informe um valor', 'Envie pelo menos FG ou giros.', 'gold'); return; }
+    if (fg > wallet.fg || spins > wallet.spins) {
+      toast('Saldo insuficiente', 'Sua carteira tem ' + fmt(wallet.fg) + ' FG e ' + fmt(wallet.spins) + ' giros.', 'gold');
+      return;
+    }
+    var m = getMember(target);
+    if (!m) return;
+    wallet.fg = Math.max(0, wallet.fg - fg);
+    wallet.spins = Math.max(0, wallet.spins - spins);
+    var ov = Object.assign({}, S.adminData.members[target] || {});
+    ov.fg = round2((Number(m.fg) || 0) + fg);
+    ov.bonusSpins = Math.round((Number(m.bonusSpins) || 0) + spins);
+    S.adminData.members[target] = ov;
+    S.auxGrants.unshift({ from: me, to: target, fg: fg, spins: spins, at: Date.now() });
+    if (S.auxGrants.length > 60) S.auxGrants.length = 60;
+    adminLog('Auxiliar ' + me + ' enviou ' + fmt(fg) + ' FG e ' + fmt(spins) + ' giro(s) para ' + target + '.', 'GOLD', 'gold');
+    save();
+    closeModal();
+    applyAdminData();
+    refresh();
+    toast('Enviado!', (fg ? fmt(fg) + ' FG ' : '') + (spins ? fmt(spins) + ' giro(s) ' : '') + 'para ' + target + '.', 'gold');
   }
 
   /* ==========================================================================
@@ -4462,6 +4654,8 @@
       case 'rejectprint': submitRejectPrint(form); return;
       case 'renameplayer': submitAdminRenamePlayer(form); return;
       case 'register': submitRegister(form); return;
+      case 'recover': submitRecover(form); return;
+      case 'auxsend': submitAuxSend(form); return;
       case 'bingo': submitAdminBingo(form); return;
       default: return;
     }
@@ -4649,6 +4843,11 @@
         openRegisterModal(lg ? lg.value : '');
         return;
       }
+      case 'recover-account': {
+        var lgR = document.getElementById('lgNick');
+        openRecoverModal(lgR ? lgR.value : '');
+        return;
+      }
       case 'logout-session': logoutSession(); return 'keep';
       case 'open-bingo-card': openCardModal(); return;
       case 'choose-bingo-card': chooseBingoCard(parseInt(el.dataset.index, 10)); return;
@@ -4711,6 +4910,7 @@
         return;
       }
       case 'open-report': openReport(el.dataset.id); return;
+      case 'aux-send': openAuxSendModal(el.dataset.nick); return;
       case 'warn-report': resolveReport(el.dataset.id, 'warn'); return;
       case 'archive-report': resolveReport(el.dataset.id, 'archive'); return;
       case 'adm-tab':
