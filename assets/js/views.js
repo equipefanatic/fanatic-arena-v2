@@ -273,7 +273,12 @@
                 '<span class="map-thumb map-thumb--lg' + (mapArt(o.map) ? ' map-thumb--photo' : '') + '" style="--h:' + mapHue(o.map) + '" aria-hidden="true">' + (mapArt(o.map) ? '<img src="' + esc(mapArt(o.map)) + '" alt="">' : '<span>' + esc(mapInitials(o.map)) + '</span>') + '</span>' +
                 '<span class="map-line__body">' +
                   '<span class="map-line__title">' + esc(o.map) + '</span>' +
-                  '<span class="map-line__sub"><span class="map-line__j">J: ' + o.matches + '</span><span class="map-line__w">V: ' + o.wins + '</span><span class="map-line__l">D: ' + o.losses + '</span></span>' +
+                  '<span class="map-line__sub">' +
+                    '<span class="map-line__j">' + o.matches + ' jogo' + (o.matches === 1 ? '' : 's') + '</span>' +
+                    (o.wins ? '<span class="map-line__w">' + o.wins + ' vit' + '&oacute;' + 'ria' + (o.wins === 1 ? '' : 's') + '</span>' : '') +
+                    (o.losses ? '<span class="map-line__l">' + o.losses + ' derrota' + (o.losses === 1 ? '' : 's') + '</span>' : '') +
+                    (!o.wins && !o.losses ? '<span class="map-line__j">sem resultado</span>' : '') +
+                  '</span>' +
                   (o.topNick
                     ? '<span class="map-line__top"><span class="map-line__crown">' + icon('crown') + '</span>' + esc(o.topNick) + '</span>'
                     : '<span class="map-line__top is-empty">Sem Top 1 registrado</span>') +
