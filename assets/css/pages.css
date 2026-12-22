@@ -1670,3 +1670,35 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
 .rank-move--down { color:#ff6b6b; }
 .rank-move--same { color:#f2c94c; font-size:12px; }
 .podium__base .rank-move { margin: 0 4px; }
+
+/* Histórico de partidas - layout organizado */
+.mh-match { padding: 12px 14px; border: 1px solid rgba(37,37,37,.85); border-radius: 12px; background: rgba(255,255,255,.02); }
+.mh-match__top { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.mh-match__title { font-size:15px; font-weight:800; color:var(--c-white); line-height:1.2; }
+.mh-match__score { color:var(--c-gold-light); margin-left:6px; font-weight:800; }
+.mh-match__meta { margin-top:4px; font-size:11px; color:var(--c-gray); display:flex; flex-wrap:wrap; gap:4px; }
+.mh-match__dot { opacity:.5; }
+.mh-result { flex:none; padding:5px 10px; border-radius:999px; font-size:11px; font-weight:800; letter-spacing:.02em; border:1px solid rgba(255,255,255,.08); background:rgba(255,255,255,.04); color:#d0d0d0; }
+.mh-result.is-win { color:#8ff0a8; background:rgba(53,212,106,.1); border-color:rgba(53,212,106,.25); }
+.mh-result.is-loss { color:#ff9a9a; background:rgba(255,107,107,.08); border-color:rgba(255,107,107,.2); }
+.mh-match__bottom { margin-top:10px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.mh-match__rewards { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.mh-reward { min-width:72px; padding:7px 10px; border-radius:9px; background:#111; border:1px solid rgba(55,55,55,.9); }
+.mh-reward small { display:block; font-size:10px; color:var(--c-gray); text-transform:uppercase; letter-spacing:.04em; margin-bottom:2px; }
+.mh-reward strong { display:block; font-family:var(--f-alt); font-size:16px; line-height:1; color:var(--c-white); }
+.mh-reward--pts strong { color:var(--c-gold-light); }
+.mh-reward--fg strong { color:#e7e7e7; }
+.mh-boost { margin-top:10px; display:flex; align-items:flex-start; gap:10px; padding:9px 10px; border-radius:10px; background:rgba(255,196,44,.08); border:1px solid rgba(255,196,44,.22); }
+.mh-boost__icon { width:22px; height:22px; flex:none; display:flex; align-items:center; justify-content:center; border-radius:7px; background:rgba(255,196,44,.18); color:#FFD86A; font-size:13px; }
+.mh-boost__text strong { display:block; font-size:12px; color:#FFE08A; line-height:1.2; }
+.mh-boost__text small { display:block; margin-top:2px; font-size:10px; color:#d8c98f; line-height:1.3; }
+.mh-match--boost { border-color: rgba(255,196,44,.28); background: linear-gradient(180deg, rgba(255,196,44,.05), rgba(255,255,255,.02)); }
+
+/* Rank move - versão mais bonita */
+.rank-pos-wrap { display:inline-flex; align-items:center; gap:7px; }
+.rank-move { width:18px; height:18px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; border:1px solid transparent; flex:none; }
+.rank-move svg { display:block; }
+.rank-move--up { color:#3ddc84; background:rgba(61,220,132,.10); border-color:rgba(61,220,132,.22); }
+.rank-move--down { color:#ff7b7b; background:rgba(255,123,123,.10); border-color:rgba(255,123,123,.22); }
+.rank-move--same { color:#f2c94c; background:rgba(242,201,76,.10); border-color:rgba(242,201,76,.22); }
+.podium__base .rank-move { margin: 0 2px; width:16px; height:16px; }

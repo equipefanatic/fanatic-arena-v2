@@ -2241,8 +2241,8 @@
       var img = new Image();
       img.onerror = fail;
       img.onload = function () {
-        var maxW = 480;
-        var scale = Math.min(1, maxW / Math.max(1, img.width));
+        var maxW = 1280;
+    var scale = Math.min(1, maxW / Math.max(1, img.width));
         var w = Math.max(1, Math.round(img.width * scale)), h = Math.max(1, Math.round(img.height * scale));
         var canvas = document.createElement('canvas');
         canvas.width = w; canvas.height = h;
@@ -2262,10 +2262,10 @@
           x2.fillStyle = '#0B0B0B';
           x2.fillRect(0, 0, aw, ah);
           x2.drawImage(img, 0, 0, aw, ah);
-          apiImage = c2.toDataURL('image/jpeg', 0.8);
+          apiImage = c2.toDataURL('image/jpeg', 0.86);
         } catch (errApi) { apiImage = ''; }
         cb({
-          thumb: canvas.toDataURL('image/jpeg', 0.6),
+          thumb: canvas.toDataURL('image/jpeg', 0.84),
           apiImage: apiImage,
           w: img.width, h: img.height,
           bytes: file.size,
@@ -3163,7 +3163,7 @@
       icon: 'scan',
       size: 'lg',
       body:
-        '<div class="print-preview" style="margin-bottom:12px"><img src="' + m.thumb + '" alt="Print enviado pelo membro">' +
+        '<div class="print-preview" style="margin-bottom:12px"><img src="' + (m.preview || m.thumb) + '" alt="Print enviado pelo membro">' +
           '<div class="print-preview__bar"><span>' + esc(m.fileName || 'print.png') + ' • ' + (m.imgW || '?') + '×' + (m.imgH || '?') + '</span><span>' + esc(m.statusNote || '') + '</span></div>' +
         '</div>' +
         '<form id="adminPrintForm" data-admin-form="printreview" data-id="' + esc(m.id) + '" novalidate>' +
@@ -4873,7 +4873,8 @@
 
 function openPrintImageModal(id) {
     var m = (S.matchPrints || []).filter(function (x) { return x && x.id === id; })[0];
-    if (!m || !m.thumb) return;
+    var img = m && (m.preview || m.image || m.thumb);
+    if (!m || !img) return;
     var f = (m.analysis && m.analysis.fields) || {};
     var title = f.map ? f.map : 'Print da partida';
     if (f.scoreFanatic != null && f.scoreEnemy != null) title += ' ' + f.scoreFanatic + 'x' + f.scoreEnemy;
@@ -4881,8 +4882,8 @@ function openPrintImageModal(id) {
       title: esc(title),
       eyebrow: 'Print enviado',
       icon: 'image',
-      size: 'lg',
-      body: '<div class="mh-print-view"><img src="' + m.thumb + '" alt="Print da partida" style="width:100%;border-radius:10px;display:block"></div>'
+      size: 'xl',
+      body: '<div class="mh-print-view"><img src="' + img + '" alt="Print da partida" style="width:100%;height:auto;border-radius:10px;display:block;image-rendering:auto"></div>'
     });
   }
 
@@ -4944,29 +4945,35 @@ function openPrintImageModal(id) {
         if (x.doubled) doubled = true;
         if (x.ptsBase != null) ptsBase += Number(x.ptsBase) || 0;
       });
-      // fallback se o print não trouxe awards detalhados
       if (!awards.length) {
         var isWin = (f.result || m.result) === 'win';
         pts = isWin ? 2 : 1;
         ptsBase = pts;
       }
-      var score = (f.scoreFanatic != null && f.scoreEnemy != null) ? (f.scoreFanatic + 'x' + f.scoreEnemy) : (m.scoreFanatic != null && m.scoreEnemy != null ? (m.scoreFanatic + 'x' + m.scoreEnemy) : '—');
+      var score = (f.scoreFanatic != null && f.scoreEnemy != null) ? (f.scoreFanatic + 'x' + f.scoreEnemy) : (m.scoreFanatic != null && m.scoreEnemy != null ? (m.scoreFanatic + 'x' + m.scoreEnemy) : '-');
       var when = fmtDateTime(m.approvedAt || m.at);
-      var result = (f.result || m.result) === 'win' ? 'Vitória' : ((f.result || m.result) === 'loss' ? 'Derrota' : '—');
-      var resCls = (f.result || m.result) === 'win' ? 'rank-win' : ((f.result || m.result) === 'loss' ? 'rank-loss' : '');
+      var isWinRes = (f.result || m.result) === 'win';
+      var isLossRes = (f.result || m.result) === 'loss';
+      var result = isWinRes ? 'Vitória' : (isLossRes ? 'Derrota' : 'Partida');
+      var resCls = isWinRes ? 'is-win' : (isLossRes ? 'is-loss' : '');
       return '<div class="mh-match' + (doubled ? ' mh-match--boost' : '') + '">' +
-        '<div class="mh-match__main">' +
-          '<div class="mh-match__title">' + esc(map) + ' <span class="mh-match__score">' + esc(String(score)) + '</span>' + (doubled ? ' <span class="mh-boost-badge">⚡ Pontos e FG em dobro</span>' : '') + '</div>' +
-          '<div class="mh-match__meta">' + when + ' • por ' + esc(m.owner || '—') + (doubled && ptsBase ? ' • base ' + U.fmt(ptsBase) + ' pts x2' : '') + '</div>' +
+        '<div class="mh-match__top">' +
+          '<div class="mh-match__main">' +
+            '<div class="mh-match__title">' + esc(map) + ' <span class="mh-match__score">' + esc(String(score)) + '</span></div>' +
+            '<div class="mh-match__meta">' + when + ' <span class="mh-match__dot">•</span> por ' + esc(m.owner || '-') + '</div>' +
+          '</div>' +
+          '<span class="mh-result ' + resCls + '">' + result + '</span>' +
         '</div>' +
-        '<div class="mh-match__stats">' +
-          '<span class="' + resCls + '">' + result + '</span>' +
-          '<span class="gold-value">+' + U.fmt(pts) + ' pts</span>' +
-          (fgGain > 0 ? '<span class="mh-match__fg">+' + U.fmt(fgGain) + ' FG</span>' : '<span class="muted">0 FG</span>') +
+        (doubled ? '<div class="mh-boost"><span class="mh-boost__icon">⚡</span><span class="mh-boost__text"><strong>Pontos e FG em dobro</strong><small>Item em dobro ativo nesta partida' + (ptsBase ? ' • base ' + U.fmt(ptsBase) + ' pts x2' : '') + '</small></span></div>' : '') +
+        '<div class="mh-match__bottom">' +
+          '<div class="mh-match__rewards">' +
+            '<span class="mh-reward mh-reward--pts"><small>Pontos</small><strong>+' + U.fmt(pts) + '</strong></span>' +
+            '<span class="mh-reward mh-reward--fg"><small>FG</small><strong>+' + U.fmt(fgGain) + '</strong></span>' +
+          '</div>' +
+          (m.thumb ? '<button class="btn btn--secondary btn--sm" type="button" data-action="view-print-image" data-id="' + esc(m.id) + '">' + icon('image') + 'Ver print</button>' : '') +
         '</div>' +
-        (m.thumb ? '<button class="btn btn--secondary btn--sm" type="button" data-action="view-print-image" data-id="' + esc(m.id) + '">' + icon('image') + 'Ver print</button>' : '') +
       '</div>';
-    }).join('');
+        }).join('');
 
     var body = '' +
       '<div class="mh-hero">' +

@@ -125,7 +125,7 @@
         '</div>' +
         '<div class="podium__name" title="' + esc(p.nick) + '">' + esc(p.nick) + '</div>' +
         '<div class="podium__pts">' + fmt(p.points) + ' pts</div>' +
-        '<div class="podium__base"><span class="podium__rank">' + p.rank + '</span>' + (function(){ var mv=(window.FANATIC_DATA&&window.FANATIC_DATA.rankMove&&window.FANATIC_DATA.rankMove[p.nick])||'same'; var mi=mv==='up'?'▲':(mv==='down'?'▼':'▬'); var ml=mv==='up'?'Subiu':(mv==='down'?'Desceu':'Mesma posição'); return '<span class="rank-move rank-move--'+mv+'" title="'+ml+'" aria-label="'+ml+'">'+mi+'</span>'; })() + '<span class="podium__place">' + places[p.rank] + '</span></div>' +
+        '<div class="podium__base"><span class="podium__rank">' + p.rank + '</span>' + (function(){ var mv=(window.FANATIC_DATA&&window.FANATIC_DATA.rankMove&&window.FANATIC_DATA.rankMove[p.nick])||'same'; var mi=mv==='up'?'<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3M3.5 5.5 6 3l2.5 2.5"/></svg>':(mv==='down'?'<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v6M3.5 6.5 6 9l2.5-2.5"/></svg>':'<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h6"/></svg>'); var ml=mv==='up'?'Subiu':(mv==='down'?'Desceu':'Mesma posição'); return '<span class="rank-move rank-move--'+mv+'" title="'+ml+'" aria-label="'+ml+'">'+mi+'</span>'; })() + '<span class="podium__place">' + places[p.rank] + '</span></div>' +
       '</button>';
     }).join('') + '</div>';
   }
@@ -147,7 +147,11 @@
       var cls = pos <= 3 ? ' class="is-top' + pos + '"' : '';
       var rankCls = pos <= 3 ? ' rank-' + pos : '';
       var move = (window.FANATIC_DATA && window.FANATIC_DATA.rankMove && window.FANATIC_DATA.rankMove[r.nick]) || 'same';
-      var moveIcon = move === 'up' ? '▲' : (move === 'down' ? '▼' : '▬');
+      var moveIcon = move === 'up'
+        ? '<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3M3.5 5.5 6 3l2.5 2.5"/></svg>'
+        : (move === 'down'
+          ? '<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v6M3.5 6.5 6 9l2.5-2.5"/></svg>'
+          : '<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h6"/></svg>');
       var moveLabel = move === 'up' ? 'Subiu' : (move === 'down' ? 'Desceu' : 'Mesma posição');
       var moveHtml = '<span class="rank-move rank-move--' + move + '" title="' + moveLabel + '" aria-label="' + moveLabel + '">' + moveIcon + '</span>';
       if (season) {
