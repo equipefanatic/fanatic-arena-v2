@@ -1158,7 +1158,10 @@
                     : (t.draw && drawDeadline(S, t.draw) > Date.now() ? U.badge('Em aberto', 'online', 'clock') : U.badge('Encerrado', 'muted', 'check'));
                   return '<tr>' +
                     '<td>' + (t.draw ? esc(t.draw.title) : '<span class="muted">Sorteio removido</span>') + '</td>' +
-                    '<td>' + (nums.length ? nums.map(function (n) { return '<span class="ticket-num">#' + n + '</span>'; }).join('') : '<span class="muted">—</span>') + '</td>' +
+                    '<td>' + (nums.length
+                      ? nums.slice(0, 6).map(function (n) { return '<span class="ticket-num">#' + n + '</span>'; }).join('') +
+                        (nums.length > 6 ? '<span class="ticket-num" title="' + esc(nums.join(', ')) + '">+' + (nums.length - 6) + '</span>' : '')
+                      : '<span class="muted">—</span>') + '</td>' +
                     '<td class="t-right"><strong class="gold-value">' + t.qty + '</strong></td>' +
                     '<td class="t-right hide-sm">' + U.fmt(t.price) + ' FG</td>' +
                     '<td class="t-right">' + U.fmt(t.qty * t.price) + ' FG</td>' +

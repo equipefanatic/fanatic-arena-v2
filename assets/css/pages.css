@@ -1485,6 +1485,7 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
 /* Números dos bilhetes de sorteio */
 .ticket-num {
   display: inline-block;
+  white-space: nowrap;
   font-family: var(--f-alt); font-size: 10px; font-weight: 700; letter-spacing: .04em;
   padding: 2px 5px; border-radius: 5px;
   background: rgba(240, 201, 75, .1);
@@ -1501,7 +1502,9 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
    OTIMIZACAO MOBILE
    ========================================================================== */
 @media (max-width: 760px) {
-  .primary-nav { flex-wrap: wrap; overflow: visible; row-gap: 5px; column-gap: 4px; justify-content: flex-start; }
+  .primary-nav { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; column-gap: 4px; justify-content: flex-start; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .primary-nav::-webkit-scrollbar { display: none; }
+  .nav-tab { flex: none; }
   .nav-tab { padding: 5px 8px; gap: 5px; }
   .nav-tab span { font-size: 11.5px; }
   .nav-tab .ico { width: 14px; height: 14px; }
