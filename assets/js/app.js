@@ -5176,6 +5176,12 @@
     var item = admFind(kind, key);
     if (!c || !item) return;
     var label = item.name || item.title || key;
+    var refund = 0;
+    var refundQty = 0;
+    if (kind === 'draw') {
+      refundQty = Number(S.tickets[key]) || 0;
+      refund = round2(refundQty * (Number(item.ticketFg) || 0));
+    }
     confirmModal({
       title: 'Remover ' + (kind === 'premium' || kind === 'tier' ? 'da lista' : 'do site') + '?',
       eyebrow: 'Painel ADM • ' + esc(label),
@@ -5183,16 +5189,29 @@
       tone: 'gold',
       confirmLabel: 'Remover',
       body: '<p>O item <strong>' + esc(label) + '</strong> deixa de aparecer no site imediatamente.</p>' +
+        (refund > 0
+          ? '<p>Você comprou <strong>' + refundQty + ' bilhete(s)</strong> neste sorteio e receberá <strong class="gold">' + fmt(refund) + ' FG</strong> de volta no saldo.</p>'
+          : (kind === 'draw' ? '<p class="txt-sm muted">Você não tem bilhetes comprados neste sorteio.</p>' : '')) +
         '<p class="txt-sm muted">' + (item.custom ? 'Ele foi adicionado por você no ADM e será apagado de vez.' : 'Ele é um item original e poderá ser restaurado depois pelo botão "Restaurar removidos".') + '</p>',
       onConfirm: function () {
+        if (kind === 'draw') {
+          if (refund > 0) {
+            S.fg = round2(S.fg + refund);
+            addLedger('sorteio', 'Reembolso do sorteio excluído: ' + label, refund, 'fg');
+          }
+          delete S.tickets[key];
+          if (S.ticketNumbers) delete S.ticketNumbers[key];
+          if (S.drawResults) delete S.drawResults[key];
+          if (S.deadlines) delete S.deadlines['draw-' + key];
+        }
         var ov = Object.assign({}, c.bucket[key] || {});
         if (item.custom) delete c.bucket[key];
         else { ov._deleted = true; c.bucket[key] = ov; }
-        adminLog(c.label + ' removido: ' + label + '.', 'WARN', 'gold');
+        adminLog(c.label + ' removido: ' + label + (refund > 0 ? ' • ' + fmt(refund) + ' FG reembolsados ao membro.' : '.'), 'WARN', 'gold');
         save();
         applyAdminData();
         refresh();
-        toast('Removido', label + ' saiu do site.' + (item.custom ? '' : ' Use "Restaurar removidos" para voltar.'), 'muted');
+        toast('Removido', label + ' saiu do site.' + (refund > 0 ? ' ' + fmt(refund) + ' FG devolvidos ao seu saldo.' : '') + (item.custom ? '' : ' Use "Restaurar removidos" para voltar.'), 'muted');
       }
     });
   }
