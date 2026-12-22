@@ -1351,6 +1351,7 @@
 
   function refresh(animate) {
     if (!isLoggedIn()) closePanels();
+    healStalePrints();
     refreshAuxWallets();
     var autoFg = autoClaimAchievements();
     syncLiveSelf();
@@ -5992,10 +5993,26 @@
   function isBusyForReload() {
     var active = document.activeElement;
     var typing = !!active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
+    var now = Date.now();
     return S.spinning ||
       !!document.querySelector('#modalRoot .modal') ||
-      (S.matchPrints || []).some(function (m) { return m.status === 'processing'; }) ||
+      (S.matchPrints || []).some(function (m) { return m.status === 'processing' && now - (m.at || 0) < 120000; }) ||
       typing;
+  }
+
+  /* Print travado em "processando" (fila interrompida) volta para pendente. */
+  function healStalePrints() {
+    var now = Date.now();
+    var changed = false;
+    (S.matchPrints || []).forEach(function (m) {
+      if (m.status === 'processing' && now - (m.at || 0) > 120000) {
+        m.status = 'pending';
+        m.progress = 100;
+        m.statusNote = 'Análise interrompida • confira ou reenvie';
+        changed = true;
+      }
+    });
+    if (changed) save();
   }
 
   function checkForUpdates() {
