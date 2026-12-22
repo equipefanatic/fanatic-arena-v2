@@ -1,8 +1,0 @@
-{
-  "name": "fanatic-arena-v2",
-  "compatibility_date": "2026-12-21",
-  "assets": {
-    "directory": "./public",
-    "not_found_handling": "404-page"
-  }
-}

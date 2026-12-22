@@ -1,6 +1,0 @@
-# FANATIC Arena 2.0 — implantação fase 1
-O site original enviado pelo proprietário permanece em `Arena FANATIC/`. NÃO publicar essa pasta: o protótipo processa login, saldos e sorteios no navegador.
-A pasta `release/public/` é uma edição limitada de leitura. Usa a arte e os tokens do novo layout, mostra o catálogo e as estatísticas históricas do Supabase; quando indisponível usa o snapshot público identificado de 21/12/2026. Não contém dados de saldo, contas privadas ou senha de demonstração.
-A estrutura de banco foi aplicada ao projeto novo `pakkhsnzbhccoxdfixrg` em São Paulo. A cópia inicial dos 73 jogadores, 22 aliases e 23 contas foi inserida separadamente na base, não publicada no site. Os 50 sem estatísticas têm valores nulos. A reserva inicial contém saldos em centésimos de FG, cargo histórico, giros realizados e bônus informados; não é carteira ativa.
-Próxima etapa obrigatória: vincular contas verificadas ao nick exato e importar carteira de abertura após conferência de giros disponíveis. Proibido aceitar cargo/saldo via cliente. Implementar transações atômicas, idempotência, estoque, sorteios, roleta, bingo, OCR de prints e testes de segurança antes de reabrir funções. Não substituir Worker arena até validação.
-Deploy de consulta pública: diretório raiz `release`, comando `npx wrangler deploy`, Worker separado `fanatic-arena-v2`.

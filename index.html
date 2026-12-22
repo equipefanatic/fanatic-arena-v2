@@ -1,1 +1,83 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><meta name="theme-color" content="#10130f"/><title>FANATIC Arena 2.0</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080808">
+  <meta name="description" content="FANATIC Arena 2.0 — plataforma de esports com temporadas, partidas, ranking, roleta de FG, loja e sorteios.">
+  <title>FANATIC Arena 2.0 — Plataforma de Esports</title>
+
+  <link rel="icon" type="image/png" href="assets/img/logo-fanatic.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/layout.css">
+  <link rel="stylesheet" href="assets/css/pages.css">
+</head>
+<body>
+  <a class="sr-only" href="#view">Pular para o conteúdo principal</a>
+
+  <!-- ============ CABEÇALHO FIXO (compartilhado por todas as abas) ============ -->
+  <header class="topbar" id="topbar">
+    <div class="topbar__inner">
+      <button class="icon-btn topbar__menu" id="menuBtn" type="button" aria-label="Abrir menu de navegação" aria-controls="leftSidebar" aria-expanded="false"></button>
+
+      <a class="brand" href="#/inicio" aria-label="FANATIC Arena 2.0 — Ir para o Início">
+        <img class="brand__logo" src="assets/img/logo-fanatic.png" alt="" width="40" height="40">
+        <span class="brand__text">
+          <span class="brand__name">FANATIC <em>ARENA</em><span class="brand__ver">2.0</span></span>
+          <span class="brand__tag">ESPORTS PLATFORM</span>
+        </span>
+      </a>
+
+      <nav class="primary-nav" id="primaryNav" aria-label="Navegação principal"></nav>
+
+      <div class="topbar__actions">
+        <div class="menu-wrap">
+          <button class="icon-btn" id="notifBtn" type="button" aria-label="Notificações" aria-haspopup="true" aria-expanded="false" aria-controls="notifPanel"></button>
+          <div class="dropdown dropdown--notif" id="notifPanel" role="dialog" aria-label="Notificações" hidden></div>
+        </div>
+        <div class="menu-wrap">
+          <button class="user-chip" id="userBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="userPanel" aria-label="Menu do usuário"></button>
+          <div class="dropdown dropdown--user" id="userPanel" role="menu" hidden></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Overlay da gaveta (tablet/mobile) -->
+  <div class="drawer-overlay" id="drawerOverlay" hidden></div>
+
+  <!-- ============ SHELL DE TRÊS COLUNAS ============ -->
+  <div class="shell">
+    <!-- Sidebar esquerda -->
+    <aside class="sidebar-left" id="leftSidebar" aria-label="Navegação lateral e informações do membro"></aside>
+
+    <!-- Área central -->
+    <main class="main" id="main" tabindex="-1">
+      <div class="view" id="view" aria-live="polite"></div>
+    </main>
+
+    <!-- Sidebar direita -->
+    <aside class="sidebar-right" id="rightSidebar" aria-label="Informações da arena"></aside>
+  </div>
+
+  <!-- Regiões globais -->
+  <div id="modalRoot"></div>
+  <div class="toast-region" id="toastRegion" role="status" aria-live="polite" aria-atomic="false"></div>
+
+  <noscript>
+    <div style="padding:24px;text-align:center;color:#F4F4F4">Ative o JavaScript para visualizar a FANATIC Arena 2.0.</div>
+  </noscript>
+
+  <script src="assets/js/icons.js" defer></script>
+  <script src="assets/js/data.js" defer></script>
+  <script src="assets/js/ui.js" defer></script>
+  <script src="assets/js/views.js" defer></script>
+  <script src="assets/js/app.js" defer></script>
+</body>
+</html>

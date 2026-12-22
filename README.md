@@ -1,27 +1,44 @@
 # FANATIC Arena 2.0
 
-Nova plataforma independente da eQuipeFANATIC. Este projeto será desenvolvido do zero e permanecerá separado do site atual durante toda a fase de construção e testes.
+Plataforma de esports da **eQuipeFANATIC** em HTML, CSS e JavaScript puro (sem build, sem dependências).
 
-## Stack inicial
-- React + TypeScript
-- Vite
-- CSS responsivo
-- Lucide React
+## Como executar
 
-## Desenvolvimento local
-```bash
-npm install
-npm run dev
+- Abra `index.html` diretamente no navegador, **ou**
+- Sirva a pasta com qualquer servidor estático, por exemplo:
+  - `npx serve .` (Node)
+  - `python -m http.server 8137` (Python)
+  - IIS / Nginx / Apache / Cloudflare Pages
+
+> Recomendado servir por HTTP: algumas APIs do navegador (ex.: áudio do Bingo) pedem uma origem `http(s)`.
+
+## Estrutura
+
+```
+index.html
+assets/
+  css/   tokens.css, base.css, components.css, layout.css, pages.css
+  js/    icons.js, data.js, ui.js, views.js, app.js
+  img/   logo FANATIC, logo REET, banners e artes
 ```
 
-## Plano de implementação
-1. Fundação visual e navegação.
-2. Supabase: autenticação, perfis e permissões.
-3. Temporada, partidas, ranking e aprovação.
-4. FANATIC Gold, loja, inventário e cupons.
-5. Roleta, bingo e sorteios.
-6. Notificações, painel administrativo e auxiliares.
-7. Testes de segurança e desempenho.
-8. Migração validada e publicação.
+Ordem dos scripts: `icons.js` → `data.js` → `ui.js` → `views.js` → `app.js`.
 
-Não inserir chaves privadas, tokens ou credenciais neste repositório.
+## O que tem no protótipo
+
+- Início, Temporada, Brasileirão (ativável no ADM), Roleta, Premiações, Loja, Sorteios, Bingo, Área do Membro, Área do Auxiliar e Painel ADM.
+- Painel ADM com edição de contas, jogadores, partidas (prints), Loja, Sorteios, Bingo, Premiações, Temporada, Conquistas e Logs.
+- Bingo com cartelas 75 bolas, vitória só com cartela cheia, marcação manual, pedido de BINGO com conferência automática e globo animado.
+- Envio de prints de partida com leitura simulada, validação, pontos por posição e FANATIC Gold.
+
+## Dados e limitações
+
+- **Sem backend:** todo o estado fica no `localStorage` do navegador de cada visitante (`fanaticArenaV2.state`). Não há dados compartilhados entre pessoas ou dispositivos.
+- A sessão de demonstração usa o gate de login com a senha **`fanatic`** (não é uma credencial real; autenticação de verdade exige servidor).
+- Leitura real dos prints (OCR/IA de visão), sorteio do Bingo no servidor e contas entre dispositivos precisam de backend.
+- Nenhuma configuração, arquivo ou código do projeto antigo foi importado.
+
+## Publicação
+
+1. Envie esta pasta para o Cloudflare Pages (Upload assets) ou qualquer hospedagem estática.
+2. Configure as abas/seções e os dados no **Painel ADM** do domínio publicado.
