@@ -272,16 +272,48 @@
     '</article>';
   }
 
-  var MISSION_REWARDS_DEFAULT = { bonus: 2, print: 3, approved: 5, wins: 10, maps: 8, prints: 12 };
-  function missionRewards() { return Object.assign({}, MISSION_REWARDS_DEFAULT, D.missionRewards || {}); }
+  var MISSION_CONFIG_DEFAULT = {
+    daily: [
+      { id: 'bonus', label: 'Resgate o bônus diário', hint: 'Bônus diário disponível na barra lateral', target: 1, reward: 1 },
+      { id: 'print', label: 'Envie 1 print hoje', hint: 'Envie o placar de uma partida', target: 1, reward: 1 },
+      { id: 'approved', label: 'Tenha 1 partida aprovada hoje', hint: 'Aguardando leitura/aprovação do print', target: 1, reward: 1 },
+      { id: 'spin', label: 'Gire a roleta 1 vez hoje', hint: 'Gire a roleta de FG pelo menos 1 vez hoje', target: 1, reward: 1 }
+    ],
+    weekly: [
+      { id: 'wins', label: 'Vença 50 partidas na semana', hint: 'Partidas aprovadas com vitória', target: 50, reward: 10 },
+      { id: 'maps', label: 'Jogue em 5 mapas diferentes', hint: 'Mapas distintos em partidas aprovadas', target: 5, reward: 8 },
+      { id: 'prints', label: 'Envie 50 prints na semana', hint: 'Envios feitos por você', target: 50, reward: 10 },
+      { id: 'kills', label: 'Mate 150 na semana', hint: 'Abates nas partidas aprovadas da semana', target: 150, reward: 10 }
+    ]
+  };
+  function missionConfig() {
+    var base = JSON.parse(JSON.stringify(MISSION_CONFIG_DEFAULT));
+    var ov = D.missionConfig;
+    if (ov && typeof ov === 'object') {
+      ['daily', 'weekly'].forEach(function (scope) {
+        if (!Array.isArray(ov[scope])) return;
+        ov[scope].forEach(function (m) {
+          if (!m || !m.id) return;
+          var hit = base[scope].filter(function (x) { return x.id === m.id; })[0];
+          if (!hit) return;
+          if (m.label != null && String(m.label).trim()) hit.label = String(m.label).trim().slice(0, 80);
+          if (m.hint != null && String(m.hint).trim()) hit.hint = String(m.hint).trim().slice(0, 140);
+          if (m.target != null && isFinite(Number(m.target))) hit.target = Math.max(1, Math.min(9999, Math.round(Number(m.target))));
+          if (m.reward != null && isFinite(Number(m.reward))) hit.reward = Math.max(0, Math.min(9999, Math.round(Number(m.reward) * 100) / 100));
+        });
+      });
+    }
+    return base;
+  }
 
   function missionBoard(S) {
-    var rewards = missionRewards();
+    var cfg = missionConfig();
     var now = Date.now();
     var dk = dayKey(now), wk = weekKey(now);
     var nick = sessionNick(S);
     var prints = S.matchPrints || [];
-    var submittedToday = 0, approvedToday = 0, weeklyWins = 0, weeklyMaps = {}, weeklyPrints = 0;
+    var submittedToday = 0, approvedToday = 0, weeklyWins = 0, weeklyMaps = {}, weeklyPrints = 0, weeklyKills = 0;
+    var spinsToday = (S.spins || []).filter(function (sp) { return sp && sp.at && dayKey(sp.at) === dk; }).length;
     prints.forEach(function (m) {
       if (!m) return;
       var at = m.approvedAt || m.at || 0;
@@ -293,6 +325,7 @@
         if (dayKey(at) === dk && (award || mineOwner)) approvedToday++;
         if (weekKey(at) === wk && (award || mineOwner)) {
           if (award && f.result === 'win') weeklyWins++;
+          if (award) weeklyKills += Number(award.kills) || 0;
           if (f.map) weeklyMaps[f.map] = true;
         }
       }
@@ -301,24 +334,29 @@
     var ms = S.missions || {};
     var dailyClaimed = (ms.daily && ms.daily.day === dk && Array.isArray(ms.daily.claimed)) ? ms.daily.claimed : [];
     var weeklyClaimed = (ms.weekly && ms.weekly.week === wk && Array.isArray(ms.weekly.claimed)) ? ms.weekly.claimed : [];
-
-    function item(id, label, hint, progress, target, claimed) {
-      progress = Math.min(target, progress);
-      return { id: id, label: label, hint: hint, progress: progress, target: target, reward: Math.max(0, Number(rewards[id]) || 0), claimed: !!claimed, reached: progress >= target };
-    }
-    return {
-      day: dk, week: wk,
-      daily: [
-        item('bonus', 'Resgate o bônus diário', 'Bônus diário disponível na barra lateral', U.isSameDay(S.lastBonusDate, now) ? 1 : 0, 1, dailyClaimed.indexOf('bonus') !== -1),
-        item('print', 'Envie 1 print hoje', 'Envie o placar de uma partida', submittedToday, 1, dailyClaimed.indexOf('print') !== -1),
-        item('approved', 'Tenha 1 partida aprovada hoje', 'Aguardando leitura/aprovação do print', approvedToday, 1, dailyClaimed.indexOf('approved') !== -1)
-      ],
-      weekly: [
-        item('wins', 'Vença 2 partidas na semana', 'Partidas aprovadas com vitória', weeklyWins, 2, weeklyClaimed.indexOf('wins') !== -1),
-        item('maps', 'Jogue em 2 mapas diferentes', 'Mapas distintos em partidas aprovadas', Object.keys(weeklyMaps).length, 2, weeklyClaimed.indexOf('maps') !== -1),
-        item('prints', 'Envie 3 prints na semana', 'Envios feitos por você', weeklyPrints, 3, weeklyClaimed.indexOf('prints') !== -1)
-      ]
+    var progressMap = {
+      bonus: U.isSameDay(S.lastBonusDate, now) ? 1 : 0,
+      print: submittedToday,
+      approved: approvedToday,
+      spin: spinsToday,
+      wins: weeklyWins,
+      maps: Object.keys(weeklyMaps).length,
+      prints: weeklyPrints,
+      kills: weeklyKills
     };
+    function build(scope) {
+      return cfg[scope].map(function (c) {
+        var raw = Number(progressMap[c.id]) || 0;
+        var claimedList = scope === 'daily' ? dailyClaimed : weeklyClaimed;
+        var prog = Math.min(c.target, raw);
+        return {
+          id: c.id, scope: scope, label: c.label, hint: c.hint,
+          progress: prog, rawProgress: raw, target: c.target, reward: c.reward,
+          claimed: claimedList.indexOf(c.id) !== -1, reached: prog >= c.target
+        };
+      });
+    }
+    return { day: dk, week: wk, daily: build('daily'), weekly: build('weekly') };
   }
 
   function missionCard(S, scope) {
@@ -2680,23 +2718,24 @@
           '<div class="adm-form-actions"><button class="btn btn--primary btn--sm" type="submit">' + icon('check') + 'Salvar roleta</button></div>' +
         '</form>';
 
-      var mr = missionRewards();
+      var mCfg = missionConfig();
+      function missionAdminRow(scope, m, idx) {
+        var pre = scope + '-' + m.id;
+        return '<div class="mission-admin-row">' +
+          '<div class="mission-admin-row__tag">' + icon(scope === 'daily' ? 'clock' : 'calendar') + (scope === 'daily' ? 'Diária ' : 'Semanal ') + (idx + 1) + '</div>' +
+          fld('Nome da missão', '<input class="input" id="mc-' + pre + '-label" name="' + pre + '-label" type="text" maxlength="80" value="' + esc(m.label) + '" required>', { id: 'mc-' + pre + '-label' }) +
+          fld('Meta', '<input class="input" id="mc-' + pre + '-target" name="' + pre + '-target" type="number" min="1" max="9999" step="1" inputmode="numeric" value="' + m.target + '" required>', { id: 'mc-' + pre + '-target' }) +
+          fld('Recompensa (FG)', '<input class="input" id="mc-' + pre + '-reward" name="' + pre + '-reward" type="number" min="0" max="9999" step="0.5" inputmode="decimal" value="' + m.reward + '" required>', { id: 'mc-' + pre + '-reward' }) +
+        '</div>';
+      }
       var missionsForm =
-        '<form id="adminMissionRewardsForm" data-admin-form="missionrewards" novalidate>' +
+        '<form id="adminMissionConfigForm" data-admin-form="missionconfig" novalidate>' +
           '<div class="adm-subhead" style="margin-top:0">Missões diárias</div>' +
-          '<div class="form-grid">' +
-            fld('Bônus diário (FG)', '<input class="input" id="mrBonus" name="bonus" type="number" min="0" max="9999" step="0.5" inputmode="decimal" value="' + mr.bonus + '" required>', { id: 'mrBonus' }) +
-            fld('Enviar 1 print (FG)', '<input class="input" id="mrPrint" name="print" type="number" min="0" max="9999" step="0.5" inputmode="decimal" value="' + mr.print + '" required>', { id: 'mrPrint' }) +
-            fld('Tenha 1 partida aprovada (FG)', '<input class="input" id="mrApproved" name="approved" type="number" min="0" max="9999" step="0.5" inputmode="decimal" value="' + mr.approved + '" required>', { id: 'mrApproved' }) +
-          '</div>' +
+          mCfg.daily.map(function (m, i) { return missionAdminRow('daily', m, i); }).join('') +
           '<div class="adm-subhead">Missões semanais</div>' +
-          '<div class="form-grid">' +
-            fld('Vença 2 partidas (FG)', '<input class="input" id="mrWins" name="wins" type="number" min="0" max="9999" step="0.5" inputmode="decimal" value="' + mr.wins + '" required>', { id: 'mrWins' }) +
-            fld('Jogue em 2 mapas diferentes (FG)', '<input class="input" id="mrMaps" name="maps" type="number" min="0" max="9999" step="0.5" inputmode="decimal" value="' + mr.maps + '" required>', { id: 'mrMaps' }) +
-            fld('Envie 3 prints (FG)', '<input class="input" id="mrPrints" name="prints" type="number" min="0" max="9999" step="0.5" inputmode="decimal" value="' + mr.prints + '" required>', { id: 'mrPrints' }) +
-          '</div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>As recompensas são creditadas em FG quando o membro clica em <strong>Resgatar</strong> na missão. Alterações valem para todos os membros e dispositivos; missões já resgatadas não são afetadas.</span></div>' +
-          '<div class="adm-form-actions"><button class="btn btn--primary btn--sm" type="submit">' + icon('check') + 'Salvar recompensas</button></div>' +
+          mCfg.weekly.map(function (m, i) { return missionAdminRow('weekly', m, i); }).join('') +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Aqui você pode <strong>renomear</strong> cada missão, mudar a <strong>meta</strong> (quantidade necessária) e o valor da <strong>recompensa em FG</strong>. As regras de progresso continuam automáticas pelo tipo da missão. Alterações valem para todos os membros e dispositivos; missões já resgatadas não são afetadas.</span></div>' +
+          '<div class="adm-form-actions"><button class="btn btn--primary btn--sm" type="submit">' + icon('check') + 'Salvar missões</button></div>' +
         '</form>';
 
       var sectionForm =
@@ -2716,7 +2755,7 @@
           seasonForm +
         '</article>' +
         '<article class="card anim-in" style="--i:4">' +
-          cardHead('Recompensas das missões', 'target', { right: U.badge('Diárias e semanais', 'gold') }) +
+          cardHead('Missões e recompensas', 'target', { right: U.badge('Diárias e semanais • editável', 'gold') }) +
           missionsForm +
         '</article>' +
         '<article class="card anim-in" style="--i:4">' +

@@ -2008,3 +2008,24 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
 .perf-form__lbl { font-size: 10px; color: var(--c-gray); margin-left: 4px; }
 .perf-card .mh-goal { margin-top: 10px; }
 .perf-card .onboarding-actions { margin-top: 10px; }
+
+/* Editor de missões no ADM */
+.mission-admin-row {
+  display: grid; grid-template-columns: 86px minmax(0, 1.6fr) minmax(84px, .55fr) minmax(110px, .7fr);
+  gap: 8px 10px; align-items: end; padding: 9px 0; border-bottom: 1px solid rgba(37, 37, 37, .55);
+}
+.mission-admin-row:last-of-type { border-bottom: 0; }
+.mission-admin-row__tag {
+  display: flex; align-items: center; gap: 6px; align-self: center;
+  font-family: var(--f-alt); font-size: 9.5px; font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--c-gold-light); white-space: nowrap;
+}
+.mission-admin-row__tag .ico { width: 14px; height: 14px; flex: none; }
+.mission-admin-row .field { gap: 4px; }
+.mission-admin-row .field__label { font-size: 9.5px; }
+.mission-admin-row .input { height: 36px; font-size: 12px; padding: 0 9px; }
+@media (max-width: 760px) {
+  .mission-admin-row { grid-template-columns: 1fr 1fr; }
+  .mission-admin-row__tag { grid-column: 1 / -1; }
+  .mission-admin-row .field:nth-child(2) { grid-column: 1 / -1; }
+}
