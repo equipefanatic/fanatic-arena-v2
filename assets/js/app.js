@@ -760,6 +760,7 @@
       ownedItems: [],
       tickets: {},
       ticketNumbers: {},
+      ticketSeq: 14561,
       joinedRooms: [],
       customRooms: [],
       roomFilter: 'all',
@@ -902,17 +903,37 @@
         if (!Array.isArray(merged.ownedItems)) merged.ownedItems = [];
         merged.clan = Object.assign(defaultState().clan, merged.clan || {});
         merged.ticketNumbers = merged.ticketNumbers && typeof merged.ticketNumbers === 'object' ? merged.ticketNumbers : {};
-        // Numera os bilhetes antigos (comprados antes da numeração existir).
-        Object.keys(merged.tickets || {}).forEach(function (id) {
-          var n = Number(merged.tickets[id]) || 0;
-          if (n <= 0) return;
-          var arr = merged.ticketNumbers[id];
-          if (Array.isArray(arr) && arr.length) return;
-          var dr = D.draws.filter(function (x) { return x.id === id; })[0];
-          var base = dr ? (Number(dr.participants) || 0) : 0;
-          merged.ticketNumbers[id] = [];
-          for (var i = 1; i <= n; i++) merged.ticketNumbers[id].push(base + i);
-        });
+        merged.ticketSeq = Number(merged.ticketSeq) || 14561;
+        // Formato único F-##### (sem duplicar) e completa bilhetes antigos.
+        (function () {
+          var seq = Math.max(14561, Number(merged.ticketSeq) || 14561);
+          var seen = {};
+          Object.keys(merged.ticketNumbers).forEach(function (id) {
+            merged.ticketNumbers[id] = (Array.isArray(merged.ticketNumbers[id]) ? merged.ticketNumbers[id] : []).map(function (n) {
+              var s = String(n);
+              if (/^F-\d+$/.test(s) && !seen[s]) { seen[s] = true; seq = Math.max(seq, parseInt(s.slice(2), 10)); return s; }
+              return null;
+            });
+          });
+          Object.keys(merged.ticketNumbers).forEach(function (id) {
+            merged.ticketNumbers[id] = merged.ticketNumbers[id].map(function (n) {
+              if (n) return n;
+              do { seq++; } while (seen['F-' + seq]);
+              seen['F-' + seq] = true;
+              return 'F-' + seq;
+            });
+          });
+          Object.keys(merged.tickets || {}).forEach(function (id) {
+            var n = Number(merged.tickets[id]) || 0;
+            var arr = merged.ticketNumbers[id] || (merged.ticketNumbers[id] = []);
+            while (arr.length < n) {
+              do { seq++; } while (seen['F-' + seq]);
+              seen['F-' + seq] = true;
+              arr.push('F-' + seq);
+            }
+          });
+          merged.ticketSeq = seq;
+        })();
         merged.accounts = merged.accounts && typeof merged.accounts === 'object' ? merged.accounts : {};
         merged.profiles = merged.profiles && typeof merged.profiles === 'object' ? merged.profiles : {};
         merged.auxWallets = merged.auxWallets && typeof merged.auxWallets === 'object' ? merged.auxWallets : {};
@@ -1908,8 +1929,23 @@
         ctx.fillStyle = '#0B0B0B';
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
+        // Versão maior só para a leitura por IA (não é salva no navegador).
+        var apiImage = '';
+        try {
+          var maxApi = 1600;
+          var sApi = Math.min(1, maxApi / Math.max(1, img.width));
+          var aw = Math.max(1, Math.round(img.width * sApi)), ah = Math.max(1, Math.round(img.height * sApi));
+          var c2 = document.createElement('canvas');
+          c2.width = aw; c2.height = ah;
+          var x2 = c2.getContext('2d');
+          x2.fillStyle = '#0B0B0B';
+          x2.fillRect(0, 0, aw, ah);
+          x2.drawImage(img, 0, 0, aw, ah);
+          apiImage = c2.toDataURL('image/jpeg', 0.8);
+        } catch (errApi) { apiImage = ''; }
         cb({
           thumb: canvas.toDataURL('image/jpeg', 0.62),
+          apiImage: apiImage,
           w: img.width, h: img.height,
           bytes: file.size,
           name: file.name || 'print.png',
@@ -2133,11 +2169,22 @@
     return awards;
   }
 
-  function startPrintAnalysis(id) {
+  function startPrintAnalysis(id, apiImage) {
     var rec = findPrint(id);
     if (!rec) return;
     var stages = ['Preparando imagem', 'Localizando o placar', 'Lendo nicks FANATIC', 'Cruzando brasões e TAGs', 'Extraindo estatísticas', 'Validando duplicidade'];
-    var step = 0;
+    var serverDone = !(apiEnabled() && apiImage);
+    var serverResult = null;
+    if (!serverDone) {
+      window.FANATIC_API.analyzePrint(apiImage).then(function (r) {
+        serverResult = r || null;
+      }).catch(function (err) {
+        serverResult = { error: err && err.message };
+      }).then(function () {
+        serverDone = true;
+        maybeFinishPrint(id, serverResult);
+      });
+    }
     if (printJobs[id]) clearInterval(printJobs[id]);
     printJobs[id] = setInterval(function () {
       var m = findPrint(id);
@@ -2145,6 +2192,7 @@
       var inc = 6 + Math.random() * 9;
       m.progress = Math.min(100, (m.progress || 0) + inc);
       m.stage = stages[Math.min(stages.length - 1, Math.floor((m.progress / 100) * stages.length))];
+      if (!serverDone && m.progress >= 100) m.stage = 'Validando leitura com IA...';
       var txt = document.querySelector('[data-print-progress-txt="' + id + '"]');
       if (txt) txt.textContent = Math.round(m.progress) + '%';
       var bar = document.querySelector('[data-print-progress-bar="' + id + '"]');
@@ -2152,15 +2200,88 @@
       if (m.progress >= 100) {
         clearInterval(printJobs[id]);
         delete printJobs[id];
-        finishPrintAnalysis(id);
+        if (serverDone) finishPrintAnalysis(id, serverResult);
       }
     }, 420);
   }
 
-  function finishPrintAnalysis(id) {
+  function maybeFinishPrint(id, srv) {
+    var m = findPrint(id);
+    if (!m || m.status !== 'processing' || (m.progress || 0) < 100) return;
+    finishPrintAnalysis(id, srv);
+  }
+
+  function numOrNull(v) {
+    var n = Number(v);
+    return v === null || v === undefined || v === '' || !isFinite(n) ? null : n;
+  }
+
+  /* Converte a leitura da IA (JSON do placar) no formato interno, aplicando
+     as mesmas regras de nicks, TAGs e referências aprendidas. */
+  function buildServerAnalysis(fields) {
+    fields = fields || {};
+    var memberNicks = D.members.map(function (m) { return m.nick; });
+    var aliases = (S.learning && S.learning.nickAliases) || {};
+    var issues = [];
+    var players = (Array.isArray(fields.players) ? fields.players : []).map(function (p, i) {
+      p = p || {};
+      var readNick = String(p.nick || '').trim();
+      var res = resolveNick(readNick, memberNicks, aliases);
+      if (readNick && !res.nick) issues.push('Nick não cadastrado: ' + readNick);
+      else if (res.how === 'aproximado') issues.push('Nick corrigido pela referência: ' + readNick + ' → ' + res.nick);
+      else if (res.how === 'aprendido') issues.push('Nick reconhecido pela base: ' + readNick + ' → ' + res.nick);
+      return {
+        order: i + 1, readNick: readNick, matchedNick: res.nick, isFanatic: !!res.nick, teamPos: i + 1,
+        kills: numOrNull(p.kills), deaths: numOrNull(p.deaths), assists: numOrNull(p.assists),
+        headshots: numOrNull(p.headshots), damage: numOrNull(p.damage), objectives: numOrNull(p.objectives),
+        patente: p.patente ? String(p.patente) : null
+      };
+    });
+    var matched = players.filter(function (p) { return p.matchedNick; });
+    var f = {
+      map: fields.map ? String(fields.map) : null,
+      result: fields.result === 'win' || fields.result === 'loss' ? fields.result : null,
+      scoreFanatic: numOrNull(fields.scoreFanatic),
+      scoreEnemy: numOrNull(fields.scoreEnemy),
+      teamSize: matched.length || numOrNull(fields.teamSize) || 0,
+      enemySize: numOrNull(fields.enemySize) || 0,
+      side: fields.side === 'left' || fields.side === 'right' ? fields.side : null,
+      clanCrest: 'fanatic', enemyCrest: 'adversário'
+    };
+    if (!f.map) issues.push('Mapa ilegível');
+    if (!f.result) issues.push('Resultado ilegível');
+    if (!players.length) issues.push('Nenhum jogador FANATIC identificado');
+    var legible = 0, total = 0;
+    ['map', 'result', 'scoreFanatic', 'scoreEnemy'].forEach(function (k) { total++; if (f[k] != null) legible++; });
+    players.forEach(function (p) {
+      [p.kills, p.deaths, p.assists, p.headshots, p.damage, p.objectives, p.patente].forEach(function (v) { total++; if (v != null) legible++; });
+    });
+    var confidence = Math.round((legible / Math.max(1, total)) * 100);
+    if (issues.length) confidence = Math.min(confidence, 58);
+    var signature = [f.map, f.scoreFanatic + 'x' + f.scoreEnemy, matched.map(function (p) { return p.matchedNick + ':' + p.kills + ':' + p.deaths; }).join(',')].join('|');
+    return { fields: f, players: players, issues: issues, confidence: confidence, signature: signature, source: 'ia' };
+  }
+
+  function finishPrintAnalysis(id, srv) {
     var rec = findPrint(id);
     if (!rec) return;
-    var analysis = makePrintAnalysis(rec);
+    if (srv && srv.duplicate) {
+      rec.progress = 100;
+      rec.status = 'rejected';
+      rec.reviewedAt = Date.now();
+      rec.rejectNote = 'Partida duplicada: esta imagem já foi enviada por outro membro.';
+      rec.statusNote = 'Recusada • duplicidade comprovada';
+      save();
+      applyAdminData();
+      refresh();
+      toast('Print recusado', rec.rejectNote, 'muted');
+      return;
+    }
+    var analysis = null;
+    if (srv && srv.fields) {
+      try { analysis = buildServerAnalysis(srv.fields); } catch (errIa) { analysis = null; }
+    }
+    if (!analysis) analysis = makePrintAnalysis(rec);
     rec.analysis = analysis;
     rec.progress = 100;
     rec.seed = rec.seed;
@@ -2232,7 +2353,7 @@
     closeModal();
     refresh();
     toast('Print recebido!', 'A leitura roda em segundo plano. Você pode continuar usando o site.', 'neon');
-    startPrintAnalysis(rec.id);
+    startPrintAnalysis(rec.id, info.apiImage);
   }
 
   function matchFgState(m) {
@@ -2604,8 +2725,17 @@
     S.ticketNumbers = S.ticketNumbers || {};
     var arr = S.ticketNumbers[draw.id];
     if (!Array.isArray(arr)) arr = S.ticketNumbers[draw.id] = [];
-    var last = arr.length ? Math.max.apply(null, arr) : (Number(draw.participants) || 0);
-    for (var i = 0; i < count; i++) { last++; arr.push(last); }
+    var used = {};
+    Object.keys(S.ticketNumbers).forEach(function (k) {
+      (S.ticketNumbers[k] || []).forEach(function (n) { used[String(n)] = true; });
+    });
+    var seq = Math.max(14561, Number(S.ticketSeq) || 14561);
+    for (var i = 0; i < count; i++) {
+      do { seq++; } while (used['F-' + seq]);
+      used['F-' + seq] = true;
+      arr.push('F-' + seq);
+    }
+    S.ticketSeq = seq;
     return arr;
   }
 
@@ -2772,7 +2902,7 @@
      são salvos no perfil da conta atual (S.profiles) e os da próxima são
      carregados. A identidade exibida acompanha a sessão. */
   var ACCOUNT_FIELDS = ['fg', 'bonusSpins', 'lastBonusDate', 'lastSpinBonusDate', 'lastBonusAmount', 'bonusStreak',
-    'goldDoubleUntil', 'pointsDoubleUntil', 'spins', 'ledger', 'claimedAchievements', 'ownedItems', 'tickets', 'ticketNumbers',
+    'goldDoubleUntil', 'pointsDoubleUntil', 'spins', 'ledger', 'claimedAchievements', 'ownedItems', 'tickets', 'ticketNumbers', 'ticketSeq',
     'matchPrints', 'myPrizes', 'readNotifications', 'profile'];
 
   function accountKey(nick) {
@@ -2793,7 +2923,7 @@
       bonusSpins: member ? Number(member.bonusSpins) || 0 : 0,
       lastBonusDate: null, lastSpinBonusDate: null, lastBonusAmount: 0, bonusStreak: 0,
       goldDoubleUntil: 0, pointsDoubleUntil: 0,
-      spins: [], ledger: [], claimedAchievements: [], ownedItems: [], tickets: {}, ticketNumbers: {},
+      spins: [], ledger: [], claimedAchievements: [], ownedItems: [], tickets: {}, ticketNumbers: {}, ticketSeq: 14561,
       matchPrints: [], myPrizes: [], readNotifications: [], profile: null
     };
   }

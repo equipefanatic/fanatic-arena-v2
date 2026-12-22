@@ -63,5 +63,13 @@ create table if not exists fg_ledger (
 
 create index if not exists fg_ledger_player_idx on fg_ledger (player_id, created_at desc);
 
+-- Assinaturas de prints já enviados (impede a mesma imagem de pontuar
+-- duas vezes, mesmo que outro membro envie).
+create table if not exists print_signatures (
+  sig        text primary key,
+  player_id  uuid references players (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
 -- Limpeza de sessões vencidas (rode no cron ou manualmente).
 -- delete from sessions where expires_at < now();

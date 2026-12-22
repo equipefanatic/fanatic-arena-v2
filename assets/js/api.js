@@ -36,6 +36,7 @@
     recover: function (nick, code, newPassword) { return call('/api/auth/recover', { method: 'POST', body: { nick: nick, code: code, newPassword: newPassword } }); },
     getState: function () { return call('/api/state'); },
     putState: function (data) { return call('/api/state', { method: 'PUT', body: { data: data } }); },
-    players: function () { return call('/api/players'); }
+    players: function () { return call('/api/players'); },
+    analyzePrint: function (image) { return call('/api/print/analyze', { method: 'POST', body: { image: image } }); }
   };
 })();
