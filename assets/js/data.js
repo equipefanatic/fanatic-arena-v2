@@ -418,18 +418,18 @@
       { id: 'dobros', label: 'Itens em Dobro', icon: 'sparkles' }
     ],
     products: [
-      { id: 'reetfps-1d', name: 'REETFPS 1D', desc: 'Acesso REETFPS por 1 dia.', category: 'reetfps', catLabel: 'REETFPS', price: 100, currency: 'fg', icon: 'zap', media: 'neon', consumable: true },
-      { id: 'reetfps-7d', name: 'REETFPS 7D', desc: 'Acesso REETFPS por 7 dias.', category: 'reetfps', catLabel: 'REETFPS', price: 500, currency: 'fg', icon: 'flame', media: 'neon', consumable: true },
-      { id: 'reetfps-30', name: 'REETFPS 30', desc: 'Acesso REETFPS por 30 dias.', category: 'reetfps', catLabel: 'REETFPS', price: 1500, currency: 'fg', icon: 'rocket', media: 'gold', consumable: true },
-      { id: 'pb-6000', name: 'PB CASH X 6,000', desc: 'Pacote de 6.000 PB Cash.', category: 'pbcash', catLabel: 'PB Cash', price: 50, currency: 'fg', icon: 'coins', media: 'gold', consumable: true },
-      { id: 'pb-10000', name: 'PB CASH X 10,000', desc: 'Pacote de 10.000 PB Cash.', category: 'pbcash', catLabel: 'PB Cash', price: 85, currency: 'fg', icon: 'coins', media: 'gold', consumable: true },
-      { id: 'pb-16000', name: 'PB CASH X 16,000', desc: 'Pacote de 16.000 PB Cash.', category: 'pbcash', catLabel: 'PB Cash', price: 130, currency: 'fg', icon: 'coins', media: 'gold', consumable: true },
-      { id: 'pb-24000', name: 'PB CASH X 24,000', desc: 'Pacote de 24.000 PB Cash.', category: 'pbcash', catLabel: 'PB Cash', price: 190, currency: 'fg', icon: 'coins', media: 'gold', consumable: true },
-      { id: 'pb-36000', name: 'PB CASH X 36,000', desc: 'Pacote de 36.000 PB Cash.', category: 'pbcash', catLabel: 'PB Cash', price: 280, currency: 'fg', icon: 'coins', media: 'gold', consumable: true },
-      { id: 'pb-52000', name: 'PB CASH X 52,000', desc: 'Pacote de 52.000 PB Cash.', category: 'pbcash', catLabel: 'PB Cash', price: 400, currency: 'fg', icon: 'coins', media: 'gold', consumable: true },
-      { id: 'giro-1', name: '1 GIRO NA ROLETA', desc: 'Um giro extra na Roleta de FG, usado antes do saldo em FG.', category: 'roleta', catLabel: 'Roleta', price: 15, currency: 'fg', icon: 'wheel', media: 'neon', consumable: true, effect: 'spin' },
-      { id: 'fg-2x', name: 'ITEM DE FG EM DOBRO', desc: 'Dobra todo o FG que você ganhar por 24 horas (vitórias, bônus diário e prêmios da roleta).', category: 'dobros', catLabel: 'Itens em Dobro', price: 500, currency: 'fg', icon: 'sparkles', media: 'gold', badge: '2x', consumable: true, effect: 'fg-double' },
-      { id: 'pts-2x', name: 'ITEM DE PONTOS DA TEMPORADA EM DOBRO', desc: 'Dobra os pontos conquistados nas partidas por 24 horas.', category: 'dobros', catLabel: 'Itens em Dobro', price: 300, currency: 'fg', icon: 'trending-up', media: 'neon', badge: '2x', consumable: true, effect: 'points-double' }
+      { id: 'reetfps-1d', name: 'REETFPS 1D', desc: 'Acesso REETFPS por 1 dia.', category: 'reetfps', catLabel: 'REETFPS', price: 400, currency: 'fg', icon: 'zap', media: 'neon', consumable: true },
+      { id: 'reetfps-7d', name: 'REETFPS 7D', desc: 'Acesso REETFPS por 7 dias.', category: 'reetfps', catLabel: 'REETFPS', price: 2000, currency: 'fg', icon: 'flame', media: 'neon', consumable: true },
+      { id: 'reetfps-30', name: 'REETFPS 30', desc: 'Acesso REETFPS por 30 dias.', category: 'reetfps', catLabel: 'REETFPS', price: 6000, currency: 'fg', icon: 'rocket', media: 'gold', consumable: true },
+      { id: 'pb-6000', name: 'PB CASH X 6,000', desc: 'Pacote de 6.000 PB Cash.', category: 'pbcash', catLabel: 'PB Cash', price: 200, currency: 'fg', icon: 'coins', media: 'gold', consumable: true },
+      { id: 'pb-10000', name: 'PB CASH X 10,000', desc: 'Pacote de 10.000 PB Cash.', category: 'pbcash', catLabel: 'PB Cash', price: 340, currency: 'fg', icon: 'coins', media: 'gold', consumable: true },
+      { id: 'pb-16000', name: 'PB CASH X 16,000', desc: 'Pacote de 16.000 PB Cash.', category: 'pbcash', catLabel: 'PB Cash', price: 520, currency: 'fg', icon: 'coins', media: 'gold', consumable: true },
+      { id: 'pb-24000', name: 'PB CASH X 24,000', desc: 'Pacote de 24.000 PB Cash.', category: 'pbcash', catLabel: 'PB Cash', price: 760, currency: 'fg', icon: 'coins', media: 'gold', consumable: true },
+      { id: 'pb-36000', name: 'PB CASH X 36,000', desc: 'Pacote de 36.000 PB Cash.', category: 'pbcash', catLabel: 'PB Cash', price: 1120, currency: 'fg', icon: 'coins', media: 'gold', consumable: true },
+      { id: 'pb-52000', name: 'PB CASH X 52,000', desc: 'Pacote de 52.000 PB Cash.', category: 'pbcash', catLabel: 'PB Cash', price: 1600, currency: 'fg', icon: 'coins', media: 'gold', consumable: true },
+      { id: 'giro-1', name: '1 GIRO NA ROLETA', desc: 'Um giro extra na Roleta de FG, usado antes do saldo em FG.', category: 'roleta', catLabel: 'Roleta', price: 60, currency: 'fg', icon: 'wheel', media: 'neon', consumable: true, effect: 'spin' },
+      { id: 'fg-2x', name: 'ITEM DE FG EM DOBRO', desc: 'Dobra todo o FG que você ganhar por 24 horas (vitórias, bônus diário e prêmios da roleta).', category: 'dobros', catLabel: 'Itens em Dobro', price: 2000, currency: 'fg', icon: 'sparkles', media: 'gold', badge: '2x', consumable: true, effect: 'fg-double' },
+      { id: 'pts-2x', name: 'ITEM DE PONTOS DA TEMPORADA EM DOBRO', desc: 'Dobra os pontos conquistados nas partidas por 24 horas.', category: 'dobros', catLabel: 'Itens em Dobro', price: 1200, currency: 'fg', icon: 'trending-up', media: 'neon', badge: '2x', consumable: true, effect: 'points-double' }
     ],
     storeGoal: { target: 2000, label: 'Meta da Loja • Dezembro' },
 
