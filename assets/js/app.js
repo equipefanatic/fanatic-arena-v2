@@ -3475,7 +3475,7 @@
   }
 
   function openRegisterModal(prefillNick) {
-    var auxes = D.members.filter(function (m) { return m.role === 'Auxiliar'; });
+    var recruiters = D.members.filter(function (m) { return m.role === 'Auxiliar' || m.role === 'Master'; });
     openModal({
       title: 'Criar conta',
       eyebrow: 'Cadastro de membro',
@@ -3486,7 +3486,7 @@
         '<form id="registerForm" data-admin-form="register" novalidate>' +
           '<div class="form-grid">' +
             adminField('ID (nick do jogo)', '<input class="input" id="rgNick" name="nick" type="text" maxlength="32" value="' + esc(prefillNick || '') + '" autocomplete="off" placeholder="Digite seu nick" required>', { full: true, id: 'rgNick' }) +
-            adminField('Auxiliar que recrutou', '<select class="select" id="rgAux" name="aux" required><option value="">Selecione o auxiliar...</option>' + auxes.map(function (a) { return '<option value="' + esc(a.nick) + '">' + esc(a.nick) + '</option>'; }).join('') + '</select>', { full: true, id: 'rgAux' }) +
+            adminField('Quem recrutou você', '<select class="select" id="rgAux" name="aux" required><option value="">Selecione...</option>' + recruiters.map(function (a) { return '<option value="' + esc(a.nick) + '">' + esc(a.nick) + (a.role === 'Master' ? ' (Master)' : ' (Auxiliar)') + '</option>'; }).join('') + '</select>', { full: true, id: 'rgAux' }) +
             adminField('Senha', '<input class="input" id="rgPass" name="password" type="password" minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres" required>', { id: 'rgPass' }) +
             adminField('Confirmar senha', '<input class="input" id="rgPass2" name="password2" type="password" minlength="6" autocomplete="new-password" placeholder="Repita a senha" required>', { id: 'rgPass2' }) +
           '</div>' +
@@ -3504,7 +3504,7 @@
     var pass = String(fd.get('password') || '');
     var pass2 = String(fd.get('password2') || '');
     if (!typed) { toast('Informe o ID', 'Digite o nick do jogo.', 'gold'); return; }
-    if (!aux) { toast('Informe o auxiliar', 'Selecione quem recrutou você.', 'gold'); return; }
+    if (!aux) { toast('Informe quem recrutou', 'Selecione o auxiliar ou Master responsável.', 'gold'); return; }
     if (pass.length < 6) { toast('Senha curta', 'Use pelo menos 6 caracteres.', 'gold'); return; }
     if (pass !== pass2) { toast('Senhas diferentes', 'Confirme a mesma senha nos dois campos.', 'gold'); return; }
     if (apiEnabled()) {
@@ -6104,7 +6104,15 @@
           applyAdminData();
           refresh();
         });
-      }).then(loadSharedSite).catch(function () { loadSharedSite(); });
+      }).then(loadSharedSite).catch(function (err) {
+        // Sessão do servidor expirou: não adianta ficar "logado" só no navegador.
+        if (err && err.status === 401 && S.session) {
+          S.session = null;
+          save();
+          refresh();
+        }
+        loadSharedSite();
+      });
       window.FANATIC_API.players().then(function (out) {
         S.remotePhotos = {};
         (out.players || []).forEach(function (p) { if (p.photo) S.remotePhotos[p.nick] = p.photo; });
