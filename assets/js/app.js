@@ -3181,7 +3181,8 @@
       apiSaveTimer = null;
       var data = {};
       ACCOUNT_FIELDS.forEach(function (f) { data[f] = S[f]; });
-      window.FANATIC_API.putState(data).catch(function () { /* offline: mantém local */ });
+      var sent = hashText(JSON.stringify(data));
+      window.FANATIC_API.putState(data).then(function () { accountSavedHash = sent; }).catch(function () { /* offline: mantém local */ });
     }, 1500);
   }
 
@@ -3191,6 +3192,7 @@
     return window.FANATIC_API.getState().then(function (out) {
       var data = out.data || {};
       ACCOUNT_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
+      accountSavedHash = accountSnapshotHash();
       save();
       closeModal();
       applyAdminData();
@@ -3286,6 +3288,35 @@
     if (!sharedSavedHash) return;
     if (sharedHashNow() === sharedSavedHash) return;
     saveSharedSite();
+  }
+
+  /* ---------- Sincronização periódica da CONTA (saldo, giros, bilhetes...) ---------- */
+  var accountSavedHash = null;
+
+  function accountSnapshotHash() {
+    var data = {};
+    ACCOUNT_FIELDS.forEach(function (f) { data[f] = S[f]; });
+    return hashText(JSON.stringify(data));
+  }
+
+  function pollAccountState() {
+    if (!apiEnabled() || !isLoggedIn()) return;
+    if (isBusyForReload()) return;
+    // Se há alterações locais ainda não enviadas, não sobrescreve.
+    if (accountSavedHash && accountSnapshotHash() !== accountSavedHash) return;
+    fetch('/api/state', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || !j.data) return;
+        var data = j.data;
+        var server = {};
+        ACCOUNT_FIELDS.forEach(function (f) { server[f] = data[f]; });
+        if (hashText(JSON.stringify(server)) === accountSnapshotHash()) return;
+        ACCOUNT_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
+        accountSavedHash = accountSnapshotHash();
+        applyAdminData();
+        refresh();
+      }).catch(function () { });
   }
 
   /* ---------- Hash de senha (PBKDF2 no navegador; nunca texto puro) ---------- */
@@ -6051,6 +6082,7 @@
         return window.FANATIC_API.getState().then(function (out) {
           var data = out.data || {};
           ACCOUNT_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
+          accountSavedHash = accountSnapshotHash();
           save();
           applyAdminData();
           refresh();
@@ -6063,6 +6095,7 @@
         refresh();
       }).catch(function () { });
       setInterval(pollSharedSite, 15000);
+      setInterval(pollAccountState, 15000);
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) pollSharedSite();
       });
