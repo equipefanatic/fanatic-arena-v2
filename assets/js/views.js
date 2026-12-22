@@ -321,14 +321,24 @@
     };
   }
 
-  function missionCard(S) {
-    if (!(S.session && S.session.nick)) return '';
+  function missionCard(S, scope) {
+    var weekly = scope === 'weekly';
+    var title = weekly ? 'Missões semanais' : 'Missões diárias';
+    var subIcon = weekly ? 'calendar' : 'clock';
+    var subBadge = weekly ? 'Renova toda semana' : 'Renova todo dia';
+    if (!(S.session && S.session.nick)) {
+      return '<article class="card mission-card anim-in" style="--i:6">' +
+        cardHead(title, subIcon, { right: U.badge(subBadge, 'muted') }) +
+        '<div class="empty">' + icon('target') + '<strong>Entre para cumprir as ' + (weekly ? 'missões semanais' : 'missões diárias') + '</strong><span>Faça login para acompanhar o progresso e resgatar recompensas em FG.</span><button class="btn btn--primary btn--sm" type="button" data-action="login-required" data-feature="participar das missões" style="margin-top:8px">' + icon('user') + 'Entrar</button></div>' +
+      '</article>';
+    }
     var board = missionBoard(S);
+    var list = weekly ? board.weekly : board.daily;
     function row(m) {
       var pct = Math.round((m.progress / m.target) * 100);
       var btn = '';
       if (m.claimed) btn = U.badge('Resgatada', 'online', 'check');
-      else if (m.reached) btn = '<button class="btn btn--gold btn--sm" type="button" data-action="claim-mission" data-id="' + m.id + '" data-scope="' + (board.daily.indexOf(m) !== -1 ? 'daily' : 'weekly') + '">' + icon('gift') + 'Resgatar +' + U.fmt(m.reward) + ' FG</button>';
+      else if (m.reached) btn = '<button class="btn btn--gold btn--sm" type="button" data-action="claim-mission" data-id="' + m.id + '" data-scope="' + scope + '">' + icon('gift') + 'Resgatar +' + U.fmt(m.reward) + ' FG</button>';
       else btn = '<span class="mission-row__reward">+' + U.fmt(m.reward) + ' FG</span>';
       return '<div class="mission-row' + (m.claimed ? ' is-claimed' : (m.reached ? ' is-ready' : '')) + '">' +
         '<div class="mission-row__main">' +
@@ -340,9 +350,8 @@
       '</div>';
     }
     return '<article class="card mission-card anim-in" style="--i:6">' +
-      cardHead('Missões', 'target', { right: U.badge('Renova todo dia e toda semana', 'muted') }) +
-      '<div class="mission-group"><div class="mission-group__title">' + icon('clock') + 'Diárias</div>' + board.daily.map(row).join('') + '</div>' +
-      '<div class="mission-group"><div class="mission-group__title">' + icon('calendar') + 'Semanais</div>' + board.weekly.map(row).join('') + '</div>' +
+      cardHead(title, subIcon, { right: U.badge(subBadge, 'muted') }) +
+      list.map(row).join('') +
     '</article>';
   }
 
@@ -631,13 +640,10 @@
         U.rankingTable(D.ranking, { limit: 6, compact: true }) +
       '</article>';
 
-    var missionCardHtml = missionCard(S);
-    var performanceCard = myPerformanceCard(S);
-
     return hero + homeEvents(S) + onboardingCard(S) + shortcuts + highlightsCard(S) +
       '<div class="home-mid">' + seasonCard + podiumCard + '</div>' +
       '<div class="grid grid--2">' + latest + ranking + '</div>' +
-      (missionCardHtml ? '<div class="grid grid--2 home-missions-row">' + missionCardHtml + performanceCard + '</div>' : '<div class="home-recent-wrap">' + performanceCard + '</div>');
+      '<div class="grid grid--2 home-missions-row">' + missionCard(S, 'daily') + missionCard(S, 'weekly') + '</div>';
   }
 
   /* ==========================================================================
