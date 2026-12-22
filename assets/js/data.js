@@ -288,7 +288,7 @@
         8: [4, 4, 4, 4, 4, 4, 4, 4]
       }
     },
-    matchFg: { first: 1, others: 0.25, loss: 0, windowMin: 60 },
+    matchFg: { first: 0.25, others: 0.25, loss: 0, windowMin: 60 },
 
     /* ---------- Mapas de Point Blank (referência para leitura dos prints) ---------- */
     pbMaps: [

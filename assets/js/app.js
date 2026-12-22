@@ -1885,8 +1885,18 @@
       if (!cur) return;
       var ov = Object.assign({}, S.adminData.members[w.nick] || {});
       ov.points = Math.max(0, Math.round((Number(cur.points) || 0) + w.pts));
-      if (win) ov.wins = Math.max(0, (Number(cur.wins) || 0) + 1);
-      else ov.losses = Math.max(0, (Number(cur.losses) || 0) + 1);
+      if (win) {
+        var newWins = Math.max(0, (Number(cur.wins) || 0) + 1);
+        ov.wins = newWins;
+        // A cada 25 vitórias: 1 giro na roleta entregue automaticamente.
+        if (newWins % 25 === 0) {
+          w.spinBonus = true;
+          if (w.nick === SELF_NICK) S.bonusSpins = Math.round(Number(S.bonusSpins) || 0) + 1;
+          else ov.bonusSpins = Math.round(Number(cur.bonusSpins) || 0) + 1;
+        }
+      } else {
+        ov.losses = Math.max(0, (Number(cur.losses) || 0) + 1);
+      }
       ov.kills = Math.max(0, (Number(cur.kills) || 0) + w.kills);
       ov.deaths = Math.max(0, (Number(cur.deaths) || 0) + w.deaths);
       ov.assists = Math.max(0, (Number(cur.assists) || 0) + w.assists);

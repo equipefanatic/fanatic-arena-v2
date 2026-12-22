@@ -443,7 +443,8 @@
         '<div class="adm-subhead" style="margin-top:0">Pontos por posição no placar da equipe FANATIC (vitória)</div>' +
         posTable +
         '<p class="txt-sm muted" style="margin-top:8px">' + icon('info') + ' O placar é lido de cima para baixo, na ordem original: o 1º da lista FANATIC recebe os pontos da 1ª coluna. Em caso de derrota, cada jogador elegível recebe <strong>' + (mp.lossPoint != null ? mp.lossPoint : 1) + ' ponto</strong>.</p>' +
-        '<p class="txt-sm muted" style="margin-top:6px">' + icon('coins') + ' FANATIC GOLD por partida vencida: o 1º lugar recebe <strong>' + U.fmt(mf.first) + ' FG</strong> e do 2º ao 8º <strong>' + U.fmt(mf.others) + ' FG</strong>; derrota não dá FG. O FG fica disponível para resgate por ' + U.fmt(mf.windowMin) + ' minutos.</p>' +
+        '<p class="txt-sm muted" style="margin-top:6px">' + icon('coins') + ' FANATIC GOLD por partida vencida: <strong>cada jogador do 1º ao 8º recebe ' + U.fmt(mf.others) + ' FG</strong>; derrota não dá FG. O FG fica disponível para resgate por ' + U.fmt(mf.windowMin) + ' minutos.</p>' +
+        '<p class="txt-sm muted" style="margin-top:6px">' + icon('wheel') + ' A cada <strong>25 vitórias</strong> você ganha automaticamente <strong>1 giro</strong> na Roleta de FG.</p>' +
       '</article>';
 
     return head + overview + payoutNote + mid + ranking + scoring;
@@ -1741,7 +1742,7 @@
             fld('FG para o 2º ao 8º (vitória)', '<input class="input" id="mrOthers" name="fgOthers" type="number" min="0" step="0.05" inputmode="decimal" value="' + (mf.others != null ? mf.others : 0.25) + '" required>', { id: 'mrOthers' }) +
             fld('Prazo de resgate do FG (minutos)', '<input class="input" id="mrWindow" name="fgWindow" type="number" min="1" max="1440" step="1" inputmode="numeric" value="' + (mf.windowMin != null ? mf.windowMin : 60) + '" required>', { id: 'mrWindow' }) +
           '</div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>As regras valem para as <strong>próximas</strong> partidas: cada print aprovado guarda uma cópia da tabela usada, preservando o cálculo de partidas antigas. Derrota não dá FG.</span></div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>As regras valem para as <strong>próximas</strong> partidas: cada print aprovado guarda uma cópia da tabela usada, preservando o cálculo de partidas antigas. Derrota não dá FG e a cada <strong>25 vitórias</strong> o jogador recebe 1 giro automaticamente.</span></div>' +
           '<div class="adm-form-actions"><button class="btn btn--primary btn--sm" type="submit">' + icon('check') + 'Salvar regras de partidas</button></div>' +
         '</form>';
 
