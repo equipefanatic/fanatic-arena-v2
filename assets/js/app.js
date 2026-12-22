@@ -281,6 +281,73 @@
       }
     }
 
+    /* 12) Bingo: abertura, andamento e resultado */
+    if (S.bingo) {
+      if (S.bingo.status === 'open') {
+        list.push({
+          id: 'n-bingo-open-' + S.bingo.round, icon: 'bingo', tone: 'gold', priority: 91,
+          title: 'Bingo aberto: escolha sua cartela',
+          text: (S.bingo.edition ? S.bingo.edition.name : 'Bingo') + ' • prêmio ' + (S.bingo.edition && S.bingo.edition.prizeQty != null ? fmt(S.bingo.edition.prizeQty) + ' FG' : 'da edição') + '.',
+          time: 'Agora', route: '#/bingo'
+        });
+      } else if (S.bingo.status === 'running') {
+        list.push({
+          id: 'n-bingo-run-' + S.bingo.round, icon: 'wheel', tone: 'neon', priority: 84,
+          title: 'Bingo em andamento',
+          text: (S.bingo.drawn || []).length + ' bolas sorteadas. Acompanhe e marque sua cartela.',
+          time: 'Ao vivo', route: '#/bingo'
+        });
+      }
+      if (S.bingo.winner) {
+        list.push({
+          id: 'n-bingo-win-' + S.bingo.round + '-' + S.bingo.winner, icon: 'trophy', tone: 'gold', priority: 96,
+          title: S.bingo.winner === u.nick ? 'Você ganhou o Bingo!' : 'Resultado do Bingo',
+          text: 'Ganhador: ' + S.bingo.winner + '.', time: 'Resultado', route: '#/bingo'
+        });
+      }
+    }
+
+    /* 13) FG/giros recebidos de um auxiliar */
+    (S.auxGrants || []).slice(0, 8).forEach(function (g) {
+      if (g.to !== u.nick) return;
+      list.push({
+        id: 'n-aux-' + g.at, icon: 'gift', tone: 'gold', priority: 92,
+        title: 'Você recebeu uma distribuição',
+        text: (g.fg ? fmt(g.fg) + ' FG ' : '') + (g.spins ? fmt(g.spins) + ' giro(s) ' : '') + 'de ' + g.from + '.',
+        time: U.timeAgo(g.at), route: '#/membro'
+      });
+    });
+
+    /* 14) Prêmios recebidos */
+    (S.myPrizes || []).slice(0, 8).forEach(function (p) {
+      list.push({
+        id: 'n-prize-' + p.id, icon: p.type === 'spins' ? 'wheel' : 'gift', tone: 'gold', priority: 89,
+        title: 'Prêmio recebido: ' + p.label, text: p.source + '.', time: U.timeAgo(p.at), route: '#/membro'
+      });
+    });
+
+    /* 15) Sorteios que eu ganhei */
+    Object.keys(S.drawResults || {}).forEach(function (id) {
+      var res = S.drawResults[id];
+      var draw = D.draws.filter(function (d) { return d.id === id; })[0];
+      if (!res || res.winner !== u.nick) return;
+      list.push({
+        id: 'n-draw-win-' + id + '-' + res.at, icon: 'trophy', tone: 'gold', priority: 97,
+        title: 'Você ganhou um sorteio!', text: (draw ? draw.title : 'Sorteio') + ' • ' + (res.prize || ''),
+        time: U.timeAgo(res.at), route: '#/sorteios'
+      });
+    });
+
+    /* 16) Premiação da temporada creditada */
+    if (S.seasonPayout && S.seasonPayout.season === D.season.number && (S.seasonPayout.total || S.seasonPayout.pending)) {
+      list.push({
+        id: 'n-season-payout-' + S.seasonPayout.deadline, icon: 'trophy', tone: 'gold', priority: 94,
+        title: 'Premiação da temporada creditada',
+        text: fmt(S.seasonPayout.total) + ' FG recebidos pela colocação.' + (S.seasonPayout.pending ? ' ' + S.seasonPayout.pending + ' prêmio(s) REET/PB Cash para entrega.' : ''),
+        time: 'Automático', route: '#/temporada'
+      });
+    }
+
     list.sort(function (a, b) { return b.priority - a.priority; });
     return list;
   }
