@@ -10,6 +10,10 @@ module.exports = async function handler(req, res) {
     if (!acc) return fail(res, 401, 'Entre no site para acessar seus dados');
 
     if (req.method === 'GET') {
+      if (/[?&]meta=1/.test(req.url || '')) {
+        const meta = (await sql`select updated_at from player_state where player_id = ${acc.player_id} limit 1`)[0];
+        return send(res, 200, { ok: true, updatedAt: meta ? meta.updated_at : null });
+      }
       const row = (await sql`select data, updated_at from player_state where player_id = ${acc.player_id} limit 1`)[0];
       return send(res, 200, { ok: true, data: row ? row.data : {}, updatedAt: row ? row.updated_at : null });
     }
@@ -24,7 +28,8 @@ module.exports = async function handler(req, res) {
       insert into player_state (player_id, data, updated_at)
       values (${acc.player_id}, ${JSON.stringify(data)}::jsonb, now())
       on conflict (player_id) do update set data = excluded.data, updated_at = now()`;
-    return send(res, 200, { ok: true, bytes: size });
+    const saved = (await sql`select updated_at from player_state where player_id = ${acc.player_id} limit 1`)[0];
+    return send(res, 200, { ok: true, bytes: size, updatedAt: saved ? saved.updated_at : null });
   } catch (err) {
     return fail(res, 500, err.message || 'Erro interno');
   }

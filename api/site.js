@@ -28,6 +28,10 @@ module.exports = async function handler(req, res) {
   try {
     await ensureTable();
     if (req.method === 'GET') {
+      if (/[?&]meta=1/.test(req.url || '')) {
+        const meta = (await sql`select updated_at from site_state where id = 1 limit 1`)[0];
+        return send(res, 200, { ok: true, updatedAt: meta ? meta.updated_at : null });
+      }
       const row = (await sql`select data, updated_at from site_state where id = 1 limit 1`)[0];
       return send(res, 200, { ok: true, data: row ? row.data : {}, updatedAt: row ? row.updated_at : null });
     }

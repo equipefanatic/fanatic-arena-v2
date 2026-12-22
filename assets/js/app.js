@@ -3129,7 +3129,7 @@
 
   /* Campos COMPARTILHADOS do site (todos os visitantes veem o mesmo):
      configuração do ADM, ranking, loja, bingo, sorteios, XP do clã, etc. */
-  var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'drawResults', 'bingo', 'storeSales', 'seasonPayout', 'newPlayers', 'learning'];
+  var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'drawResults', 'bingo', 'storeSales', 'seasonPayout', 'newPlayers', 'learning', 'deadlines'];
 
   function accountKey(nick) {
     return D.nickKey ? D.nickKey(nick) : String(nick == null ? '' : nick).toLowerCase();
@@ -3183,7 +3183,10 @@
       var data = {};
       ACCOUNT_FIELDS.forEach(function (f) { data[f] = S[f]; });
       var sent = hashText(JSON.stringify(data));
-      window.FANATIC_API.putState(data).then(function () { accountSavedHash = sent; }).catch(function () { /* offline: mantém local */ });
+      window.FANATIC_API.putState(data).then(function (r) {
+        accountSavedHash = sent;
+        if (r && r.updatedAt) accountVersion = r.updatedAt;
+      }).catch(function () { /* offline: mantém local */ });
     }, 1500);
   }
 
@@ -3194,6 +3197,7 @@
       var data = out.data || {};
       ACCOUNT_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
       accountSavedHash = accountSnapshotHash();
+      if (out.updatedAt) accountVersion = out.updatedAt;
       save();
       closeModal();
       applyAdminData();
@@ -3246,18 +3250,23 @@
 
   function pollSharedSite() {
     if (!apiEnabled()) return;
-    fetch('/api/site', { credentials: 'same-origin', cache: 'no-store' })
+    fetch('/api/site?meta=1', { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.json(); })
-      .then(function (out) {
-        if (!out || !out.ok || !out.updatedAt) return;
-        if (out.updatedAt === sharedVersion) return;
+      .then(function (meta) {
+        if (!meta || !meta.ok || !meta.updatedAt) return;
+        if (meta.updatedAt === sharedVersion) return;
         // Não sobrescreve alterações locais ainda não salvas.
         if (sharedSavedHash && sharedHashNow() !== sharedSavedHash) return;
         if (isBusyForReload()) return;
-        sharedVersion = out.updatedAt;
-        applySharedSite(out.data || {});
-        applyAdminData();
-        refresh();
+        return fetch('/api/site', { credentials: 'same-origin', cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (out) {
+            if (!out || !out.ok) return;
+            sharedVersion = out.updatedAt || meta.updatedAt;
+            applySharedSite(out.data || {});
+            applyAdminData();
+            refresh();
+          });
       }).catch(function () { });
   }
 
@@ -3293,6 +3302,7 @@
 
   /* ---------- Sincronização periódica da CONTA (saldo, giros, bilhetes...) ---------- */
   var accountSavedHash = null;
+  var accountVersion = null;
 
   function accountSnapshotHash() {
     var data = {};
@@ -3305,18 +3315,25 @@
     if (isBusyForReload()) return;
     // Se há alterações locais ainda não enviadas, não sobrescreve.
     if (accountSavedHash && accountSnapshotHash() !== accountSavedHash) return;
-    fetch('/api/state', { credentials: 'same-origin', cache: 'no-store' })
+    fetch('/api/state?meta=1', { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) {
-        if (!j || !j.data) return;
-        var data = j.data;
-        var server = {};
-        ACCOUNT_FIELDS.forEach(function (f) { server[f] = data[f]; });
-        if (hashText(JSON.stringify(server)) === accountSnapshotHash()) return;
-        ACCOUNT_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
-        accountSavedHash = accountSnapshotHash();
-        applyAdminData();
-        refresh();
+      .then(function (meta) {
+        if (!meta || !meta.ok || !meta.updatedAt) return;
+        if (meta.updatedAt === accountVersion) return;
+        return fetch('/api/state', { credentials: 'same-origin', cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (j) {
+            if (!j || !j.data) return;
+            var data = j.data;
+            var server = {};
+            ACCOUNT_FIELDS.forEach(function (f) { server[f] = data[f]; });
+            accountVersion = j.updatedAt || meta.updatedAt;
+            if (hashText(JSON.stringify(server)) === accountSnapshotHash()) return;
+            ACCOUNT_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
+            accountSavedHash = accountSnapshotHash();
+            applyAdminData();
+            refresh();
+          });
       }).catch(function () { });
   }
 
@@ -6100,6 +6117,7 @@
           var data = out.data || {};
           ACCOUNT_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
           accountSavedHash = accountSnapshotHash();
+          if (out.updatedAt) accountVersion = out.updatedAt;
           save();
           applyAdminData();
           refresh();
@@ -6119,8 +6137,8 @@
         applyAdminData();
         refresh();
       }).catch(function () { });
-      setInterval(pollSharedSite, 15000);
-      setInterval(pollAccountState, 15000);
+      setInterval(pollSharedSite, 5000);
+      setInterval(pollAccountState, 5000);
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) pollSharedSite();
       });
