@@ -118,7 +118,7 @@
     var places = { 1: 'Campeão', 2: 'Vice-campeão', 3: '3º lugar' };
     return '<div class="podium" role="list" aria-label="Pódio da temporada">' + top3.map(function (p) {
       var size = p.rank === 1 ? 68 : (p.rank === 2 ? 54 : 50);
-      return '<div class="podium__spot podium__spot--' + p.rank + '" role="listitem">' +
+      return '<button class="podium__spot podium__spot--' + p.rank + '" role="listitem" type="button" data-action="open-member" data-nick="' + esc(p.nick) + '" title="Ver histórico de ' + esc(p.nick) + '">' +
         '<div class="podium__avatar-wrap">' +
           (p.rank === 1 ? '<span class="podium__crown">' + icon('crown') + '</span>' : '') +
           avatar(p.initials, p.tone || 'green', { size: size, ring: 'gold', photo: p.photo || null }) +
@@ -126,7 +126,7 @@
         '<div class="podium__name" title="' + esc(p.nick) + '">' + esc(p.nick) + '</div>' +
         '<div class="podium__pts">' + fmt(p.points) + ' pts</div>' +
         '<div class="podium__base"><span class="podium__rank">' + p.rank + '</span><span class="podium__place">' + places[p.rank] + '</span></div>' +
-      '</div>';
+      '</button>';
     }).join('') + '</div>';
   }
 
@@ -152,7 +152,7 @@
           '<td><span class="cell-rank' + rankCls + '">' + pos + '</span></td>' +
           '<td><div class="cell-user">' +
             avatar(r.initials, r.tone, { size: 26, photo: r.photo || null }) +
-            '<div class="cell-user__meta"><span class="cell-user__name' + memberNameClass(r) + '">' + esc(r.nick) + '</span><span class="cell-user__tag">' + esc(r.tag) + '</span></div>' +
+            '<div class="cell-user__meta"><button type="button" class="cell-user__name cell-user__namebtn' + memberNameClass(r) + '" data-action="open-member" data-nick="' + esc(r.nick) + '">' + esc(r.nick) + '</button><span class="cell-user__tag">' + esc(r.tag) + '</span></div>' +
           '</div></td>' +
           '<td class="t-right"><strong class="gold-value">' + fmt(r.points) + '</strong></td>' +
           '<td class="t-right hide-sm">' + fmt(r.kills || 0) + '</td>' +
@@ -166,7 +166,7 @@
         '<td><span class="cell-rank' + rankCls + '">' + pos + '</span></td>' +
         '<td><div class="cell-user">' +
           avatar(r.initials, r.tone, { size: compact ? 28 : 30, photo: r.photo || null }) +
-          '<div class="cell-user__meta"><span class="cell-user__name' + memberNameClass(r) + '">' + esc(r.nick) + '</span>' + (compact ? '' : '<span class="cell-user__tag">' + esc(r.tag) + '</span>') + '</div>' +
+          '<div class="cell-user__meta"><button type="button" class="cell-user__name cell-user__namebtn' + memberNameClass(r) + '" data-action="open-member" data-nick="' + esc(r.nick) + '">' + esc(r.nick) + '</button>' + (compact ? '' : '<span class="cell-user__tag">' + esc(r.tag) + '</span>') + '</div>' +
         '</div></td>' +
         (compact ? '' : '<td class="t-right hide-sm">' + fmt(r.matches) + '</td><td class="t-right hide-xs">' + fmt(r.wins) + '</td>') +
         '<td class="t-right"><strong class="gold-value">' + fmt(r.points) + '</strong></td>' +
