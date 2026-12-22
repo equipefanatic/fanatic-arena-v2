@@ -40,5 +40,8 @@ Ordem dos scripts: `icons.js` → `data.js` → `ui.js` → `views.js` → `app.
 
 ## Publicação
 
-1. Envie esta pasta para o Cloudflare Pages (Upload assets) ou qualquer hospedagem estática.
-2. Configure as abas/seções e os dados no **Painel ADM** do domínio publicado.
+- **Hospedagem oficial:** Vercel — `https://arena-fanatic.vercel.app`
+- Repositório: `github.com/equipefanatic/fanatic-arena-v2` (branch `main`)
+- Configuração no Vercel: Framework `Other`, sem build command, output directory na raiz `.`
+- Qualquer push na `main` publica automaticamente no Vercel.
+- Depois de publicar, configure as abas e os dados no **Painel ADM** do domínio.
