@@ -1787,7 +1787,7 @@
         '<article class="card anim-in" style="--i:4">' +
           cardHead('Carteiras dos auxiliares', 'life-buoy', { right: U.badge('Renova a cada 30 dias', 'gold', 'clock') }) +
           '<div class="table-wrap"><table class="table">' +
-            '<thead><tr><th>Auxiliar</th><th class="t-right">FG</th><th class="t-right">Giros</th><th class="hide-sm">Última recarga</th><th class="t-right hide-xs">Distribuído</th></tr></thead>' +
+            '<thead><tr><th>Auxiliar</th><th class="t-right">FG</th><th class="t-right">Giros</th><th class="hide-sm">Última recarga</th><th class="t-right hide-xs">Distribuído</th><th class="t-right">Ação</th></tr></thead>' +
             '<tbody>' + D.members.filter(function (a) { return a.role === 'Auxiliar'; }).map(function (a) {
               var w = (S.auxWallets || {})[a.nick] || { fg: 100, spins: 100, at: Date.now() };
               var grants = (S.auxGrants || []).filter(function (g) { return g.from === a.nick; });
@@ -1799,10 +1799,27 @@
                 '<td class="t-right"><strong>' + U.fmt(w.spins) + '</strong></td>' +
                 '<td class="hide-sm muted txt-sm">' + esc(U.timeAgo(w.at)) + '</td>' +
                 '<td class="t-right hide-xs txt-sm">' + U.fmt(totalFg) + ' FG • ' + U.fmt(totalSpins) + ' giros</td>' +
+                '<td class="t-right"><button class="btn btn--gold btn--sm" type="button" data-action="aux-wallet-add" data-nick="' + esc(a.nick) + '">' + icon('plus') + 'Saldo</button></td>' +
               '</tr>';
             }).join('') + '</tbody>' +
           '</table></div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('shield-check') + '<span>Cada auxiliar recebe 100 FG + 100 giros e mais 100 de cada a cada 30 dias. Todo envio aos membros recrutados aparece em <strong>Logs</strong>.</span></div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('shield-check') + '<span>Cada auxiliar recebe 100 FG + 100 giros e mais 100 de cada a cada 30 dias. Use <strong>Saldo</strong> para creditar a carteira dele. Todo envio aos membros recrutados aparece em <strong>Logs</strong>.</span></div>' +
+        '</article>' +
+        '<article class="card anim-in" style="--i:5">' +
+          cardHead('Premiação para membros', 'gift', { right: U.badge('FG • giros • itens', 'gold', 'gift') }) +
+          '<form id="adminPrizeForm" data-admin-form="prizedist" novalidate>' +
+            '<div class="adm-subhead">Escolha um ou vários membros</div>' +
+            '<div class="bingo-members">' + D.members.map(function (m) {
+              return '<label class="bingo-member"><input type="checkbox" name="target" value="' + esc(m.nick) + '"> <span>' + esc(m.nick) + '</span></label>';
+            }).join('') + '</div>' +
+            '<div class="form-grid" style="margin-top:12px">' +
+              fld('FG por membro', '<input class="input" id="pdFg" name="fg" type="number" min="0" step="0.25" inputmode="decimal" value="0">', { id: 'pdFg' }) +
+              fld('Giros por membro', '<input class="input" id="pdSpins" name="spins" type="number" min="0" step="1" inputmode="numeric" value="0">', { id: 'pdSpins' }) +
+              fld('Outro item (opcional)', '<input class="input" id="pdItem" name="item" type="text" maxlength="60" placeholder="Ex.: REETFPS 1 dia, skin...">', { full: true, id: 'pdItem' }) +
+            '</div>' +
+            '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Os valores são somados ao saldo de cada membro selecionado e ficam registrados no log do ADM.</span></div>' +
+            '<div class="adm-form-actions"><button class="btn btn--gold btn--sm" type="submit">' + icon('gift') + 'Distribuir premiação</button></div>' +
+          '</form>' +
         '</article>';
     } else if (tab === 'players') {
       var players = D.players || [];

@@ -4265,6 +4265,77 @@
     toast('Enviado!', (fg ? fmt(fg) + ' FG ' : '') + (spins ? fmt(spins) + ' giro(s) ' : '') + 'para ' + target + '.', 'gold');
   }
 
+  /* ADM: adicionar saldo à carteira de um auxiliar */
+  function openAuxWalletModal(nick) {
+    if (!requireLogin('gerenciar carteiras')) return;
+    var w = S.auxWallets[nick] || { fg: 0, spins: 0 };
+    openModal({
+      title: 'Adicionar saldo ao auxiliar',
+      eyebrow: 'Painel ADM • ' + esc(nick),
+      icon: 'wallet',
+      body:
+        '<form id="adminAuxWalletForm" data-admin-form="auxwallet" data-nick="' + esc(nick) + '" novalidate>' +
+          '<div class="notice" style="margin-bottom:12px">' + icon('info') + '<span>Carteira atual de <strong>' + esc(nick) + '</strong>: <strong class="gold-value">' + fmt(w.fg) + ' FG</strong> e <strong class="gold-value">' + fmt(w.spins) + ' giros</strong>.</span></div>' +
+          '<div class="form-grid">' +
+            adminField('FG a adicionar', '<input class="input" name="fg" type="number" min="0" step="1" inputmode="numeric" value="100" required>') +
+            adminField('Giros a adicionar', '<input class="input" name="spins" type="number" min="0" step="1" inputmode="numeric" value="100" required>') +
+          '</div>' +
+          adminFormFoot('Adicionar à carteira', 'plus') +
+        '</form>'
+    });
+  }
+
+  function submitAuxWallet(form) {
+    var nick = form.dataset.nick;
+    var fd = new FormData(form);
+    var fg = Math.max(0, Math.round(parseFloat(fd.get('fg')) || 0));
+    var spins = Math.max(0, Math.round(parseFloat(fd.get('spins')) || 0));
+    if (!fg && !spins) { toast('Informe um valor', 'Adicione FG e/ou giros.', 'gold'); return; }
+    var w = S.auxWallets[nick] || (S.auxWallets[nick] = { fg: 0, spins: 0, at: Date.now() });
+    w.fg = Math.max(0, Number(w.fg) || 0) + fg;
+    w.spins = Math.max(0, Number(w.spins) || 0) + spins;
+    adminLog('Carteira do auxiliar ' + nick + ' recebeu +' + fmt(fg) + ' FG e +' + fmt(spins) + ' giros pelo ADM.', 'GOLD', 'gold');
+    save();
+    closeModal();
+    applyAdminData();
+    refresh();
+    toast('Saldo adicionado!', nick + ' agora tem ' + fmt(w.fg) + ' FG e ' + fmt(w.spins) + ' giros.', 'gold');
+  }
+
+  /* ADM: premiar um ou vários membros com FG, giros ou outro item */
+  function submitPrizeDist(form) {
+    var fd = new FormData(form);
+    var nicks = fd.getAll('target').map(String);
+    if (!nicks.length) { toast('Selecione os membros', 'Marque pelo menos um membro.', 'gold'); return; }
+    var fg = Math.max(0, round2(parseFloat(fd.get('fg')) || 0));
+    var spins = Math.max(0, Math.round(parseFloat(fd.get('spins')) || 0));
+    var item = String(fd.get('item') || '').trim().slice(0, 60);
+    if (!fg && !spins && !item) { toast('Informe a premiação', 'Adicione FG, giros ou descreva o item.', 'gold'); return; }
+    nicks.forEach(function (nick) {
+      var m = getMember(nick);
+      if (!m) return;
+      if (nick === SELF_NICK) {
+        S.fg = round2(S.fg + fg);
+        S.bonusSpins = Math.round(Number(S.bonusSpins) || 0) + spins;
+        if (item) {
+          S.myPrizes = S.myPrizes || [];
+          S.myPrizes.unshift({ id: 'pr' + Date.now().toString(36) + Math.floor(Math.random() * 90 + 10), type: 'other', label: item, source: 'Premiação do ADM', delivered: false, at: Date.now() });
+        }
+      } else {
+        var ov = Object.assign({}, S.adminData.members[nick] || {});
+        ov.fg = round2((Number(m.fg) || 0) + fg);
+        ov.bonusSpins = Math.round((Number(m.bonusSpins) || 0) + spins);
+        if (item) ov.prizeNote = item;
+        S.adminData.members[nick] = ov;
+      }
+    });
+    adminLog('Premiação do ADM: ' + (fg ? fmt(fg) + ' FG ' : '') + (spins ? fmt(spins) + ' giros ' : '') + (item ? '[' + item + '] ' : '') + 'para ' + nicks.join(', ') + '.', 'GOLD', 'gold');
+    save();
+    applyAdminData();
+    refresh();
+    toast('Premiação distribuída!', nicks.length + ' membro(s) receberam ' + (fg ? fmt(fg) + ' FG ' : '') + (spins ? fmt(spins) + ' giros ' : '') + (item || '') + '.', 'gold');
+  }
+
   /* ==========================================================================
      AÇÕES — AUXILIAR
      ========================================================================== */
@@ -5366,6 +5437,8 @@
       case 'register': submitRegister(form); return;
       case 'recover': submitRecover(form); return;
       case 'auxsend': submitAuxSend(form); return;
+      case 'auxwallet': submitAuxWallet(form); return;
+      case 'prizedist': submitPrizeDist(form); return;
       case 'bingo': submitAdminBingo(form); return;
       default: return;
     }
@@ -5650,6 +5723,7 @@
       }
       case 'open-report': openReport(el.dataset.id); return;
       case 'aux-send': openAuxSendModal(el.dataset.nick); return;
+      case 'aux-wallet-add': openAuxWalletModal(el.dataset.nick); return;
       case 'warn-report': resolveReport(el.dataset.id, 'warn'); return;
       case 'archive-report': resolveReport(el.dataset.id, 'archive'); return;
       case 'adm-tab':
