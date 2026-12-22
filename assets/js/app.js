@@ -326,6 +326,33 @@
       });
     });
 
+    /* 14b) Movimentações recentes (roleta, Loja, bônus, conquistas...) */
+    var LEDGER_META = {
+      bonus: { icon: 'gift', route: '#/inicio', title: 'Bônus diário' },
+      roleta: { icon: 'wheel', route: '#/roleta', title: 'Roleta de FG' },
+      loja: { icon: 'bag', route: '#/loja', title: 'Loja FANATIC' },
+      conquista: { icon: 'medal', route: '#/premiacoes', title: 'Conquista' },
+      sorteio: { icon: 'ticket', route: '#/sorteios', title: 'Sorteio' },
+      sistema: { icon: 'sparkles', route: '#/membro', title: 'Sistema' },
+      admin: { icon: 'settings', route: '#/adm', title: 'Ajuste do ADM' }
+    };
+    (S.ledger || []).slice(0, 10).forEach(function (t, i) {
+      var meta = LEDGER_META[t.type] || LEDGER_META.sistema;
+      var amount = Number(t.amount) || 0;
+      list.push({
+        id: 'n-ledger-' + t.at + '-' + amount + '-' + String(t.label || '').length,
+        icon: meta.icon,
+        tone: amount > 0 ? 'gold' : 'neon',
+        priority: 76 - i,
+        at: t.at,
+        kind: 'event',
+        title: meta.title + (amount > 0 ? ' • +' + fmt(amount) + ' FG' : (amount < 0 ? ' • -' + fmt(Math.abs(amount)) + ' FG' : '')),
+        text: t.label,
+        time: U.timeAgo(t.at),
+        route: meta.route
+      });
+    });
+
     /* 15) Sorteios que eu ganhei */
     Object.keys(S.drawResults || {}).forEach(function (id) {
       var res = S.drawResults[id];
