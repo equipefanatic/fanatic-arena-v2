@@ -11,9 +11,22 @@ function canManage(acc) {
   return String(acc.nick || '').normalize('NFKC').trim().toLowerCase() === master;
 }
 
+let tableEnsured = false;
+async function ensureTable() {
+  if (tableEnsured) return;
+  try {
+    await sql`select 1 from site_state limit 1`;
+  } catch (err) {
+    await sql`create table if not exists site_state (id integer primary key default 1, data jsonb not null default '{}'::jsonb, updated_at timestamptz not null default now())`;
+    await sql`insert into site_state (id, data) values (1, '{}'::jsonb) on conflict (id) do nothing`;
+  }
+  tableEnsured = true;
+}
+
 module.exports = async function handler(req, res) {
   if (!allowMethods(req, res, ['GET', 'PUT'])) return;
   try {
+    await ensureTable();
     if (req.method === 'GET') {
       const row = (await sql`select data, updated_at from site_state where id = 1 limit 1`)[0];
       return send(res, 200, { ok: true, data: row ? row.data : {}, updatedAt: row ? row.updated_at : null });
