@@ -781,6 +781,7 @@
     var m = (location.hash || '').match(/^#\/([a-z]+)/);
     if (!m || ROUTES.indexOf(m[1]) === -1) return 'inicio';
     if (MASTER_ROUTES.indexOf(m[1]) !== -1 && !isMaster()) return 'inicio';
+    if ((MASTER_ROUTES.indexOf(m[1]) !== -1 || m[1] === 'membro') && !isLoggedIn()) return 'inicio';
     if (m[1] === 'brasileirao' && D.sections && D.sections.brasileirao === false) return 'inicio';
     return m[1];
   }
@@ -790,7 +791,8 @@
     var legacy = /^#\/partidas(\/|$|[?#])/.test(location.hash || '');
     var m = (location.hash || '').match(/^#\/([a-z]+)/);
     var blocked = m && MASTER_ROUTES.indexOf(m[1]) !== -1 && !isMaster();
-    if (legacy || blocked) {
+    var needsLogin = m && (MASTER_ROUTES.indexOf(m[1]) !== -1 || m[1] === 'membro') && !isLoggedIn();
+    if (legacy || blocked || needsLogin) {
       try { history.replaceState(null, '', '#/inicio'); } catch (err) { location.hash = '#/inicio'; }
     }
   }
@@ -818,6 +820,7 @@
 
     document.getElementById('notifBtn').innerHTML = icon('bell') + (unread ? '<span class="icon-btn__count" aria-hidden="true">' + unread + '</span>' : '');
     document.getElementById('notifBtn').setAttribute('aria-label', unread ? 'Notificações (' + unread + ' não lidas)' : 'Notificações');
+    document.getElementById('notifBtn').hidden = !logged;
 
     document.getElementById('userBtn').innerHTML = logged
       ? U.avatar(u.initials, 'gold', { size: 36, status: true, photo: u.photo || null }) +
@@ -860,10 +863,10 @@
           (logged && S.session.nick !== u.nick ? '<div class="dropdown__user-mail truncate" style="color:var(--c-gold-light)">Sessão: ' + esc(S.session.nick) + '</div>' : '') +
         '</div></div>' +
       '<div class="dropdown__sep"></div>' +
-      '<a class="dropdown__item" href="#/membro" role="menuitem">' + icon('user') + 'Área do Membro<small>Perfil</small></a>' +
-      '<a class="dropdown__item dropdown__item--gold" href="#/premiacoes" role="menuitem">' + icon('medal') + 'Premiações<small>' + unlocked + '/' + D.achievements.length + '</small></a>' +
-      '<a class="dropdown__item" href="#/loja" role="menuitem">' + icon('bag') + 'Loja<small>FG ' + fmt(S.fg) + '</small></a>' +
-      (isMaster() ? '<a class="dropdown__item" href="#/adm" role="menuitem">' + icon('settings') + 'Painel ADM<small>Admin</small></a>' : '') +
+      (logged ? '<a class="dropdown__item" href="#/membro" role="menuitem">' + icon('user') + 'Área do Membro<small>Perfil</small></a>' : '') +
+      (logged ? '<a class="dropdown__item dropdown__item--gold" href="#/premiacoes" role="menuitem">' + icon('medal') + 'Premiações<small>' + unlocked + '/' + D.achievements.length + '</small></a>' : '') +
+      '<a class="dropdown__item" href="#/loja" role="menuitem">' + icon('bag') + 'Loja<small>' + (logged ? 'FG ' + fmt(S.fg) : 'Itens e pacotes') + '</small></a>' +
+      (isMaster() && logged ? '<a class="dropdown__item" href="#/adm" role="menuitem">' + icon('settings') + 'Painel ADM<small>Admin</small></a>' : '') +
       '<div class="dropdown__sep"></div>' +
       '<button class="dropdown__item" type="button" role="menuitem" data-action="reset-demo">' + icon('rotate-ccw') + 'Reiniciar dados da demo</button>' +
       (isLoggedIn()
@@ -876,6 +879,7 @@
      ========================================================================== */
   function renderLeft() {
     var u = getUser();
+    var logged = isLoggedIn();
     var claimedToday = U.isSameDay(S.lastBonusDate, Date.now());
     var claimedSpinToday = U.isSameDay(S.lastSpinBonusDate, Date.now());
     var bonus = H.bonusAmount(S);
@@ -888,7 +892,7 @@
     var openAux = D.auxTickets.filter(function (t) { return (S.auxTickets[t.id] || t.status) !== 'done'; }).length;
 
     var navBlock = '';
-    if (isMaster()) {
+    if (isMaster() && logged) {
       var nav = D.sideNav.map(function (n) {
         var active = route === n.id;
         var extra = n.id === 'adm' ? '<span class="side-link__tag">ADM</span>' : (n.id === 'auxiliar' ? '<span class="side-link__count">' + openAux + '</span>' : '');
@@ -920,39 +924,45 @@
 
       navBlock +
 
-      '<section class="card bonus-card" aria-label="Bônus diário">' +
-        '<div class="bonus-card__head">' +
-          '<span class="bonus-card__title">' + icon('gift') + 'Bônus Diário</span>' +
-          U.badge('Dia ' + bonusDay + '/7', 'gold') +
-        '</div>' +
-        '<div class="bonus-card__value"><strong>+' + fmt(bonus) + '</strong><span>FG</span></div>' +
-        '<div class="bonus-card__streak" aria-hidden="true">' + pips + '</div>' +
-        '<p class="bonus-card__hint">' + (claimedToday ? 'Bônus de hoje já resgatado. Volte amanhã para manter a sequência.' : 'Resgate seu bônus diário e mantenha a sequência de ' + S.bonusStreak + ' dias.') + '</p>' +
-        (claimedToday
-          ? '<button class="btn btn--secondary btn--sm btn--block" type="button" disabled>' + icon('check') + 'Resgatado hoje</button>'
-          : '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="claim-bonus">' + icon('gift') + 'Resgatar bônus</button>') +
-      '</section>' +
+      (logged
+        ? '<section class="card bonus-card" aria-label="Bônus diário">' +
+            '<div class="bonus-card__head">' +
+              '<span class="bonus-card__title">' + icon('gift') + 'Bônus Diário</span>' +
+              U.badge('Dia ' + bonusDay + '/7', 'gold') +
+            '</div>' +
+            '<div class="bonus-card__value"><strong>+' + fmt(bonus) + '</strong><span>FG</span></div>' +
+            '<div class="bonus-card__streak" aria-hidden="true">' + pips + '</div>' +
+            '<p class="bonus-card__hint">' + (claimedToday ? 'Bônus de hoje já resgatado. Volte amanhã para manter a sequência.' : 'Resgate seu bônus diário e mantenha a sequência de ' + S.bonusStreak + ' dias.') + '</p>' +
+            (claimedToday
+              ? '<button class="btn btn--secondary btn--sm btn--block" type="button" disabled>' + icon('check') + 'Resgatado hoje</button>'
+              : '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="claim-bonus">' + icon('gift') + 'Resgatar bônus</button>') +
+          '</section>' +
 
-      '<section class="card bonus-card" aria-label="Bônus diário de giro">' +
-        '<div class="bonus-card__head">' +
-          '<span class="bonus-card__title">' + icon('wheel') + 'Bônus Diário de Giro</span>' +
-          U.badge(claimedSpinToday ? 'Resgatado' : 'Disponível', claimedSpinToday ? 'muted' : 'gold') +
-        '</div>' +
-        '<div class="bonus-card__value"><strong>+1</strong><span>GIRO</span></div>' +
-        '<p class="bonus-card__hint">' + (claimedSpinToday ? 'Giro de hoje já resgatado. Volte amanhã para ganhar outro.' : 'Resgate 1 giro bônus por dia para usar na Roleta de FG.') + '</p>' +
-        (claimedSpinToday
-          ? '<button class="btn btn--secondary btn--sm btn--block" type="button" disabled>' + icon('check') + 'Resgatado hoje</button>'
-          : '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="claim-spin-bonus">' + icon('wheel') + 'Resgatar 1 giro</button>') +
-      '</section>' +
+          '<section class="card bonus-card" aria-label="Bônus diário de giro">' +
+            '<div class="bonus-card__head">' +
+              '<span class="bonus-card__title">' + icon('wheel') + 'Bônus Diário de Giro</span>' +
+              U.badge(claimedSpinToday ? 'Resgatado' : 'Disponível', claimedSpinToday ? 'muted' : 'gold') +
+            '</div>' +
+            '<div class="bonus-card__value"><strong>+1</strong><span>GIRO</span></div>' +
+            '<p class="bonus-card__hint">' + (claimedSpinToday ? 'Giro de hoje já resgatado. Volte amanhã para ganhar outro.' : 'Resgate 1 giro bônus por dia para usar na Roleta de FG.') + '</p>' +
+            (claimedSpinToday
+              ? '<button class="btn btn--secondary btn--sm btn--block" type="button" disabled>' + icon('check') + 'Resgatado hoje</button>'
+              : '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="claim-spin-bonus">' + icon('wheel') + 'Resgatar 1 giro</button>') +
+          '</section>' +
 
-      '<section class="card side-card balance-card" aria-label="Meu saldo">' +
-        '<div class="balance-card__label">' + icon('wallet') + 'Meu Saldo</div>' +
-        '<div class="balance-card__fg">' + fmt(S.fg) + U.fgMark() + '</div>' +
-        '<div class="balance-card__actions">' +
-          '<a class="btn btn--primary btn--sm" href="#/loja">' + icon('bag') + 'Ir para a Loja</a>' +
-          '<a class="btn btn--secondary btn--sm btn--icon" href="#/membro" aria-label="Ver extrato de FG" title="Ver extrato de FG">' + icon('file-text') + '</a>' +
-        '</div>' +
-      '</section>' +
+          '<section class="card side-card balance-card" aria-label="Meu saldo">' +
+            '<div class="balance-card__label">' + icon('wallet') + 'Meu Saldo</div>' +
+            '<div class="balance-card__fg">' + fmt(S.fg) + U.fgMark() + '</div>' +
+            '<div class="balance-card__actions">' +
+              '<a class="btn btn--primary btn--sm" href="#/loja">' + icon('bag') + 'Ir para a Loja</a>' +
+              '<a class="btn btn--secondary btn--sm btn--icon" href="#/membro" aria-label="Ver extrato de FG" title="Ver extrato de FG">' + icon('file-text') + '</a>' +
+            '</div>' +
+          '</section>'
+        : '<section class="card side-card" style="text-align:center" aria-label="Entrar no site">' +
+            '<span class="shortcut__icon shortcut__icon--gold" style="margin:0 auto 10px">' + icon('user') + '</span>' +
+            '<p class="txt-sm muted" style="margin-bottom:10px">Entre no site para ver saldo, bônus, notificações e as áreas de membro, auxiliar e ADM.</p>' +
+            '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="login-required" data-feature="entrar no site">' + icon('user') + 'Entrar ou criar conta</button>' +
+          '</section>') +
 
       '<section class="card side-card" aria-label="Parceiros oficiais">' +
         '<div class="card__head" style="margin-bottom:10px"><h2 class="card__title" style="font-size:13px">' + icon('shield-check') + '<span>Parceiros Oficiais</span></h2></div>' +
@@ -967,6 +977,7 @@
      LAYOUT COMPARTILHADO — SIDEBAR DIREITA
      ========================================================================== */
   function renderRight() {
+    var logged = isLoggedIn();
     var active = H.goldActive(S);
     var pointsOn = H.pointsActive(S);
     var unread = unreadNotifications();
@@ -1066,7 +1077,7 @@
         '<div class="goal-card__foot"><span>' + fmt(clanState.xp) + ' XP' + (clanLv.next != null ? ' • faltam ' + fmt(clanLv.toNext) : '') + '</span><span>' + (clanState.rank ? 'TOP ' + clanState.rank : icon('rocket')) + '</span></div>' +
       '</section>';
 
-    document.getElementById('rightSidebar').innerHTML = goalCard + notifs + ev + doubleCard + pointsCard;
+    document.getElementById('rightSidebar').innerHTML = goalCard + (logged ? notifs : '') + ev + (logged ? doubleCard + pointsCard : '');
   }
 
   function fmtRemaining(ms) {
