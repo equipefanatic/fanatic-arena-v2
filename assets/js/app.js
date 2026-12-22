@@ -2554,9 +2554,20 @@
       rec.status = 'pending';
       rec.statusNote = analysis.issues[0] || 'Leitura inconclusiva • conferência do ADM';
     } else {
-      // Aprovação só pelo ADM: o ranking e a conta são compartilhados.
-      rec.status = 'pending';
-      rec.statusNote = 'Leitura completa • aguarda aprovação do ADM';
+      applyPrintAwards(rec);
+      if (!(rec.awards || []).length) {
+        rec.status = 'pending';
+        rec.statusNote = 'Nenhum jogador FANATIC reconhecido • aguarda o ADM';
+      } else {
+        rec.status = 'approved';
+        rec.statusNote = 'Aprovada automaticamente';
+        rec.autoPending = true;
+        S.learning = S.learning || { nickAliases: {} };
+        (analysis.players || []).forEach(function (p) {
+          if (p.readNick && p.matchedNick && p.readNick !== p.matchedNick) S.learning.nickAliases[p.readNick] = p.matchedNick;
+        });
+        autoCreditOwnPrints();
+      }
     }
     save();
     applyAdminData();
@@ -3354,13 +3365,14 @@
             if (!out || !out.ok) return;
             sharedVersion = out.updatedAt || meta.updatedAt;
             applySharedSite(out.data || {});
+            if (autoCreditOwnPrints()) save();
             applyAdminData();
             refresh();
           });
       }).catch(function () { });
   }
 
-  function saveSharedSite() {
+  function saveSharedSite(attempt) {
     if (!apiEnabled() || !isLoggedIn()) return;
     if (sharedSaveTimer) clearTimeout(sharedSaveTimer);
     sharedSaveTimer = setTimeout(function () {
@@ -3371,16 +3383,73 @@
         method: 'PUT',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: data })
+        body: JSON.stringify({ data: data, baseVersion: sharedVersion })
       }).then(function (r) {
         return r.json().then(function (j) { return { status: r.status, j: j }; });
       }).then(function (r) {
         if (r.status === 200 && r.j && r.j.ok) {
           sharedSavedHash = sent;
           if (r.j.updatedAt) sharedVersion = r.j.updatedAt;
+          (S.matchPrints || []).forEach(function (p) { if (p.autoPending) delete p.autoPending; });
+        } else if (r.status === 409) {
+          resolveAutoConflict(attempt || 0);
         }
       }).catch(function () { });
     }, 1800);
+  }
+
+  /* Outro membro salvou antes: recarrega o estado e reaplica a(s) partida(s) sobre ele. */
+  function resolveAutoConflict(attempt) {
+    var keep = (S.matchPrints || []).filter(function (p) { return p.autoPending; })
+      .map(function (p) { return JSON.parse(JSON.stringify(p)); });
+    if (!keep.length || attempt >= 3) return;
+    fetch('/api/site', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (out) {
+        if (!out || !out.ok) return;
+        sharedVersion = out.updatedAt || null;
+        applySharedSite(out.data || {});
+        keep.forEach(function (k) {
+          var list = S.matchPrints || (S.matchPrints = []);
+          var idx = -1;
+          list.forEach(function (p, i) { if (p.id === k.id) idx = i; });
+          if (idx !== -1) {
+            if (list[idx].status === 'approved') return;
+            list.splice(idx, 1);
+          }
+          applyPrintAwards(k);
+          k.status = 'approved';
+          k.statusNote = 'Aprovada automaticamente';
+          k.autoPending = true;
+          list.unshift(k);
+        });
+        autoCreditOwnPrints();
+        applyAdminData();
+        refresh();
+        saveSharedSite(attempt + 1);
+      }).catch(function () { });
+  }
+
+  /* FG e giros das partidas aprovadas caem sozinhos na conta do dono do print. */
+  function autoCreditOwnPrints() {
+    if (!isLoggedIn()) return false;
+    var changed = false;
+    (S.matchPrints || []).forEach(function (m) {
+      if ((m.owner || '') !== SELF_NICK || m.status !== 'approved' || m.fgClaimed) return;
+      if (!(m.fgAmount > 0) && !(m.spinsOwed > 0)) { m.fgClaimed = true; changed = true; return; }
+      if (m.fgAmount > 0) {
+        S.fg = round2(S.fg + m.fgAmount);
+        addLedger('sistema', 'FG de partida aprovada (print)', m.fgAmount, 'fg');
+      }
+      if (m.spinsOwed > 0) {
+        S.bonusSpins = (Number(S.bonusSpins) || 0) + m.spinsOwed;
+        m.spinsOwed = 0;
+      }
+      m.fgClaimed = true;
+      m.fgClaimedAt = Date.now();
+      changed = true;
+    });
+    return changed;
   }
 
   function maybeSaveShared() {

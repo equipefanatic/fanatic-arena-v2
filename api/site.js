@@ -13,9 +13,32 @@ function canManage(acc) {
 
 /* Membro só mexe nos próprios envios de print. Não pode aprovar, nem alterar
    pontos/FG, nem apagar prints de outros; o ADM continua decidindo o status. */
-function mergeMemberPrints(serverList, incoming, nick) {
-  const me = String(nick || '').normalize('NFKC').trim().toLowerCase();
-  const ownerOf = function (p) { return String((p && p.owner) || '').normalize('NFKC').trim().toLowerCase(); };
+function normNick(v) { return String(v || '').normalize('NFKC').trim().toLowerCase(); }
+
+/* Só aprova sozinho print com leitura completa, placar válido, sem duplicidade. */
+function validAutoPrint(p, serverPrints) {
+  const awards = Array.isArray(p.awards) ? p.awards : [];
+  if (!awards.length || awards.length > 8) return false;
+  const numOk = function (v) { return typeof v === 'number' && isFinite(v) && v >= 0 && v <= 500; };
+  if (!awards.every(function (a) {
+    return a && typeof a.nick === 'string' && a.nick.length > 0 && a.nick.length <= 60 &&
+      numOk(a.pts) && numOk(a.kills) && numOk(a.deaths) && numOk(a.assists) && numOk(a.fg);
+  })) return false;
+  if (!numOk(Number(p.fgAmount || 0))) return false;
+  const f = p.analysis && p.analysis.fields;
+  if (!f || (f.result !== 'win' && f.result !== 'loss')) return false;
+  const sig = p.analysis && p.analysis.signature;
+  const dup = serverPrints.some(function (q) {
+    if (!q || q.id === p.id || q.status === 'rejected') return false;
+    if (p.imageSig && q.imageSig === p.imageSig) return true;
+    return !!(sig && q.analysis && q.analysis.signature === sig);
+  });
+  return !dup;
+}
+
+function mergeMemberPrints(serverList, incoming, nick, autoIds) {
+  const me = normNick(nick);
+  const ownerOf = function (p) { return normNick(p && p.owner); };
   const base = Array.isArray(serverList) ? serverList : [];
   const out = base.filter(function (p) { return ownerOf(p) !== me; });
   const mine = {};
@@ -35,6 +58,17 @@ function mergeMemberPrints(serverList, incoming, nick) {
       return;
     }
     const safe = Object.assign({}, p, { owner: nick });
+    if ((autoIds || []).indexOf(p.id) !== -1) {
+      safe.status = 'approved';
+      safe.approvedAt = Date.now();
+      safe.statusNote = 'Aprovada automaticamente';
+      safe.spinsOwed = Math.max(0, Math.min(5, Math.round(Number(p.spinsOwed) || 0)));
+      safe.fgAmount = Math.max(0, Number(p.fgAmount) || 0);
+      safe.fgClaimed = false; safe.fgCredited = false; safe.fgClaimedAt = null;
+      delete safe.review;
+      out.push(safe);
+      return;
+    }
     if (ALLOWED.indexOf(safe.status) === -1) safe.status = 'pending';
     if (safe.status === 'rejected' && !safe.rejectNote) safe.rejectNote = 'Recusada';
     delete safe.awards; delete safe.review; delete safe.spinsOwed;
@@ -88,19 +122,56 @@ module.exports = async function handler(req, res) {
     let data = body && body.data;
     if (!data || typeof data !== 'object' || Array.isArray(data)) return fail(res, 400, 'Dados inválidos');
 
+    let autoBase = null;
     if (!canManage(acc)) {
       // Membros comuns só podem alterar o andamento dos jogos, não a configuração.
-      const row = (await sql`select data from site_state where id = 1 limit 1`)[0];
+      const row = (await sql`select data, updated_at from site_state where id = 1 limit 1`)[0];
       const current = (row && row.data) || {};
       const MEMBER_WRITABLE = ['bingo', 'drawResults', 'learning'];
       const next = Object.assign({}, current);
       MEMBER_WRITABLE.forEach(function (k) { if (data[k] !== undefined) next[k] = data[k]; });
-      if (Array.isArray(data.matchPrints)) next.matchPrints = mergeMemberPrints(current.matchPrints, data.matchPrints, acc.nick);
+      const me = normNick(acc.nick);
+      const serverPrints = Array.isArray(current.matchPrints) ? current.matchPrints : [];
+      const incomingPrints = Array.isArray(data.matchPrints) ? data.matchPrints : [];
+      const newApproved = incomingPrints.filter(function (p) {
+        return p && p.status === 'approved' && normNick(p.owner) === me &&
+          !serverPrints.some(function (q) { return q && q.id === p.id && q.status === 'approved'; });
+      });
+      let autoIds = [];
+      if (newApproved.length) {
+        const sameVersion = !!(row && body.baseVersion && new Date(body.baseVersion).getTime() === new Date(row.updated_at).getTime());
+        if (!sameVersion) return fail(res, 409, 'Dados desatualizados: atualize a página');
+        const valid = newApproved.filter(function (p) { return validAutoPrint(p, serverPrints); });
+        autoIds = valid.map(function (p) { return p.id; });
+        if (valid.length) {
+          // Só os jogadores das partidas aprovadas recebem a nova estatística.
+          const nicks = {};
+          valid.forEach(function (p) { (p.awards || []).forEach(function (a) { nicks[a.nick] = true; }); });
+          const incoming = (data.adminData && data.adminData.members) || {};
+          const adm = Object.assign({}, current.adminData || {});
+          const members = Object.assign({}, adm.members || {});
+          Object.keys(nicks).forEach(function (n) {
+            if (incoming[n] && typeof incoming[n] === 'object') members[n] = incoming[n];
+          });
+          adm.members = members;
+          next.adminData = adm;
+          autoBase = row;
+        }
+      }
+      next.matchPrints = mergeMemberPrints(current.matchPrints, incomingPrints, acc.nick, autoIds);
       data = next;
     }
 
     const size = JSON.stringify(data).length;
     if (size > 4000000) return fail(res, 413, 'Dados grandes demais');
+
+    if (autoBase) {
+      const upd = (await sql`
+        update site_state set data = ${JSON.stringify(data)}::jsonb, updated_at = now()
+        where id = 1 and updated_at = ${autoBase.updated_at} returning updated_at`)[0];
+      if (!upd) return fail(res, 409, 'Dados desatualizados: atualize a página');
+      return send(res, 200, { ok: true, bytes: size, updatedAt: upd.updated_at });
+    }
 
     const saved = (await sql`
       insert into site_state (id, data, updated_at) values (1, ${JSON.stringify(data)}::jsonb, now())
