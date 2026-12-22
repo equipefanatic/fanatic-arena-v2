@@ -1702,3 +1702,20 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
 .rank-move--down { color:#ff7b7b; background:rgba(255,123,123,.10); border-color:rgba(255,123,123,.22); }
 .rank-move--same { color:#f2c94c; background:rgba(242,201,76,.10); border-color:rgba(242,201,76,.22); }
 .podium__base .rank-move { margin: 0 2px; width:16px; height:16px; }
+
+/* Histórico compacto */
+.mh-matches { gap:6px; }
+.mh-match { padding:10px 12px; border-radius:10px; }
+.mh-match__top { gap:8px; }
+.mh-match__title { font-size:14px; }
+.mh-match__meta { font-size:10px; margin-top:2px; }
+.mh-result { padding:4px 8px; font-size:10px; }
+.mh-match__bottom { margin-top:8px; gap:8px; }
+.mh-reward { min-width:62px; padding:6px 8px; border-radius:8px; }
+.mh-reward small { font-size:9px; margin-bottom:1px; }
+.mh-reward strong { font-size:14px; }
+.mh-boost { margin-top:8px; padding:7px 9px; gap:8px; }
+.mh-boost__icon { width:20px; height:20px; font-size:12px; }
+.mh-boost__text strong { font-size:11px; }
+.mh-boost__text small { font-size:9px; }
+.mh-match .btn--sm { padding:6px 10px; font-size:11px; }

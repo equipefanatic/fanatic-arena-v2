@@ -3101,6 +3101,35 @@
   /* ---------- Revisão do ADM ---------- */
   /* Exclui um envio do histórico. Depois disso a mesma foto pode ser
      enviada de novo (a assinatura local e a do banco são liberadas). */
+  function revertPrintAwards(m) {
+    if (!m || !m.awards || !m.awards.length) return;
+    var win = m.analysis && m.analysis.fields && m.analysis.fields.result === 'win';
+    (m.awards || []).forEach(function (w) {
+      var cur = getMember(w.nick);
+      if (!cur) return;
+      var ov = Object.assign({}, S.adminData.members[w.nick] || {});
+      ov.points = Math.max(0, Math.round((Number(cur.points) || 0) - (Number(w.pts) || 0)));
+      if (win) ov.wins = Math.max(0, (Number(cur.wins) || 0) - 1);
+      else ov.losses = Math.max(0, (Number(cur.losses) || 0) - 1);
+      ov.kills = Math.max(0, (Number(cur.kills) || 0) - (Number(w.kills) || 0));
+      ov.deaths = Math.max(0, (Number(cur.deaths) || 0) - (Number(w.deaths) || 0));
+      ov.assists = Math.max(0, (Number(cur.assists) || 0) - (Number(w.assists) || 0));
+      S.adminData.members[w.nick] = ov;
+    });
+    var mineFg = 0;
+    (m.awards || []).forEach(function (w) { if (w.nick === SELF_NICK) mineFg += (Number(w.fg) || 0); });
+    if (m.credited && m.credited[SELF_NICK] && mineFg > 0) {
+      S.fg = Math.max(0, round2(S.fg - mineFg));
+      addLedger('sistema', 'Estorno do FG da partida excluída/desfeita', -mineFg, 'fg');
+    }
+    m.credited = {};
+    m.awards = [];
+    m.awarded = false;
+    m.fgAmount = 0;
+    m.fgClaimed = false;
+    m.fgCredited = false;
+  }
+
   function deletePrintRecord(id) {
     var m = findPrint(id);
     if (!m) return;
@@ -3113,6 +3142,7 @@
       body: '<p>O print sai do histórico' + (m.status === 'approved' ? ' (os pontos e o FG já creditados <strong>não</strong> são removidos automaticamente — use "Desfazer" antes se quiser estornar)' : '') + '.</p>' +
         '<p class="txt-sm muted">Depois disso a mesma foto pode ser enviada novamente.</p>',
       onConfirm: function () {
+        if (m.status === 'approved') revertPrintAwards(m);
         if (m.serverSig && apiEnabled()) window.FANATIC_API.forgetPrint(m.serverSig).catch(function () { });
         pqDelete(id);
         unmarkLocalPrint(id);
