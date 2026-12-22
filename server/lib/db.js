@@ -7,7 +7,17 @@ const { Pool } = require('pg');
 let pool = null;
 
 function connectionString() {
-  return process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_PRISMA_URL || process.env.POSTGRES_URL_NON_POOLING;
+  const direct = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_PRISMA_URL ||
+    process.env.POSTGRES_URL_NON_POOLING || process.env.SUPABASE_DB_URL;
+  if (direct) return direct;
+  // Integrações às vezes injetam as partes separadas.
+  const host = process.env.POSTGRES_HOST;
+  const user = process.env.POSTGRES_USER;
+  const name = process.env.POSTGRES_DATABASE;
+  if (host && user && name) {
+    return 'postgres://' + encodeURIComponent(user) + ':' + encodeURIComponent(process.env.POSTGRES_PASSWORD || '') + '@' + host + ':5432/' + name;
+  }
+  return null;
 }
 
 function getPool() {
