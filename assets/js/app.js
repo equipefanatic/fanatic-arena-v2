@@ -773,6 +773,7 @@
       rankingSort: 'points',
       rankingPeriod: 'season',
       rankingFull: false,
+      admPrintPage: 0,
       session: null,
       accounts: {},
       profiles: {},
@@ -2452,6 +2453,7 @@
     if (srv && srv.fields) {
       try { analysis = buildServerAnalysis(srv.fields); if (analysis && srv.source) analysis.source = srv.source; } catch (errIa) { analysis = null; }
     }
+    if (srv && srv.sig) rec.serverSig = srv.sig;
     if (!analysis) analysis = makePrintAnalysis(rec);
     rec.analysis = analysis;
     rec.progress = 100;
@@ -2587,6 +2589,30 @@
   }
 
   /* ---------- Revisão do ADM ---------- */
+  /* Exclui um envio do histórico. Depois disso a mesma foto pode ser
+     enviada de novo (a assinatura local e a do banco são liberadas). */
+  function deletePrintRecord(id) {
+    var m = findPrint(id);
+    if (!m) return;
+    confirmModal({
+      title: 'Excluir este envio?',
+      eyebrow: 'Painel ADM • ' + String(m.id).toUpperCase(),
+      icon: 'trash',
+      tone: 'gold',
+      confirmLabel: 'Excluir print',
+      body: '<p>O print sai do histórico' + (m.status === 'approved' ? ' (os pontos e o FG já creditados <strong>não</strong> são removidos automaticamente — use "Desfazer" antes se quiser estornar)' : '') + '.</p>' +
+        '<p class="txt-sm muted">Depois disso a mesma foto pode ser enviada novamente.</p>',
+      onConfirm: function () {
+        if (m.serverSig && apiEnabled()) window.FANATIC_API.forgetPrint(m.serverSig).catch(function () { });
+        S.matchPrints = (S.matchPrints || []).filter(function (x) { return x.id !== id; });
+        save();
+        applyAdminData();
+        refresh();
+        toast('Print excluído', 'A foto pode ser enviada novamente.', 'muted');
+      }
+    });
+  }
+
   function openPrintReviewModal(id) {
     var m = findPrint(id);
     if (!m) return;
@@ -5444,6 +5470,11 @@
         return;
       case 'open-print-upload': openPrintUploadModal(); return;
       case 'review-print': openPrintReviewModal(el.dataset.id); return;
+      case 'delete-print': deletePrintRecord(el.dataset.id); return;
+      case 'adm-print-page':
+        S.admPrintPage = Math.max(0, parseInt(el.dataset.page, 10) || 0);
+        save(); refresh();
+        return;
       case 'approve-print': approvePrintQuick(el.dataset.id); return;
       case 'reject-print': askRejectPrint(el.dataset.id); return;
       case 'revoke-print': revokePrint(el.dataset.id); return;

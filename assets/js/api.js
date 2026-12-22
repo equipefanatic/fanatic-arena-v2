@@ -37,6 +37,7 @@
     getState: function () { return call('/api/state'); },
     putState: function (data) { return call('/api/state', { method: 'PUT', body: { data: data } }); },
     players: function () { return call('/api/players'); },
-    analyzePrint: function (image) { return call('/api/print/analyze', { method: 'POST', body: { image: image } }); }
+    analyzePrint: function (image) { return call('/api/print/analyze', { method: 'POST', body: { image: image } }); },
+    forgetPrint: function (sig) { return call('/api/print/forget', { method: 'POST', body: { sig: sig } }); }
   };
 })();

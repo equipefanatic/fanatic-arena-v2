@@ -1183,6 +1183,10 @@
 .print-preview--sm .print-preview__bar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .print-preview--sm .icon-btn { width: 24px; height: 24px; }
 
+/* Paginação das listas do ADM */
+.draw-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(37, 37, 37, .7); }
+.draw-pager .txt-sm { text-align: center; flex: 1; }
+
 .print-list { display: flex; flex-direction: column; }
 .print-row { display: flex; gap: 11px; padding: 11px 0; border-bottom: 1px solid rgba(37, 37, 37, .7); min-width: 0; align-items: flex-start; }
 .print-row:first-child { padding-top: 2px; }

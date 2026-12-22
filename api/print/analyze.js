@@ -77,7 +77,7 @@ module.exports = async function handler(req, res) {
       return fail(res, 502, 'A IA não retornou JSON válido');
     }
     await sql`insert into print_signatures (sig, player_id) values (${sig}, ${acc.player_id}) on conflict (sig) do nothing`;
-    return send(res, 200, { ok: true, duplicate: false, fields: fields });
+    return send(res, 200, { ok: true, duplicate: false, sig: sig, fields: fields });
   } catch (err) {
     return fail(res, 500, err.message || 'Erro interno');
   }

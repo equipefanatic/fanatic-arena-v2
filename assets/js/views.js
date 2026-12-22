@@ -495,6 +495,7 @@
           : (m.status === 'approved'
               ? '<button class="btn btn--ghost btn--sm" type="button" data-action="revoke-print" data-id="' + esc(m.id) + '">' + icon('rotate-ccw') + 'Desfazer</button>'
               : '')) +
+        '<button class="btn btn--ghost btn--sm" type="button" data-action="delete-print" data-id="' + esc(m.id) + '" title="Excluir este envio">' + icon('trash') + 'Excluir</button>' +
       '</div>';
     }
 
@@ -1852,12 +1853,24 @@
       var pendingList = '<div class="print-list">' + pending.map(function (m) { return printRowHtml(m, true); }).join('') +
         (pending.length ? '' : '<div class="empty">' + icon('check-circle') + '<strong>Nenhuma partida aguardando conferência</strong><span>Prints aprovados automaticamente não precisam de revisão.</span></div>') + '</div>';
 
-      var allList = '<div class="print-list">' + prints.filter(function (m) { return m.status !== 'pending'; }).map(function (m) { return printRowHtml(m, true); }).join('') +
-        (prints.length ? '' : '<div class="empty">' + icon('image') + '<strong>Nenhum print recebido ainda</strong><span>Os membros enviam pela página da Temporada.</span></div>') + '</div>';
+      var allPrints = prints.filter(function (m) { return m.status !== 'pending'; });
+      var perPage = 10;
+      var totalPages = Math.max(1, Math.ceil(allPrints.length / perPage));
+      var printPage = Math.min(Math.max(0, Number(S.admPrintPage) || 0), totalPages - 1);
+      var pageItems = allPrints.slice(printPage * perPage, printPage * perPage + perPage);
+      var allList = '<div class="print-list">' + pageItems.map(function (m) { return printRowHtml(m, true); }).join('') +
+        (prints.length ? '' : '<div class="empty">' + icon('image') + '<strong>Nenhum print recebido ainda</strong><span>Os membros enviam pela página da Temporada.</span></div>') + '</div>' +
+        (allPrints.length > perPage
+          ? '<div class="draw-pager">' +
+              '<button class="btn btn--secondary btn--sm" type="button" data-action="adm-print-page" data-page="' + (printPage - 1) + '"' + (printPage <= 0 ? ' disabled' : '') + '>‹ Anterior</button>' +
+              '<span class="txt-sm muted">Página ' + (printPage + 1) + ' de ' + totalPages + ' • ' + allPrints.length + ' envios</span>' +
+              '<button class="btn btn--secondary btn--sm" type="button" data-action="adm-print-page" data-page="' + (printPage + 1) + '"' + (printPage >= totalPages - 1 ? ' disabled' : '') + '>Próxima ›</button>' +
+            '</div>'
+          : '');
 
       /* Tabela de pontos por colocação (editável) + regras de FG */
       var mp = D.matchPoints || { lossPoint: 1, win: {} };
-      var mf = D.matchFg || { first: 1, others: 0.25, loss: 0, windowMin: 60 };
+      var mf = D.matchFg || { first: 0.25, others: 0.25, loss: 0, windowMin: 60 };
       var posHead = '<div class="points-table-edit__head">Colocação</div>' +
         [1, 2, 3, 4, 5, 6, 7, 8].map(function (p) { return '<div class="points-table-edit__head">' + p + 'º</div>'; }).join('');
       var rulesRows = [1, 2, 3, 4, 5, 6, 7, 8].map(function (size) {
