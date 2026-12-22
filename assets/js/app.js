@@ -802,25 +802,44 @@
     try {
       var cur = {};
       (D.ranking || []).forEach(function (r) { cur[r.nick] = r.rank; });
-      var seenRaw = localStorage.getItem('fanaticArenaV2.rankSeen');
-      var prevRaw = localStorage.getItem('fanaticArenaV2.rankPrev');
-      var seen = seenRaw ? JSON.parse(seenRaw) : null;
-      var prev = prevRaw ? JSON.parse(prevRaw) : null;
-      var seenSame = seen && JSON.stringify(seen) === JSON.stringify(cur);
+      // Fonte compartilhada (sincroniza entre dispositivos). Fallback: localStorage.
+      var shared = (S.adminData && S.adminData.rankMove) || {};
+      var seen = shared.seen || null;
+      var prev = shared.prev || null;
       if (!seen) {
-        localStorage.setItem('fanaticArenaV2.rankSeen', JSON.stringify(cur));
-        localStorage.setItem('fanaticArenaV2.rankPrev', JSON.stringify(cur));
-        prev = cur;
+        try { seen = JSON.parse(localStorage.getItem('fanaticArenaV2.rankSeen') || 'null'); } catch (e) {}
+      }
+      if (!prev) {
+        try { prev = JSON.parse(localStorage.getItem('fanaticArenaV2.rankPrev') || 'null'); } catch (e) {}
+      }
+      var seenSame = seen && JSON.stringify(seen) === JSON.stringify(cur);
+      var changed = false;
+      if (!seen) {
+        seen = cur; prev = cur; changed = true;
       } else if (!seenSame) {
-        localStorage.setItem('fanaticArenaV2.rankPrev', JSON.stringify(seen));
-        localStorage.setItem('fanaticArenaV2.rankSeen', JSON.stringify(cur));
-        prev = seen;
+        prev = seen; seen = cur; changed = true;
       } else {
         prev = prev || seen;
       }
+      if (changed) {
+        try {
+          localStorage.setItem('fanaticArenaV2.rankSeen', JSON.stringify(seen));
+          localStorage.setItem('fanaticArenaV2.rankPrev', JSON.stringify(prev));
+        } catch (e) {}
+        // Persiste no estado compartilhado para todos os dispositivos/verões.
+        S.adminData = S.adminData || {};
+        S.adminData.rankMove = { seen: seen, prev: prev, at: Date.now() };
+        try { save(); } catch (e) {}
+      } else {
+        // mantém cache local atualizado
+        try {
+          localStorage.setItem('fanaticArenaV2.rankSeen', JSON.stringify(seen));
+          localStorage.setItem('fanaticArenaV2.rankPrev', JSON.stringify(prev));
+        } catch (e) {}
+      }
       D.rankMove = {};
       (D.ranking || []).forEach(function (r) {
-        var p = prev && prev[r.nick];
+        var p = prev ? prev[r.nick] : null;
         if (p == null) { D.rankMove[r.nick] = 'same'; return; }
         if (p > r.rank) D.rankMove[r.nick] = 'up';
         else if (p < r.rank) D.rankMove[r.nick] = 'down';
