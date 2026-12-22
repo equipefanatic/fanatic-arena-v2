@@ -168,6 +168,15 @@
 .user-chip__status { display: inline-flex; align-items: center; gap: 5px; font-family: var(--f-alt); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--c-gray); margin-top: 1px; white-space: nowrap; }
 .user-chip__status .dot { width: 6px; height: 6px; }
 .user-chip__chev { color: var(--c-gray); display: inline-flex; transition: transform var(--t-fast); }
+.user-chip__avatar {
+  width: 36px; height: 36px; flex: none;
+  border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid var(--c-border);
+  color: var(--c-gray);
+}
+.user-chip__avatar .ico { width: 18px; height: 18px; }
 .user-chip[aria-expanded="true"] .user-chip__chev { transform: rotate(180deg); }
 
 /* ==========================================================================

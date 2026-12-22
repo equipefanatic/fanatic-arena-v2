@@ -810,14 +810,18 @@
   function renderHeaderBits() {
     var u = getUser();
     var unread = unreadNotifications().length;
+    var logged = isLoggedIn();
 
     document.getElementById('notifBtn').innerHTML = icon('bell') + (unread ? '<span class="icon-btn__count" aria-hidden="true">' + unread + '</span>' : '');
     document.getElementById('notifBtn').setAttribute('aria-label', unread ? 'Notificações (' + unread + ' não lidas)' : 'Notificações');
 
-    document.getElementById('userBtn').innerHTML =
-      U.avatar(u.initials, 'gold', { size: 36, status: true, photo: u.photo || null }) +
-      '<span class="user-chip__meta"><span class="user-chip__nick">' + esc(u.nick) + '</span><span class="user-chip__status"><span class="dot dot--online"></span>Online</span></span>' +
-      '<span class="user-chip__chev">' + icon('chevron-down') + '</span>';
+    document.getElementById('userBtn').innerHTML = logged
+      ? U.avatar(u.initials, 'gold', { size: 36, status: true, photo: u.photo || null }) +
+        '<span class="user-chip__meta"><span class="user-chip__nick">' + esc(u.nick) + '</span><span class="user-chip__status"><span class="dot dot--online"></span>Online</span></span>' +
+        '<span class="user-chip__chev">' + icon('chevron-down') + '</span>'
+      : '<span class="user-chip__avatar">' + icon('user') + '</span>' +
+        '<span class="user-chip__meta"><span class="user-chip__nick">Entrar</span><span class="user-chip__status"><span class="dot"></span>Offline</span></span>' +
+        '<span class="user-chip__chev">' + icon('chevron-down') + '</span>';
   }
 
   function renderNotifPanel() {
@@ -844,10 +848,11 @@
 
   function renderUserPanel() {
     var u = getUser();
+    var logged = isLoggedIn();
     var unlocked = D.achievements.filter(function (a) { return U.achievementInfo(a, S).unlocked; }).length;
     document.getElementById('userPanel').innerHTML =
-      '<div class="dropdown__user">' + U.avatar(u.initials, 'gold', { size: 42, ring: 'gold', photo: u.photo || null }) +
-        '<div style="min-width:0"><div class="dropdown__user-name">' + esc(u.nick) + '</div><div class="dropdown__user-mail truncate">' + esc(u.email) + '</div></div>' +
+      '<div class="dropdown__user">' + (logged ? U.avatar(u.initials, 'gold', { size: 42, ring: 'gold', photo: u.photo || null }) : '<span class="user-chip__avatar" style="width:42px;height:42px">' + icon('user') + '</span>') +
+        '<div style="min-width:0"><div class="dropdown__user-name">' + (logged ? esc(u.nick) : 'Fora da sessão') + '</div><div class="dropdown__user-mail truncate">' + (logged ? esc(u.email) : 'Entre para jogar, girar e resgatar') + '</div></div>' +
       '</div>' +
       '<div class="dropdown__sep"></div>' +
       '<a class="dropdown__item" href="#/membro" role="menuitem">' + icon('user') + 'Área do Membro<small>Perfil</small></a>' +
@@ -4735,6 +4740,55 @@
   }
 
   /* ==========================================================================
+     ATUALIZAÇÃO AUTOMÁTICA
+     Compara o ETag dos arquivos publicados com o do carregamento atual.
+     Quando uma nova versão entra no ar, recarrega a página com segurança.
+     ========================================================================== */
+  var assetVersion = null;
+  var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
+
+  function fetchAssetVersion() {
+    return Promise.all(VERSION_FILES.map(function (f) {
+      return fetch(f, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+        return r.headers.get('etag') || r.headers.get('last-modified') || '';
+      }).catch(function () { return ''; });
+    })).then(function (parts) {
+      return parts.join('|');
+    });
+  }
+
+  function isBusyForReload() {
+    var active = document.activeElement;
+    var typing = !!active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) && String(active.value || '').length > 0;
+    return S.spinning ||
+      !!document.querySelector('#modalRoot .modal') ||
+      (S.matchPrints || []).some(function (m) { return m.status === 'processing'; }) ||
+      typing;
+  }
+
+  function checkForUpdates() {
+    if (!window.fetch) return;
+    fetchAssetVersion().then(function (v) {
+      if (!v || /^\|+$/.test(v)) return;
+      if (assetVersion === null) { assetVersion = v; return; }
+      if (v === assetVersion) return;
+      if (isBusyForReload()) { setTimeout(checkForUpdates, 30000); return; }
+      location.reload();
+    }).catch(function () { /* offline ou sem cabeçalhos */ });
+  }
+
+  function initAutoUpdate() {
+    if (!window.fetch || !window.Promise) return;
+    fetchAssetVersion().then(function (v) {
+      assetVersion = v;
+      setInterval(checkForUpdates, 120000);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) checkForUpdates();
+      });
+    }).catch(function () {});
+  }
+
+  /* ==========================================================================
      INICIALIZAÇÃO
      ========================================================================== */
   function init() {
@@ -4786,6 +4840,7 @@
     document.title = TITLES[route] + ' — FANATIC Arena 2.0';
     tick();
     setInterval(tick, 1000);
+    initAutoUpdate();
   }
 
   function safeInit() {
