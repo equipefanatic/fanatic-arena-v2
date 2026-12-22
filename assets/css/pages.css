@@ -1197,6 +1197,15 @@
 .print-issues { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
 .print-issues span { font-size: 11.5px; color: var(--c-gold-light); }
 
+/* Card de análise/resultado embaixo de cada print */
+.print-details { margin-top: 8px; border: 1px solid var(--c-border); border-radius: 9px; background: rgba(10, 10, 10, .5); overflow: hidden; }
+.print-details summary { cursor: pointer; padding: 8px 11px; font-size: 11.5px; font-weight: 600; color: var(--c-gold-light); display: flex; align-items: center; gap: 6px; list-style: none; }
+.print-details summary::-webkit-details-marker { display: none; }
+.print-details summary .ico { width: 14px; height: 14px; }
+.print-details[open] summary { border-bottom: 1px solid var(--c-border); }
+.print-details__body { padding: 10px 11px; }
+.print-details .kv-row { font-size: 12px; }
+
 /* Barra de progresso da análise em segundo plano */
 .scan-bar { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .scan-bar__txt { font-size: 11px; color: var(--c-gray); flex: none; max-width: 55%; }

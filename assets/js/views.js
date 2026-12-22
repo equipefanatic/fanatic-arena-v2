@@ -286,7 +286,7 @@
   function matchFgInfo(m) {
     var cfg = D.matchFg || {};
     if (m.status !== 'approved' || !(m.fgAmount > 0)) return { state: 'none' };
-    if (m.fgClaimed) return { state: 'claimed', amount: m.fgAmount };
+    if (m.fgClaimed) return { state: 'claimed', amount: m.fgAmount, auto: !!m.fgCredited };
     var until = (m.approvedAt || m.at) + (m.fgWindowMin || cfg.windowMin || 60) * 60000;
     if (Date.now() > until) return { state: 'expired', amount: m.fgAmount };
     return { state: 'claimable', amount: m.fgAmount, until: until };
@@ -451,7 +451,7 @@
   }
 
   /* Linha de um print enviado (usada na Temporada e no painel ADM). */
-  function printRowHtml(m, withReview) {
+  function printRowHtml(m, withReview, opts) {
     var a = m.analysis || {};
     var f = a.fields || {};
     var fg = matchFgInfo(m);
@@ -482,7 +482,7 @@
         '<button class="btn btn--gold btn--sm" type="button" data-action="claim-match-fg" data-id="' + esc(m.id) + '">' + icon('coins') + 'Resgatar +' + U.fmt(m.fgAmount) + ' FG</button>' +
       '</div>';
     } else if (fg.state === 'claimed') {
-      end = U.badge('+' + U.fmt(fg.amount) + ' FG resgatado', 'online', 'check');
+      end = U.badge('+' + U.fmt(fg.amount) + ' FG ' + (fg.auto ? 'creditado' : 'resgatado'), 'online', 'check');
     } else if (fg.state === 'expired') {
       end = U.badge('Prazo de resgate encerrado', 'muted', 'clock');
     }
@@ -498,6 +498,51 @@
       '</div>';
     }
 
+    var detail = '';
+    if (!withReview && m.analysis && m.status !== 'processing') {
+      var awardsByNick = {};
+      (m.awards || []).forEach(function (w) { awardsByNick[w.nick] = w; });
+      var pl = a.players || [];
+      var srcLabel = a.source === 'ia' ? 'IA do servidor' : (a.source === 'ocr' ? 'OCR no navegador' : 'leitura local');
+      detail =
+        '<details class="print-details"' + (opts && opts.open ? ' open' : '') + '>' +
+          '<summary>' + icon('scan') + 'Análise e resultado</summary>' +
+          '<div class="print-details__body">' +
+            '<div class="kv-list">' +
+              '<div class="kv-row"><span>Mapa</span><span>' + esc(f.map || 'ilegível') + '</span></div>' +
+              '<div class="kv-row"><span>Resultado</span><span>' + (f.result === 'win' ? 'Vitória FANATIC' : (f.result === 'loss' ? 'Derrota FANATIC' : 'não identificado')) + '</span></div>' +
+              '<div class="kv-row"><span>Placar</span><span>' + (f.scoreFanatic != null && f.scoreEnemy != null ? f.scoreFanatic + ' × ' + f.scoreEnemy : 'não identificado') + '</span></div>' +
+              '<div class="kv-row"><span>Lado FANATIC</span><span>' + (f.side === 'left' ? 'Esquerda (vermelho)' : (f.side === 'right' ? 'Direita (azul)' : 'não identificado')) + '</span></div>' +
+              '<div class="kv-row"><span>Confiança</span><span>' + (a.confidence != null ? a.confidence + '%' : '—') + ' • ' + srcLabel + '</span></div>' +
+            '</div>' +
+            (pl.length
+              ? '<div class="print-players"><table><thead><tr><th>#</th><th>Jogador FANATIC</th><th>K</th><th>D</th><th>A</th><th>Pts</th><th>FG</th></tr></thead><tbody>' +
+                  pl.map(function (p, i) {
+                    var w = p.matchedNick ? awardsByNick[p.matchedNick] : null;
+                    return '<tr>' +
+                      '<td>' + (i + 1) + '</td>' +
+                      '<td>' + esc(p.matchedNick || p.readNick || 'não identificado') + (p.matchedNick ? (p.tagMissing ? ' ' + U.badge('sem TAG', 'muted') : '') : ' ' + U.badge('?', 'muted')) + '</td>' +
+                      '<td>' + (p.kills != null ? p.kills : '—') + '</td>' +
+                      '<td>' + (p.deaths != null ? p.deaths : '—') + '</td>' +
+                      '<td>' + (p.assists != null ? p.assists : '—') + '</td>' +
+                      '<td>' + (w ? w.pts : '—') + '</td>' +
+                      '<td>' + (w ? U.fmt(w.fg) : '—') + '</td>' +
+                    '</tr>';
+                  }).join('') +
+                '</tbody></table></div>'
+              : '') +
+            (a.issues && a.issues.length
+              ? '<div class="print-issues">' + a.issues.map(function (t) { return '<span>' + icon('alert') + ' ' + esc(t) + '</span>'; }).join('') + '</div>'
+              : '') +
+            (m.status === 'approved'
+              ? '<div class="notice notice--gold" style="margin-top:8px">' + icon('check-circle') + '<span><strong>Partida confirmada pelo site.</strong>' + (m.fgAmount ? ' +' + U.fmt(m.fgAmount) + ' FG ' + (m.fgCredited ? 'creditado automaticamente na conta.' : (m.fgClaimed ? 'resgatado.' : 'liberado para resgate.')) : '') + '</span></div>'
+              : m.status === 'rejected'
+                ? '<div class="notice" style="margin-top:8px">' + icon('x-circle') + '<span><strong>Recusada:</strong> ' + esc(m.rejectNote || 'não aceita') + '</span></div>'
+                : '<div class="notice" style="margin-top:8px">' + icon('clock') + '<span><strong>Aguardando conferência do ADM</strong> por dados inconclusivos.</span></div>') +
+          '</div>' +
+        '</details>';
+    }
+
     return '<div class="print-row">' +
       '<span class="print-row__thumb">' + (m.thumb ? '<img src="' + m.thumb + '" alt="Miniatura do print enviado">' : icon('image')) + '</span>' +
       '<div class="print-row__body">' +
@@ -505,6 +550,7 @@
         '<div class="print-row__sub">' + sub.join(' • ') + '</div>' +
         (m.status === 'rejected' && m.rejectNote ? '<div class="print-row__desc">Motivo: ' + esc(m.rejectNote) + '</div>' : '') +
         (m.status === 'approved' && m.awards && m.awards.length ? '<div class="print-row__desc">' + m.awards.length + ' jogador' + (m.awards.length > 1 ? 'es' : '') + ' FANATIC pontuado' + (m.awards.length > 1 ? 's' : '') + ' nesta partida.</div>' : '') +
+        detail +
       '</div>' +
       '<div class="print-row__end">' + end + '</div>' +
     '</div>';
@@ -1456,6 +1502,7 @@
     var claimable = (S.matchPrints || []).filter(function (m) { return matchFgInfo(m).state === 'claimable'; });
     var claimTotal = claimable.reduce(function (a, m) { return round2view(a + (m.fgAmount || 0)); }, 0);
     var approvedMine = (S.matchPrints || []).filter(function (m) { return m.mine && m.status === 'approved'; });
+    var fgReceived = (S.matchPrints || []).reduce(function (a, m) { return m.fgClaimed ? round2view(a + (m.fgAmount || 0)) : a; }, 0);
     var myPoints = 0;
     approvedMine.forEach(function (m) { (m.awards || []).forEach(function (w) { if (w.nick === D.user.nick) myPoints += w.pts || 0; }); });
 
@@ -1471,10 +1518,10 @@
         U.statTile('image', U.fmt((S.matchPrints || []).filter(function (m) { return m.mine; }).length), 'Prints enviados') +
         U.statTile('check-circle', U.fmt(approvedMine.length), 'Aprovadas', { gold: true }) +
         U.statTile('star', U.fmt(myPoints), 'Pontos ganhos', { gold: true }) +
-        U.statTile('coins', U.fmt(claimTotal), 'FG a resgatar', { gold: true }) +
+        U.statTile('coins', U.fmt(fgReceived), 'FG recebido', { gold: true }) +
       '</div>' +
       (myPrints.length
-        ? '<div class="print-list">' + myPrints.map(function (m) { return printRowHtml(m, false); }).join('') + '</div>'
+        ? '<div class="print-list">' + myPrints.map(function (m, i) { return printRowHtml(m, false, { open: i === 0 }); }).join('') + '</div>'
         : '<div class="empty">' + icon('image') + '<strong>Nenhum print enviado ainda</strong><span>Envie o print do placar final da partida para pontuar na temporada.</span><button class="btn btn--primary btn--sm" style="margin-top:8px" type="button" data-action="open-print-upload">' + icon('upload') + 'Enviar meu primeiro print</button></div>') +
       '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>O site lê o placar <strong>de cima para baixo</strong>, identifica os nicks FANATIC, o mapa, o resultado e as estatísticas. Dados ilegíveis ficam <strong>null</strong> e a partida vai para conferência do ADM — nada é inventado. O FG aprovado fica disponível para resgate dentro do prazo.</span></div>' +
     '</article>';

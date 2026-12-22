@@ -2072,8 +2072,7 @@
       else if (roll < 0.31) readNick = nick.toUpperCase().replace(/FANATIC$/, 'FANTIC');
       var res = resolveNick(readNick, memberNicks, aliases);
       if (!res.nick) issues.push('Nick não cadastrado: ' + readNick);
-      else if (res.how === 'aproximado') issues.push('Nick corrigido pela referência: ' + readNick + ' → ' + res.nick);
-      else if (res.how === 'aprendido') issues.push('Nick reconhecido pela base de aprendizado: ' + readNick + ' → ' + res.nick);
+      else if (res.how === 'aproximado' && (res.dist || 0) >= 2) issues.push('Nick duvidoso: ' + readNick + ' → ' + res.nick);
 
       var kills = 6 + Math.floor(rng() * 20);
       var deaths = 2 + Math.floor(rng() * 12);
@@ -2122,11 +2121,19 @@
     var fgR = rec.fgRules || D.matchFg || {};
     var win = f.result === 'win';
     var size = Math.max(1, Math.min(8, toInt(f.teamSize, 0, 1)));
+    var tags = (D.matchTags && D.matchTags.length) ? D.matchTags : ['FANATIC', 'FNTC'];
+    var hasTag = function (nick) {
+      var up = String(nick || '').toUpperCase();
+      return tags.some(function (t) { return up.indexOf(String(t).toUpperCase()) !== -1; });
+    };
     var list = [];
     var pos = 0;
     (a.players || []).forEach(function (p) {
       if (!p.matchedNick) return;
       pos++;
+      // Regra do Master: sem TAG FANATIC/FNTC não recebe pontos nem FG.
+      p.tagMissing = !hasTag(p.matchedNick);
+      if (p.tagMissing) return;
       var pts = win ? (((table.win || {})[size] || [])[pos - 1] || 0) : (table.lossPoint || 0);
       var doubled = p.matchedNick === SELF_NICK && H.pointsActive(S);
       if (doubled) pts = pts * 2;
@@ -2175,6 +2182,14 @@
     rec.fgAmount = round2(selfFg * goldMul);
     rec.fgWindowMin = toInt(D.matchFg && D.matchFg.windowMin, 60, 1);
     rec.approvedAt = Date.now();
+    // FG creditado automaticamente na conta (igual aos pontos da temporada).
+    if (rec.fgAmount > 0) {
+      S.fg = round2(S.fg + rec.fgAmount);
+      addLedger('sorteio', 'FG de partida aprovada (print)', rec.fgAmount, 'fg');
+      rec.fgClaimed = true;
+      rec.fgCredited = true;
+      rec.fgClaimedAt = Date.now();
+    }
     return awards;
   }
 
@@ -2364,8 +2379,7 @@
       var readNick = String(p.nick || '').trim();
       var res = resolveNick(readNick, memberNicks, aliases);
       if (readNick && !res.nick) issues.push('Nick não cadastrado: ' + readNick);
-      else if (res.how === 'aproximado') issues.push('Nick corrigido pela referência: ' + readNick + ' → ' + res.nick);
-      else if (res.how === 'aprendido') issues.push('Nick reconhecido pela base: ' + readNick + ' → ' + res.nick);
+      else if (res.how === 'aproximado' && (res.dist || 0) >= 2) issues.push('Nick duvidoso: ' + readNick + ' → ' + res.nick);
       return {
         order: i + 1, readNick: readNick, matchedNick: res.nick, isFanatic: !!res.nick, teamPos: i + 1,
         kills: numOrNull(p.kills), deaths: numOrNull(p.deaths), assists: numOrNull(p.assists),
@@ -2696,19 +2710,18 @@
   function revokePrint(id) {
     var m = findPrint(id);
     if (!m || m.status !== 'approved') return;
-    if (m.fgClaimed) {
-      toast('Não é possível desfazer', 'O FG desta partida já foi resgatado.', 'gold');
-      return;
-    }
     confirmModal({
       title: 'Desfazer aprovação?',
       eyebrow: 'Painel ADM • ' + String(m.id).toUpperCase(),
       icon: 'rotate-ccw',
       tone: 'gold',
       confirmLabel: 'Desfazer aprovação',
-      body: '<p>Os pontos, vitórias/derrotas e estatísticas creditados por esta partida serão removidos de todos os jogadores.</p><p class="txt-sm muted">O print continua no histórico como recusado, servindo de referência.</p>',
+      body: '<p>Os pontos, vitórias/derrotas e estatísticas creditados por esta partida serão removidos de todos os jogadores.</p>' +
+        (m.fgAmount > 0 ? '<p>O FG creditado (<strong>' + fmt(m.fgAmount) + ' FG</strong>) será estornado do seu saldo.</p>' : '') +
+        '<p class="txt-sm muted">O print continua no histórico como recusado, servindo de referência.</p>',
       onConfirm: function () {
         var win = m.analysis && m.analysis.fields && m.analysis.fields.result === 'win';
+        var credited = !!(m.fgCredited || m.fgClaimed);
         (m.awards || []).forEach(function (w) {
           var cur = getMember(w.nick);
           if (!cur) return;
@@ -2722,15 +2735,21 @@
           if (w.nick !== SELF_NICK) ov.fg = Math.max(0, round2((Number(cur.fg) || 0) - w.fg));
           S.adminData.members[w.nick] = ov;
         });
+        if (credited && m.fgAmount > 0) {
+          S.fg = Math.max(0, round2(S.fg - m.fgAmount));
+          addLedger('sistema', 'Estorno do FG da partida desfeita', -m.fgAmount, 'fg');
+        }
         m.awards = [];
         m.fgAmount = 0;
+        m.fgClaimed = false;
+        m.fgCredited = false;
         m.status = 'rejected';
         m.rejectNote = 'Aprovação desfeita pelo ADM';
         m.statusNote = 'Aprovação desfeita';
         save();
         applyAdminData();
         refresh();
-        toast('Aprovação desfeita', 'Pontos e estatísticas da partida foram removidos.', 'muted');
+        toast('Aprovação desfeita', 'Pontos, estatísticas e FG da partida foram removidos.', 'muted');
       }
     });
   }
