@@ -1348,10 +1348,12 @@
           (logged && S.session.nick !== u.nick ? '<div class="dropdown__user-mail truncate" style="color:var(--c-gold-light)">Sessão: ' + esc(S.session.nick) + '</div>' : '') +
         '</div></div>' +
       '<div class="dropdown__sep"></div>' +
+      (logged ? '<a class="dropdown__item" href="#/inicio" role="menuitem">' + icon('home') + 'Início<small>Página inicial</small></a>' : '') +
       (logged ? '<a class="dropdown__item" href="#/membro" role="menuitem">' + icon('user') + 'Área do Membro<small>Perfil</small></a>' : '') +
+      (logged && canAccessAux() ? '<a class="dropdown__item" href="#/auxiliar" role="menuitem">' + icon('life-buoy') + 'Área do Auxiliar<small>' + (D.auxTickets.filter(function (t) { return (S.auxTickets[t.id] || t.status) !== 'done'; }).length) + '</small></a>' : '') +
+      (logged && isMaster() ? '<a class="dropdown__item" href="#/adm" role="menuitem">' + icon('settings') + 'Painel ADM<small>ADM</small></a>' : '') +
       (logged ? '<a class="dropdown__item dropdown__item--gold" href="#/premiacoes" role="menuitem">' + icon('medal') + 'Premiações<small>' + unlocked + '/' + D.achievements.length + '</small></a>' : '') +
       '<a class="dropdown__item" href="#/loja" role="menuitem">' + icon('bag') + 'Loja<small>' + (logged ? 'FG ' + fmt(S.fg) : 'Itens e pacotes') + '</small></a>' +
-      (isMaster() && logged ? '<a class="dropdown__item" href="#/adm" role="menuitem">' + icon('settings') + 'Painel ADM<small>Admin</small></a>' : '') +
       '<div class="dropdown__sep"></div>' +
       (isLoggedIn()
         ? '<button class="dropdown__item" type="button" role="menuitem" data-action="logout-session">' + icon('log-out') + 'Sair<small>Sessão ativa</small></button>'
@@ -1491,7 +1493,6 @@
       '</div>' +
 
       balanceTop +
-      navBlock +
 
       (logged
         ? '<div class="side-category">' +
