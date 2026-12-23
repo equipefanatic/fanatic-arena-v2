@@ -649,6 +649,7 @@
       p.currency = 'fg';
       p.consumable = p.consumable !== false;
       p.active = p.active !== false;
+      if (p.petId && !(D.pets && Object.prototype.hasOwnProperty.call(D.pets, p.petId))) p.petId = '';
       if (p.badgeStyle === 'default') p.badgeStyle = '';
       return p;
     }
@@ -931,6 +932,9 @@
     // Apelidos/renomeações do catálogo de jogadores feitas pelo ADM.
     D.playerOverrides = A.playerNicks || {};
     D.playerExtras = S.newPlayers || [];
+    S.mascots = cleanMascotsLocal(S.mascots);
+    syncOwnMascot(false);
+    D.mascots = S.mascots;
     D.rebuild();
     syncRankMovement();
 
@@ -1035,6 +1039,8 @@
       onboarding: { tourSeen: false, dismissed: false },
       missions: {},
       reactions: {},
+      mascots: {},
+      equippedPet: '',
       bingo: {
         status: 'idle',
         round: 1,
@@ -1073,6 +1079,31 @@
   }
   function cleanOwnedItems(list) {
     return (Array.isArray(list) ? list : []).filter(function (id) { return !isManualStoreProduct(id); });
+  }
+  function cleanPetId(id) {
+    var s = String(id == null ? '' : id).trim();
+    return (s && D.pets && Object.prototype.hasOwnProperty.call(D.pets, s)) ? s : '';
+  }
+  function cleanMascotsLocal(raw) {
+    var out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    var ownKey = '';
+    try {
+      // Durante o loadState() S ainda não existe: nesse momento não há marca
+      // "desequipado" a preservar (o equippedPet da conta é a fonte da verdade).
+      if (typeof S !== 'undefined' && S && S.session && S.session.nick) ownKey = accountKey(SELF_NICK);
+    } catch (eKey) { ownKey = ''; }
+    Object.keys(raw).forEach(function (k) {
+      var nk = accountKey(k);
+      var pet = cleanPetId(raw[k]);
+      if (!nk) return;
+      if (pet) { out[nk] = pet; return; }
+      // Marca explícita de "desequipado" para o próprio nick: o servidor só
+      // remove o mascote quando recebe essa chave vazia (evita snapshot velho
+      // de outro dispositivo apagar o pet sem intenção).
+      if (ownKey && nk === ownKey && String(raw[k] == null ? '' : raw[k]).trim() === '') out[nk] = '';
+    });
+    return out;
   }
   function cleanOrderIdList(list) {
     var out = [], seen = {};
@@ -1177,6 +1208,8 @@
           });
         }
         merged.myPrizes = Array.isArray(merged.myPrizes) ? merged.myPrizes : [];
+        merged.mascots = cleanMascotsLocal(merged.mascots);
+        merged.equippedPet = cleanPetId(merged.equippedPet);
         merged.siteLogs = Array.isArray(merged.siteLogs) ? merged.siteLogs : [];
         sanitizeOrdersFor(merged);
         merged.ownedItems = cleanOwnedItems(merged.ownedItems);
@@ -3700,6 +3733,65 @@
   /* ==========================================================================
      AÇÕES — LOJA
      ========================================================================== */
+  /* ---------- Mascotes: compra permanente, equipar/desequipar ----------
+     O pet equipado fica em S.equippedPet (conta) e é publicado para todos em
+     S.mascots (nick normalizado -> petId). Só o próprio membro altera a sua
+     entrada; o servidor preserva a dos demais. */
+  function ownedPetProductByPetId(petId) {
+    var id = cleanPetId(petId);
+    if (!id) return null;
+    return (D.products || []).filter(function (p) {
+      return p && p.petId === id && p.consumable === false && p.active !== false &&
+        (S.ownedItems || []).indexOf(p.id) !== -1;
+    })[0] || null;
+  }
+  function ownMascotPet() {
+    if (!isLoggedIn()) return '';
+    var p = ownedPetProductByPetId(S.equippedPet);
+    return p ? p.petId : '';
+  }
+  function syncOwnMascot(allowClear) {
+    if (!isLoggedIn()) return false;
+    S.mascots = cleanMascotsLocal(S.mascots);
+    var k = accountKey(SELF_NICK);
+    if (!k) return false;
+    var before = S.mascots[k] || '';
+    var pet = ownMascotPet();
+    if (pet) S.mascots[k] = pet;
+    else if (allowClear && before) S.mascots[k] = '';
+    return (S.mascots[k] || '') !== before;
+  }
+  function syncAccountMascot() {
+    S.equippedPet = cleanPetId(S.equippedPet);
+    S.ownedItems = cleanOwnedItems(S.ownedItems);
+    S.mascots = cleanMascotsLocal(S.mascots);
+    return syncOwnMascot(true);
+  }
+  function toggleEquipPet(productId) {
+    if (!requireLogin('equipar o mascote')) return;
+    var p = (D.products || []).filter(function (x) { return x.id === productId; })[0];
+    if (!p || !p.petId || p.consumable !== false) return;
+    if ((S.ownedItems || []).indexOf(p.id) === -1) {
+      toast('Mascote não adquirido', 'Compre o mascote na Loja para poder equipá-lo.', 'gold');
+      return;
+    }
+    if (S.equippedPet === p.petId) {
+      S.equippedPet = '';
+      syncOwnMascot(true);
+      save();
+      applyAdminData();
+      refresh();
+      toast('Mascote desequipado', p.name + ' não aparece mais no seu nick até ser equipado de novo.', 'muted');
+      return;
+    }
+    S.equippedPet = p.petId;
+    syncOwnMascot(false);
+    save();
+    applyAdminData();
+    refresh();
+    toast('Mascote equipado!', p.name + ' agora aparece ao lado do seu nick no ranking e no pódio.', 'gold');
+  }
+
   function buyProduct(id) {
     if (!requireLogin('comprar na Loja')) return;
     var p = D.products.filter(function (x) { return x.id === id; })[0];
@@ -3734,9 +3826,11 @@
           ? 'Ativa o multiplicador de FG por 24 horas. Pode ser comprado novamente quando expirar.'
           : p.effect === 'spin'
             ? 'Entrega 1 giro bônus na roleta na hora, usado antes do saldo em FG.'
-            : p.consumable
-              ? 'Item consumível: a entrega é imediata e pode ser comprado novamente quando quiser.'
-              : 'Item permanente: ficará disponível em "Meus itens".';
+            : p.petId
+              ? 'Mascote 3D permanente: fica vinculado à sua conta, já sai equipado e aparece no ranking. Você pode equipar ou desequipar em "Meus itens".'
+              : p.consumable
+                ? 'Item consumível: a entrega é imediata e pode ser comprado novamente quando quiser.'
+                : 'Item permanente: ficará disponível em "Meus itens".';
 
     if (manual) {
       openModal({
@@ -3801,14 +3895,22 @@
           delivered = 'Pontos em Dobro ativado';
         } else {
           if (S.ownedItems.indexOf(p.id) === -1) S.ownedItems.push(p.id);
-          extra = ' Entrega imediata: o item já está na sua conta' + (p.consumable ? '' : ' e em "Meus itens"') + '.';
-          delivered = 'Entregue na hora';
+          if (p.petId) {
+            S.equippedPet = p.petId;
+            syncOwnMascot(false);
+            extra = ' Mascote equipado: ele já aparece ao lado do seu nick no ranking.';
+            delivered = 'Mascote equipado';
+          } else {
+            extra = ' Entrega imediata: o item já está na sua conta' + (p.consumable ? '' : ' e em "Meus itens"') + '.';
+            delivered = 'Entregue na hora';
+          }
         }
         S.storeSales += 1;
         addLedger('loja', 'Entrega automática: ' + p.name + (delivered ? ' (' + delivered + ')' : ''), 0, 'fg');
         adminLog(SELF_NICK + ' comprou ' + p.name + ' por ' + fmt(p.price) + ' FG (entrega imediata).', 'GOLD', 'gold');
         save();
         closeModal();
+        if (p.petId) applyAdminData();
         refresh();
         toast('Compra realizada!', p.name + ' •' + extra, 'gold');
       }
@@ -4097,11 +4199,11 @@
      carregados. A identidade exibida acompanha a sessão. */
   var ACCOUNT_FIELDS = ['fg', 'bonusSpins', 'lastBonusDate', 'lastSpinBonusDate', 'lastBonusAmount', 'bonusStreak',
     'goldDoubleUntil', 'pointsDoubleUntil', 'spins', 'ledger', 'claimedAchievements', 'ownedItems', 'tickets', 'ticketNumbers', 'ticketSeq',
-    'myPrizes', 'readNotifications', 'profile', 'onboarding', 'missions'];
+    'myPrizes', 'readNotifications', 'profile', 'onboarding', 'missions', 'equippedPet'];
 
   /* Campos COMPARTILHADOS do site (todos os visitantes veem o mesmo):
      configuração do ADM, ranking, loja, bingo, sorteios, XP do clã, etc. */
-  var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'auxGiven', 'drawResults', 'bingo', 'storeSales', 'storeOrders', 'storeOrdersDeleted', 'siteLogs', 'seasonPayout', 'newPlayers', 'learning', 'deadlines', 'matchPrints', 'reactions'];
+  var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'auxGiven', 'drawResults', 'bingo', 'storeSales', 'storeOrders', 'storeOrdersDeleted', 'siteLogs', 'seasonPayout', 'newPlayers', 'learning', 'deadlines', 'matchPrints', 'reactions', 'mascots'];
 
   function accountKey(nick) {
     return D.nickKey ? D.nickKey(nick) : String(nick == null ? '' : nick).toLowerCase();
@@ -4123,7 +4225,7 @@
       goldDoubleUntil: 0, pointsDoubleUntil: 0,
       spins: [], ledger: [], claimedAchievements: [], ownedItems: [], tickets: {}, ticketNumbers: {}, ticketSeq: 14561,
       myPrizes: [], readNotifications: [], profile: null,
-      onboarding: { tourSeen: false, dismissed: false }, missions: {}
+      onboarding: { tourSeen: false, dismissed: false }, missions: {}, equippedPet: ''
     };
   }
 
@@ -4172,14 +4274,29 @@
   }
 
   function sendPresenceHeartbeat() {
-    if (!apiEnabled() || !isLoggedIn() || !window.FANATIC_API.heartbeat) return;
+    if (!apiEnabled() || !isLoggedIn()) return;
+    // Garante que a função heartbeat existe antes de chamar
+    if (!window.FANATIC_API.heartbeat) {
+      // Fallback: tenta atualizar presence via API genérica
+      if (window.FANATIC_API.getState) {
+        window.FANATIC_API.getState().then(function (out) {
+          var data = out.data || {};
+          if (data.teamPresence && typeof data.teamPresence === 'object') {
+            S.teamPresence = data.teamPresence;
+          }
+        }).catch(function () { });
+      }
+      return;
+    }
     window.FANATIC_API.heartbeat().then(function () {
       S.teamPresence = S.teamPresence || {};
       S.teamPresence[SELF_NICK] = Date.now();
-      if (teamPresenceSignature(S.teamPresence) !== teamPresenceRenderedSig) {
-        try { renderLeft(); } catch (e) { }
-      }
-    }).catch(function () { });
+      // Força renovação da presença visual imediatamente
+      try { renderLeft(); } catch (e) { }
+    }).catch(function (err) {
+      // Log silencioso em produção; em desenvolvimento poderia abrir console
+      if (window.console) console.warn('Heartbeat falhou:', err.message || err);
+    });
   }
 
   var apiSaveTimer = null;
@@ -4206,6 +4323,14 @@
       var data = out.data || {};
       ACCOUNT_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
       S.ownedItems = cleanOwnedItems(S.ownedItems);
+      syncAccountMascot();
+      // --- CORREÇÃO: atualiza status do membro no admin data ao fazer login ---
+      if (S.adminData && S.adminData.members && S.adminData.members[nick]) {
+        S.adminData.members[nick].status = 'Aprovada';
+        S.adminData.members[nick].role = 'Membro';
+        S.adminData.members[nick].lastLogin = Date.now();
+      }
+      // ---------------------------------------------------------------
       accountSavedHash = accountSnapshotHash();
       if (out.updatedAt) accountVersion = out.updatedAt;
       autoCreditOwnPrints();
@@ -4246,6 +4371,7 @@
     var localPrints = Array.isArray(S.matchPrints) ? S.matchPrints.slice() : [];
     SHARED_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
     S.reactions = (data.reactions && typeof data.reactions === 'object' && !Array.isArray(data.reactions)) ? data.reactions : {};
+    S.mascots = cleanMascotsLocal(S.mascots);
     // Rede lenta/recarga imediata: preserva os prints do próprio membro que
     // estão em análise localmente (ou que já terminaram antes do envio ao servidor).
     if (isLoggedIn() && Array.isArray(S.matchPrints)) {
@@ -4462,7 +4588,9 @@
             accountVersion = j.updatedAt || meta.updatedAt;
             if (hashText(JSON.stringify(server)) === accountSnapshotHash()) return;
             ACCOUNT_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
+            var mascotChanged = syncAccountMascot();
             accountSavedHash = accountSnapshotHash();
+            if (mascotChanged) maybeSaveShared();
             applyAdminData();
             refresh();
           });
@@ -4619,6 +4747,7 @@
       }
       snapshotAccount();
       loadAccountData(acc.nick);
+      syncAccountMascot();
       S.savedLoginId = fd.get('saveId') ? acc.nick : '';
       adminLog('Membro ' + acc.nick + ' entrou no site.', 'INFO', 'neon');
       save();
@@ -4690,6 +4819,7 @@
       };
       snapshotAccount();
       loadAccountData(S.accounts[key].nick);
+      syncAccountMascot();
       S.savedLoginId = fd.get('saveId') ? S.accounts[key].nick : '';
       save();
       closeModal();
@@ -5478,6 +5608,7 @@ function openPrintImageModal(id) {
     if (!nick) return;
     var member = (D.members || []).filter(function (m) { return m.nick === nick; })[0] || null;
     var dir = (typeof D.findPlayer === 'function' ? D.findPlayer(nick) : null) || {};
+    var pet = (member && member.pet) || (D.mascots && D.mascots[accountKey(nick)]) || '';
     var initials = (member && member.initials) || (nick.slice(0,2).toUpperCase());
     var tone = (member && member.tone) || 'green';
     var photo = (member && member.photo) || '';
@@ -5585,6 +5716,7 @@ function openPrintImageModal(id) {
     var body = '' +
       '<div class="mh-hero">' +
         U.avatar(initials, tone, { size: 62, ring: 'gold', photo: photo }) +
+        (pet ? U.petMarkup(pet, { size: 56, owner: nick, cls: 'mh-hero__pet' }) : '') +
         '<div class="mh-hero__meta">' +
           '<div class="mh-hero__name">' + esc(nick) + '</div>' +
           '<div class="mh-hero__sub">' + esc(role) + ' • #' + esc(String(rank)) + ' no ranking</div>' +
@@ -7309,6 +7441,7 @@ function openPrintImageModal(id) {
         refresh();
         return;
       case 'buy-product': buyProduct(el.dataset.id); return;
+      case 'equip-pet': toggleEquipPet(el.dataset.id); return;
       case 'join-draw': joinDraw(el.dataset.id); return;
       case 'edit-profile': if (!requireLogin('editar o perfil')) return; openEditProfile(); return;
       case 'take-ticket': {

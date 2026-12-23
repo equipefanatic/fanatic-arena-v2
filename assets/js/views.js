@@ -1438,22 +1438,27 @@
      ========================================================================== */
   function productCard(p, S) {
     var owned = !p.consumable && S.ownedItems.indexOf(p.id) !== -1;
+    var isPet = !!p.petId;
+    var petEquipped = isPet && owned && S.equippedPet === p.petId;
     var boostOn = (p.effect === 'points-double' && pointsActive(S)) || (p.effect === 'fg-double' && goldActive(S));
     var boostLabel = p.effect === 'fg-double' ? 'Ativo • 2x FG' : 'Ativo • 2x pontos';
     var fgMark = U.fgMark();
     var mediaCls = p.media === 'gold' ? ' product__media--gold' : (p.media === 'art' ? ' product__media--art' : '');
     var themeCls = p.category ? ' product__media--' + String(p.category).replace(/[^a-z0-9_-]/gi, '') : '';
+    var petCls = isPet ? ' product__media--pet' : '';
     var curMark = fgMark;
     var buyCls = p.media === 'gold' ? 'btn--gold' : 'btn--primary';
 
-    return '<article class="card card--hover product">' +
-      '<div class="product__media' + mediaCls + themeCls + '">' +
-        (p.image ? '<img src="' + esc(p.image) + '" alt="" width="440" height="236" loading="lazy">' : '') +
-        (p.category === 'reetfps' ? '<img class="product__logo" src="assets/img/logo-reet.png" alt="" aria-hidden="true" loading="lazy">' : '') +
-        '<span class="product__watermark" aria-hidden="true">' + icon(p.icon) + '</span>' +
+    return '<article class="card card--hover product' + (isPet ? ' product--pet' : '') + '">' +
+      '<div class="product__media' + mediaCls + themeCls + petCls + '">' +
+        (isPet
+          ? '<span class="product__pet-preview" aria-hidden="true">' + U.petMarkup(p.petId, { size: 86 }) + '</span>'
+          : (p.image ? '<img src="' + esc(p.image) + '" alt="" width="440" height="236" loading="lazy">' : '') +
+            (p.category === 'reetfps' ? '<img class="product__logo" src="assets/img/logo-reet.png" alt="" aria-hidden="true" loading="lazy">' : '') +
+            '<span class="product__watermark" aria-hidden="true">' + icon(p.icon) + '</span>' +
+            '<span class="product__glyph">' + icon(p.icon) + '</span>') +
         (p.badge ? '<span class="product__badge">' + U.badge(p.badge, p.badgeStyle || 'gold', null, p) + '</span>' : '') +
         '<span class="product__cat">' + esc(p.catLabel) + '</span>' +
-        '<span class="product__glyph">' + icon(p.icon) + '</span>' +
       '</div>' +
       '<div class="product__body">' +
         '<h3 class="product__name">' + esc(p.name) + '</h3>' +
@@ -1464,9 +1469,11 @@
         '</div>' +
         (boostOn
           ? '<button class="btn btn--gold btn--sm btn--block" type="button" disabled>' + icon('check') + boostLabel + '</button>'
-          : owned
-            ? '<button class="btn btn--secondary btn--sm btn--block" type="button" disabled>' + icon('check') + 'Adquirido</button>'
-            : '<button class="btn ' + buyCls + ' btn--sm btn--block" type="button" data-action="buy-product" data-id="' + p.id + '">' + icon('cart') + 'Comprar</button>') +
+          : owned && isPet
+            ? '<button class="btn ' + (petEquipped ? 'btn--secondary' : 'btn--gold') + ' btn--sm btn--block" type="button" data-action="equip-pet" data-id="' + esc(p.id) + '">' + icon(petEquipped ? 'check' : 'paw') + (petEquipped ? 'Desequipar mascote' : 'Equipar mascote') + '</button>'
+            : owned
+              ? '<button class="btn btn--secondary btn--sm btn--block" type="button" disabled>' + icon('check') + 'Adquirido</button>'
+              : '<button class="btn ' + buyCls + ' btn--sm btn--block" type="button" data-action="buy-product" data-id="' + p.id + '">' + icon('cart') + 'Comprar</button>') +
       '</div>' +
     '</article>';
   }
@@ -1486,7 +1493,7 @@
     var head = U.pageHead(
       icon('bag') + 'Loja oficial',
       'Loja <em>FANATIC</em>',
-      'Pacotes REETFPS, PB Cash, giros na roleta e itens em dobro. Use seu saldo em FG.',
+      'Pacotes REETFPS, PB Cash, giros na roleta, itens em dobro e mascotes 3D. Use seu saldo em FG.',
       (logged
         ? '<div class="balance-chips">' +
             '<span class="balance-chip">' + icon('wallet') + U.fmt(S.fg) + ' ' + U.fgMark() + '</span>' +
@@ -1985,6 +1992,14 @@
       '</div>';
     }).join('');
     var permanentRows = owned.map(function (p) {
+      if (p.petId) {
+        var equipped = S.equippedPet === p.petId;
+        return '<div class="list-row list-row--pet">' +
+          '<span class="list-row__pet">' + U.petMarkup(p.petId, { size: 46 }) + '</span>' +
+          '<div class="list-row__body"><div class="list-row__title">' + esc(p.name) + '</div><div class="list-row__sub">Mascote 3D • ' + (equipped ? 'equipado no seu nick no ranking' : 'guardado na sua conta') + '</div></div>' +
+          '<button class="btn ' + (equipped ? 'btn--secondary' : 'btn--gold') + ' btn--sm" type="button" data-action="equip-pet" data-id="' + esc(p.id) + '">' + icon(equipped ? 'check' : 'paw') + (equipped ? 'Desequipar' : 'Equipar') + '</button>' +
+        '</div>';
+      }
       return '<div class="list-row">' +
         '<span class="history-row__icon">' + icon(p.icon) + '</span>' +
         '<div class="list-row__body"><div class="list-row__title">' + esc(p.name) + '</div><div class="list-row__sub">' + esc(p.catLabel) + ' • Item permanente da Loja</div></div>' +

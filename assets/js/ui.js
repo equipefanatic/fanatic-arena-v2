@@ -114,6 +114,31 @@
     '</div>';
   }
 
+  /* Mascote 3D / fallback emoji. O sprite e a animação vêm de pets3d.js;
+     aqui só montamos o elemento com o tamanho e o tipo de animação. */
+  var PET_FALLBACK = {
+    dragon3d: { name: 'Dragão 3D FANATIC', animation: 'fly', emoji: '🐉' }
+  };
+  function petInfo(id) {
+    var key = String(id == null ? '' : id).trim();
+    if (!key) return null;
+    var defs = (window.FANATIC_PETS && window.FANATIC_PETS.defs) || {};
+    return defs[key] || PET_FALLBACK[key] || null;
+  }
+  function petMarkup(id, opts) {
+    opts = opts || {};
+    var key = String(id == null ? '' : id).trim();
+    var info = petInfo(key);
+    if (!info) return '';
+    var safeId = key.replace(/[^a-z0-9_-]/gi, '');
+    if (!safeId) return '';
+    var anim = String(info.animation || 'fly').replace(/[^a-z0-9_-]/gi, '') || 'fly';
+    var size = Math.max(16, Math.min(220, Math.round(Number(opts.size) || 34)));
+    var label = opts.label || (info.name + (opts.owner ? ' de ' + opts.owner : ''));
+    var cls = 'pet pet--' + safeId + ' pet--' + anim + (opts.cls ? ' ' + opts.cls : '');
+    return '<span class="' + cls + '" style="--pet-size:' + size + 'px" data-pet="' + safeId + '" role="img" aria-label="' + esc(label) + '" title="' + esc(label) + '"></span>';
+  }
+
   function podium(top3) {
     var places = { 1: 'Campeão', 2: 'Vice-campeão', 3: '3º lugar' };
     return '<div class="podium" role="list" aria-label="Pódio da temporada">' + top3.map(function (p) {
@@ -123,6 +148,7 @@
           (p.rank === 1 ? '<span class="podium__crown">' + icon('crown') + '</span>' : '') +
           avatar(p.initials, p.tone || 'green', { size: size, ring: 'gold', photo: p.photo || null }) +
         '</div>' +
+        (p.pet ? petMarkup(p.pet, { size: 40, owner: p.nick, cls: 'podium__pet' }) : '') +
         '<div class="podium__name" title="' + esc(p.nick) + '">' + esc(p.nick) + fntcSeal(p) + '</div>' +
         '<div class="podium__pts">' + fmt(p.points) + ' pts</div>' +
         '<div class="podium__base"><span class="podium__rank">' + p.rank + '</span>' + (function(){ var mv=(window.FANATIC_DATA&&window.FANATIC_DATA.rankMove&&window.FANATIC_DATA.rankMove[p.nick])||'same'; var mi=mv==='up'?'<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3M3.5 5.5 6 3l2.5 2.5"/></svg>':(mv==='down'?'<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v6M3.5 6.5 6 9l2.5-2.5"/></svg>':'<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h6"/></svg>'); var ml=mv==='up'?'Subiu':(mv==='down'?'Desceu':'Mesma posição'); return '<span class="rank-move rank-move--'+mv+'" title="'+ml+'" aria-label="'+ml+'">'+mi+'</span>'; })() + '<span class="podium__place">' + places[p.rank] + '</span></div>' +
@@ -175,6 +201,7 @@
           '<td><div class="cell-user">' +
             avatar(r.initials, r.tone, { size: 26, photo: r.photo || null }) +
             '<div class="cell-user__meta"><button type="button" class="cell-user__name cell-user__namebtn' + memberNameClass(r) + '" data-action="open-member" data-nick="' + esc(r.nick) + '">' + esc(r.nick) + '</button>' + fntcSeal(r) + '<span class="cell-user__tag">' + esc(r.tag) + '</span></div>' +
+            (r.pet ? petMarkup(r.pet, { size: 32, owner: r.nick, cls: 'cell-user__pet' }) : '') +
           '</div></td>' +
           '<td class="t-right"><strong class="gold-value">' + fmt(r.points) + '</strong></td>' +
           '<td class="t-right hide-sm">' + fmt(r.kills || 0) + '</td>' +
@@ -189,6 +216,7 @@
         '<td><div class="cell-user">' +
           avatar(r.initials, r.tone, { size: compact ? 28 : 30, photo: r.photo || null }) +
           '<div class="cell-user__meta"><button type="button" class="cell-user__name cell-user__namebtn' + memberNameClass(r) + '" data-action="open-member" data-nick="' + esc(r.nick) + '">' + esc(r.nick) + '</button>' + fntcSeal(r) + (compact ? '' : '<span class="cell-user__tag">' + esc(r.tag) + '</span>') + '</div>' +
+          (r.pet ? petMarkup(r.pet, { size: compact ? 28 : 32, owner: r.nick, cls: 'cell-user__pet' }) : '') +
         '</div></td>' +
         (compact ? '' : '<td class="t-right hide-sm">' + fmt(r.matches) + '</td><td class="t-right hide-xs">' + fmt(r.wins) + '</td>') +
         '<td class="t-right"><strong class="gold-value">' + fmt(r.points) + '</strong></td>' +
@@ -314,6 +342,7 @@
     fgValue: fgValue,
     avatar: avatar,
     badge: badge,
+    petMarkup: petMarkup,
     countdown: countdown,
     countdownParts: countdownParts,
     progress: progress,

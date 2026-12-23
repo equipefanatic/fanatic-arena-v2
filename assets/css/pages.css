@@ -837,6 +837,45 @@
 }
 .product__media--dobros .product__watermark { color: var(--c-gold); opacity: .12; }
 
+/* Mascotes 3D: prévia animada no card da Loja */
+.product__media--mascotes {
+  background:
+    radial-gradient(120% 95% at 50% 108%, rgba(22, 201, 0, .34), transparent 62%),
+    radial-gradient(85% 80% at 50% -5%, rgba(240, 201, 75, .22), transparent 70%),
+    linear-gradient(160deg, #142213 0%, #0B140B 52%, #080A08 100%);
+}
+.product__media--mascotes::before {
+  background-image:
+    linear-gradient(rgba(22, 201, 0, .07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(240, 201, 75, .055) 1px, transparent 1px);
+}
+.product--pet:hover { border-color: var(--c-gold-border-strong); }
+.product__pet-preview {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .5));
+  transition: transform var(--t);
+}
+.product:hover .product__pet-preview { transform: translateY(-3px) scale(1.04); }
+.product--pet .product__cat { color: var(--c-gold-light); }
+
+/* Mascote equipado em "Meus itens" */
+.list-row__pet {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--c-green-soft);
+  border: 1px solid var(--c-border-green);
+}
+.list-row__pet .pet { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .5)); }
+
 /* Reflexo que atravessa o cartão no hover */
 .product__media:not(.product__media--art)::after {
   content: '';
@@ -1627,6 +1666,7 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
 
 /* Histórico do jogador (modal) */
 .mh-hero { display:flex; align-items:center; gap:14px; margin-bottom:14px; }
+.mh-hero__pet { filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .55)); }
 .mh-hero__name { font-size:20px; font-weight:800; color:var(--c-white); line-height:1.1; }
 .mh-hero__sub { margin-top:4px; font-size:12px; color:var(--c-gray); }
 .mh-stats { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; margin-bottom:14px; }

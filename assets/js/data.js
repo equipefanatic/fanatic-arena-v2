@@ -446,6 +446,7 @@
       { id: 'reetfps', label: 'REETFPS', icon: 'shield-check' },
       { id: 'pbcash', label: 'PB Cash', icon: 'coins' },
       { id: 'roleta', label: 'Roleta', icon: 'wheel' },
+      { id: 'mascotes', label: 'Mascotes 3D', icon: 'paw' },
       { id: 'dobros', label: 'Itens em Dobro', icon: 'sparkles' }
     ],
     products: [
@@ -460,8 +461,18 @@
       { id: 'pb-52000', name: 'PB CASH X 52,000', desc: 'Pacote de 52.000 PB Cash.', category: 'pbcash', catLabel: 'PB Cash', price: 1600, currency: 'fg', icon: 'coins', media: 'gold', consumable: true },
       { id: 'giro-1', name: '1 GIRO NA ROLETA', desc: 'Um giro extra na Roleta de FG, usado antes do saldo em FG.', category: 'roleta', catLabel: 'Roleta', price: 60, currency: 'fg', icon: 'wheel', media: 'neon', consumable: true, effect: 'spin' },
       { id: 'fg-2x', name: 'ITEM DE FG EM DOBRO', desc: 'Dobra todo o FG que você ganhar por 24 horas (vitórias, bônus diário e prêmios da roleta).', category: 'dobros', catLabel: 'Itens em Dobro', price: 2000, currency: 'fg', icon: 'sparkles', media: 'gold', badge: '2x', consumable: true, effect: 'fg-double' },
-      { id: 'pts-2x', name: 'ITEM DE PONTOS DA TEMPORADA EM DOBRO', desc: 'Dobra os pontos conquistados nas partidas por 24 horas.', category: 'dobros', catLabel: 'Itens em Dobro', price: 1200, currency: 'fg', icon: 'trending-up', media: 'neon', badge: '2x', consumable: true, effect: 'points-double' }
+      { id: 'pts-2x', name: 'ITEM DE PONTOS DA TEMPORADA EM DOBRO', desc: 'Dobra os pontos conquistados nas partidas por 24 horas.', category: 'dobros', catLabel: 'Itens em Dobro', price: 1200, currency: 'fg', icon: 'trending-up', media: 'neon', badge: '2x', consumable: true, effect: 'points-double' },
+      { id: 'mascote-dragao-3d', name: 'DRAGÃO 3D FANATIC', desc: 'Mascote 3D exclusivo da arena. Fica vinculado à sua conta e aparece voando ao lado do seu nick no ranking.', category: 'mascotes', catLabel: 'Mascotes 3D', price: 2500, currency: 'fg', icon: 'paw', media: 'gold', badge: '3D', consumable: false, petId: 'dragon3d' }
     ],
+
+    /* ---------- Mascotes ----------
+       Catálogo visual dos mascotes. O render 3D fica em pets3d.js; aqui fica
+       o vínculo com a Loja (product.petId) e o tipo de animação no ranking. */
+    pets: {
+      dragon3d: { id: 'dragon3d', name: 'Dragão 3D FANATIC', animation: 'fly', emoji: '🐉' }
+    },
+    /* nick normalizado -> petId equipado (estado compartilhado do site). */
+    mascots: {},
     storeGoal: { target: 2000, label: 'Meta da Loja • Dezembro' },
 
     /* ---------- Clã FANATIC: POP XP, nível e ranking ----------
@@ -669,6 +680,26 @@
     D.recentUsers = D.members.slice().sort(function (a, b) {
       return String(b.createdAt).localeCompare(String(a.createdAt));
     }).slice(0, 5);
+
+    /* Mascote equipado: o mapa compartilhado D.mascots (nick normalizado ->
+       petId) é aplicado aos membros e ao ranking a cada rebuild. Só quem tem o
+       pet equipado recebe a propriedade; os demais ficam sem mascote. */
+    var petMap = (D.mascots && typeof D.mascots === 'object' && !Array.isArray(D.mascots)) ? D.mascots : {};
+    var petCatalog = D.pets || {};
+    function petFor(nick) {
+      var id = petMap[nickKey(nick)];
+      id = typeof id === 'string' ? id : '';
+      return (id && Object.prototype.hasOwnProperty.call(petCatalog, id)) ? id : '';
+    }
+    function stampPet(row) {
+      var pet = petFor(row.nick);
+      if (pet) row.pet = pet;
+      else if ('pet' in row) delete row.pet;
+    }
+    D.members.forEach(stampPet);
+    D.ranking.forEach(stampPet);
+    D.players.forEach(function (p) { if (p.member) stampPet(p.member); });
+
     D.rebuild = buildMembers;
   })();
 

@@ -182,6 +182,49 @@ function mergeReactions(serverRaw, incomingRaw, onlyVoter) {
   return out;
 }
 
+/* Mascotes 3D equipados: mapa nick normalizado -> petId. Membro só altera o
+   próprio nick (valor vazio remove); o Master sincroniza a união sanitizada. */
+const MASCOT_IDS = ['dragon3d'];
+function cleanMascots(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  let n = 0;
+  Object.keys(raw).forEach(function (k) {
+    if (n >= 400) return;
+    const key = normNick(k).slice(0, 60);
+    if (!key) return;
+    const id = String(raw[k] == null ? '' : raw[k]).trim();
+    if (MASCOT_IDS.indexOf(id) === -1) return;
+    out[key] = id;
+    n++;
+  });
+  return out;
+}
+function mergeMascots(serverRaw, incomingRaw, onlyNick) {
+  const out = cleanMascots(serverRaw);
+  const incoming = cleanMascots(incomingRaw);
+  const me = onlyNick ? normNick(onlyNick).slice(0, 60) : '';
+  if (me) {
+    // Só o próprio nick muda; valor vazio recebido de forma explícita desequipa.
+    let found = false, rawVal = '';
+    if (incomingRaw && typeof incomingRaw === 'object' && !Array.isArray(incomingRaw)) {
+      Object.keys(incomingRaw).forEach(function (k) {
+        if (normNick(k).slice(0, 60) === me) {
+          found = true;
+          rawVal = String(incomingRaw[k] == null ? '' : incomingRaw[k]).trim();
+        }
+      });
+    }
+    if (found) {
+      if (MASCOT_IDS.indexOf(rawVal) !== -1) out[me] = rawVal;
+      else delete out[me];
+    }
+    return out;
+  }
+  Object.keys(incoming).forEach(function (k) { out[k] = incoming[k]; });
+  return out;
+}
+
 /* Só aprova sozinho print com leitura completa, placar válido, sem duplicidade. */
 function validAutoPrint(p, serverPrints) {
   const awards = Array.isArray(p.awards) ? p.awards : [];
@@ -318,6 +361,7 @@ module.exports = async function handler(req, res) {
       deletedOrders.forEach(function (id) { deletedSet[id] = true; });
       data.storeOrdersDeleted = deletedOrders;
       data.reactions = cleanReactions(data.reactions);
+      data.mascots = cleanMascots(data.mascots);
       if (Array.isArray(data.storeOrders)) {
         data.storeOrders = data.storeOrders.filter(function (o) {
           return o && !deletedSet[String(o.id || '')] && (master || (me && normNick(o.buyer) === me));
@@ -417,12 +461,15 @@ module.exports = async function handler(req, res) {
       next.matchPrints = mergeMemberPrints(baseList, incomingPrints, acc.nick, autoIds);
       // Reações do histórico: membro só grava as próprias curtidas; preserva as dos outros.
       next.reactions = mergeReactions(current.reactions, data.reactions, me);
+      // Mascote equipado: membro só altera o próprio nick; preserva os dos outros.
+      next.mascots = mergeMascots(current.mascots, data.mascots, acc.nick);
       data = next;
     } else {
       // Master: preserva logs/pedidos criados por membros em snapshots antigos.
       data = Object.assign({}, data);
       data.siteLogs = mergeSiteLogs(currentNow.siteLogs, data.siteLogs);
       data.reactions = mergeReactions(currentNow.reactions, data.reactions, null);
+      data.mascots = mergeMascots(currentNow.mascots, data.mascots, null);
       const deletedOrders = cleanOrderIdList(
         (Array.isArray(data.storeOrdersDeleted) ? data.storeOrdersDeleted : []).concat(currentNow.storeOrdersDeleted || [])
       );
