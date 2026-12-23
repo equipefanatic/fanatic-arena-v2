@@ -618,9 +618,10 @@
       if (!ovm || typeof ovm !== 'object' || ovm._deleted) return;
       var nk = D.nickKey ? D.nickKey(k) : String(k).toLowerCase();
       if (BASE_MEMBER_NICKS[nk]) return;
-      // Preserva o status de quem já tem conta logada; senão, segue como "Sem conta".
+      // Conta no site (sessão atual ou lista de contas de /api/players) => "Aprovada".
       var alreadyHasAccount = !!(S.session && S.session.nick && D.nickKey && D.nickKey(S.session.nick) === nk);
-      var statusInit = alreadyHasAccount ? 'Aprovada' : 'Sem conta';
+      var hasSiteAccount = !!(S.accountNicks && S.accountNicks[nk]);
+      var statusInit = (alreadyHasAccount || hasSiteAccount) ? 'Aprovada' : 'Sem conta';
       var crestMember = !!ovm._crestMember;
       var canon = directoryOnlyNick(k) || (crestMember ? String(ovm.nick || k).trim() : null);
       if (!canon) return;
@@ -629,6 +630,8 @@
         fg: 0, points: 0, wins: 0, losses: 0, matches: 0, kills: 0, deaths: 0, assists: 0,
         patente: null, spinsTotal: 0, bonusSpins: 0, results: 0
       }, ovm, { nick: canon });
+      // Um status antigo gravado como "Sem conta" não vale se o nick tem conta.
+      if (dm.status === 'Sem conta' && (alreadyHasAccount || hasSiteAccount)) dm.status = 'Aprovada';
       if (crestMember) dm._crestMember = true;
       dm.fg = 0; dm.bonusSpins = 0; dm.spinsTotal = 0; dm.results = 0;
       dm.points = toInt(dm.points, 0, 0);
@@ -4260,16 +4263,20 @@
   function refreshTeamPresence() {
     if (!apiEnabled() || !window.FANATIC_API.players) return;
     window.FANATIC_API.players().then(function (out) {
-      var photos = {}, presence = {};
+      var photos = {}, presence = {}, accountNicks = {};
       (out.players || []).forEach(function (p) {
         if (!p || !p.nick) return;
+        var nk = D.nickKey ? D.nickKey(p.nick) : String(p.nick).toLowerCase();
+        accountNicks[nk] = true;
         if (p.photo) photos[p.nick] = p.photo;
         if (p.lastSeen) presence[p.nick] = Number(p.lastSeen) || 0;
       });
       var photosChanged = JSON.stringify(photos) !== JSON.stringify(S.remotePhotos || {});
+      var accountsChanged = JSON.stringify(accountNicks) !== JSON.stringify(S.accountNicks || {});
       S.remotePhotos = photos;
       S.teamPresence = presence;
-      if (photosChanged) { applyAdminData(); refresh(); return; }
+      S.accountNicks = accountNicks;
+      if (photosChanged || accountsChanged) { applyAdminData(); refresh(); return; }
       if (teamPresenceSignature(S.teamPresence) !== teamPresenceRenderedSig) {
         try { renderLeft(); } catch (e) { renderRight(); }
       }

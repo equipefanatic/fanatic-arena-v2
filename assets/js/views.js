@@ -2104,11 +2104,20 @@
     var u = D.user;
     var me = u.nick;
     var wallet = (S.auxWallets || {})[me] || { fg: 100, spins: 100, at: Date.now() };
+    var nickKey = D.nickKey || function (n) { return String(n == null ? '' : n).normalize('NFKC').trim().toLowerCase(); };
+    function findMember(nick) {
+      var k = nickKey(nick);
+      return D.members.filter(function (x) { return nickKey(x.nick) === k; })[0] || null;
+    }
+    // Toda entrada da lista vem de uma conta registrada (contas locais ou a lista
+    // do servidor /api/auxiliar/members, que junta accounts+players). O catálogo
+    // D.members serve só para foto/cargo — não indica se o membro tem cadastro.
     var recruited = Object.keys(S.accounts || {}).map(function (k) { return S.accounts[k]; })
       .filter(function (a) { return a && a.aux === me; })
       .concat((S.auxRecruited || []).filter(function (a) { return a && a.nick; }))
+      .map(function (a) { return Object.assign({}, a, { hasAccount: true }); })
       .filter(function (a, i, arr) {
-        return arr.findIndex(function (x) { return String(x.nick).toLowerCase() === String(a.nick).toLowerCase(); }) === i;
+        return arr.findIndex(function (x) { return nickKey(x.nick) === nickKey(a.nick); }) === i;
       });
     var grants = (S.auxGrants || []).filter(function (g) { return g.from === me; });
     var nextAt = (Number(wallet.at) || Date.now()) + 30 * 86400000;
@@ -2132,13 +2141,13 @@
       cardHead('Membros que vieram por você', 'users', { right: U.badge(recruited.length + ' membro' + (recruited.length === 1 ? '' : 's'), 'muted') }) +
       (recruited.length
         ? '<div class="list">' + recruited.map(function (a) {
-            var m = D.members.filter(function (x) { return x.nick === a.nick; })[0];
+            var m = findMember(a.nick);
             var joined = a.createdAt ? U.dateTime(new Date(a.createdAt).toISOString().slice(0, 16).replace('T', ' ')) : '—';
             return '<div class="list-row">' +
               U.avatar(String(a.nick).slice(0, 2).toUpperCase(), m ? m.tone : 'green', { size: 34, photo: m ? m.photo : null }) +
               '<div class="list-row__body"><div class="list-row__title">' + esc(a.nick) + '</div>' +
                 '<div class="list-row__sub">Recrutado em ' + esc(joined) + '</div></div>' +
-              (m
+              (m || a.hasAccount
                 ? '<button class="btn btn--gold btn--sm" type="button" data-action="aux-send" data-nick="' + esc(a.nick) + '">' + icon('send') + 'Enviar</button>'
                 : U.badge('Sem cadastro de membro', 'muted', 'lock')) +
             '</div>';
@@ -2174,13 +2183,13 @@
         ? '<div class="table-wrap"><table class="table">' +
             '<thead><tr><th>Membro</th><th class="t-right">Saldo FG</th><th class="t-right">Giros</th><th class="t-right">Ação</th></tr></thead>' +
             '<tbody>' + recruited.map(function (a) {
-              var m = D.members.filter(function (x) { return x.nick === a.nick; })[0];
+              var m = findMember(a.nick);
               return '<tr>' +
                 '<td><div class="cell-user">' + U.avatar(String(a.nick).slice(0, 2).toUpperCase(), m ? m.tone : 'green', { size: 28, photo: m ? m.photo : null }) +
                   '<div class="cell-user__meta"><span class="cell-user__name">' + esc(a.nick) + '</span></div></div></td>' +
                 '<td class="t-right"><strong class="gold-value">' + U.fmt(m ? m.fg : (a.fg != null ? a.fg : 0)) + '</strong></td>' +
                 '<td class="t-right"><strong>' + U.fmt(m ? m.bonusSpins : (a.spins != null ? a.spins : 0)) + '</strong></td>' +
-                '<td class="t-right">' + (m
+                '<td class="t-right">' + (m || a.hasAccount
                   ? '<button class="btn btn--gold btn--sm" type="button" data-action="aux-send" data-nick="' + esc(a.nick) + '">' + icon('send') + 'Enviar</button>'
                   : U.badge('Sem cadastro', 'muted', 'lock')) + '</td>' +
               '</tr>';
