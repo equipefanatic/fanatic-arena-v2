@@ -1400,6 +1400,21 @@
     '</section>';
   }
 
+  function partnersCardHtml() {
+    var partners = D.partners.map(function (p) {
+      var inner = p.logo
+        ? '<img class="partner__logo" src="' + p.logo + '" alt="' + esc(p.name) + '" width="803" height="193" loading="lazy">'
+        : icon(p.icon) + esc(p.name);
+      return p.href
+        ? '<a class="partner partner--link" href="' + p.href + '" target="_blank" rel="noopener noreferrer" title="' + esc(p.name) + ' — site oficial">' + inner + '</a>'
+        : '<span class="partner" title="Parceiro oficial FANATIC">' + inner + '</span>';
+    }).join('');
+    return '<section class="card side-card" aria-label="Parceiros oficiais">' +
+      '<div class="card__head" style="margin-bottom:10px"><h2 class="card__title" style="font-size:13px">' + icon('shield-check') + '<span>Parceiros Oficiais</span></h2></div>' +
+      '<div class="partners-grid">' + partners + '</div>' +
+    '</section>';
+  }
+
   function renderLeft() {
     var u = getUser();
     var logged = isLoggedIn();
@@ -1438,6 +1453,21 @@
         : '<span class="partner" title="Parceiro oficial FANATIC">' + inner + '</span>';
     }).join('');
 
+    var sidebarMissions = (H.sidebarMissionCard) ? H.sidebarMissionCard(S) : '';
+    var balanceTop = logged
+      ? '<section class="card side-card balance-card" aria-label="Meu saldo">' +
+          '<div class="balance-card__label">' + icon('wallet') + 'Meu Saldo</div>' +
+          '<div class="balance-card__fg">' + fmt(S.fg) + U.fgMark() + '</div>' +
+          '<div class="balance-card__actions">' +
+            '<a class="btn btn--primary btn--sm" href="#/loja">' + icon('bag') + 'Ir para a Loja</a>' +
+            '<a class="btn btn--secondary btn--sm btn--icon" href="#/membro" aria-label="Ver extrato de FG" title="Ver extrato de FG">' + icon('file-text') + '</a>' +
+          '</div>' +
+        '</section>'
+      : '<section class="card side-card" style="text-align:center" aria-label="Entrar no site">' +
+          '<span class="shortcut__icon shortcut__icon--gold" style="margin:0 auto 10px">' + icon('user') + '</span>' +
+          '<p class="txt-sm muted" style="margin-bottom:10px">Entre no site para ver saldo, bônus, notificações e as áreas de membro, auxiliar e ADM.</p>' +
+          '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="login-required" data-feature="entrar no site">' + icon('user') + 'Entrar ou criar conta</button>' +
+        '</section>';
     document.getElementById('leftSidebar').innerHTML =
       '<div class="drawer-head">' +
         '<a class="brand" href="#/inicio" aria-label="FANATIC Arena 2.0">' +
@@ -1447,6 +1477,7 @@
         '<button class="icon-btn" type="button" id="drawerClose" aria-label="Fechar menu">' + icon('x') + '</button>' +
       '</div>' +
 
+      balanceTop +
       navBlock +
 
       (logged
@@ -1475,30 +1506,13 @@
                 ? '<div class="bonus-card__cooldown"><span class="bonus-card__cooldown-lbl">' + icon('clock') + 'Próximo giro em</span>' + resetCountdown + '</div>'
                 : '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="claim-spin-bonus">' + icon('wheel') + 'Resgatar 1 giro</button>') +
             '</section>' +
+            sidebarMissions +
           '</div>'
         : '') +
 
       '<div class="side-category">' +
         '<span class="side-category__label">' + icon('info') + 'Informações</span>' +
         teamCardHtml() +
-        (logged
-          ? '<section class="card side-card balance-card" aria-label="Meu saldo">' +
-              '<div class="balance-card__label">' + icon('wallet') + 'Meu Saldo</div>' +
-              '<div class="balance-card__fg">' + fmt(S.fg) + U.fgMark() + '</div>' +
-              '<div class="balance-card__actions">' +
-                '<a class="btn btn--primary btn--sm" href="#/loja">' + icon('bag') + 'Ir para a Loja</a>' +
-                '<a class="btn btn--secondary btn--sm btn--icon" href="#/membro" aria-label="Ver extrato de FG" title="Ver extrato de FG">' + icon('file-text') + '</a>' +
-              '</div>' +
-            '</section>'
-          : '<section class="card side-card" style="text-align:center" aria-label="Entrar no site">' +
-              '<span class="shortcut__icon shortcut__icon--gold" style="margin:0 auto 10px">' + icon('user') + '</span>' +
-              '<p class="txt-sm muted" style="margin-bottom:10px">Entre no site para ver saldo, bônus, notificações e as áreas de membro, auxiliar e ADM.</p>' +
-              '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="login-required" data-feature="entrar no site">' + icon('user') + 'Entrar ou criar conta</button>' +
-            '</section>') +
-        '<section class="card side-card" aria-label="Parceiros oficiais">' +
-          '<div class="card__head" style="margin-bottom:10px"><h2 class="card__title" style="font-size:13px">' + icon('shield-check') + '<span>Parceiros Oficiais</span></h2></div>' +
-          '<div class="partners-grid">' + partners + '</div>' +
-        '</section>' +
         '<section class="card side-card" aria-label="Grupos oficiais do clã">' +
           '<div class="card__head" style="margin-bottom:10px"><h2 class="card__title" style="font-size:13px">' + icon('users') + '<span>Grupos Oficiais</span></h2></div>' +
           '<div class="groups-grid">' + D.groups.map(function (g) {
@@ -1678,10 +1692,9 @@
       '</section>';
 
     var scoringCard = (route === 'temporada' && H.temporadaScoringCard) ? H.temporadaScoringCard(S) : '';
-    var sidebarMissions = (H.sidebarMissionCard) ? H.sidebarMissionCard(S) : '';
     var rightInfo = '<div class="side-category">' +
       '<span class="side-category__label">' + icon('info') + 'Informações</span>' +
-      goalCard + scoringCard + sidebarMissions + (logged ? notifs : '') + ev +
+      goalCard + scoringCard + (logged ? notifs : '') + ev + partnersCardHtml() +
     '</div>';
     var rightBonus = logged
       ? '<div class="side-category">' +
