@@ -373,6 +373,8 @@
     }
     var board = missionBoard(S);
     var list = weekly ? board.weekly : board.daily;
+    // Diárias já resgatadas saem da lista: ficam só as que ainda faltam.
+    if (!weekly) list = list.filter(function (m) { return !m.claimed; });
     function row(m) {
       var pct = Math.round((m.progress / m.target) * 100);
       var btn = '';
@@ -390,7 +392,8 @@
     }
     return '<article class="card mission-card anim-in" style="--i:6">' +
       cardHead(title, subIcon, { right: U.badge(subBadge, 'muted') }) +
-      list.map(row).join('') +
+      (list.length ? list.map(row).join('') :
+        '<div class="empty">' + icon('check-circle') + '<strong>Todas as missões diárias foram resgatadas</strong><span>As próximas missões diárias aparecem amanhã.</span></div>') +
     '</article>';
   }
 

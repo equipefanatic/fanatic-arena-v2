@@ -298,14 +298,22 @@
       time: 'Regras atuais', route: '#/roleta'
     });
 
-    /* 11) Prints de partida — análise, FG a resgatar e conferência do ADM */
+    /* 11) Prints de partida — notificações individuais (só quem recebeu pontos/FG) */
     if (S.matchPrints && S.matchPrints.length) {
+      var myNick = SELF_NICK || u.nick;
+      var myAwardsOf = function (m) {
+        return (m && Array.isArray(m.awards)) ? m.awards.filter(function (a) { return a && a.nick === myNick; }) : [];
+      };
       var processingPrints = 0, pendingPrints = 0;
       var claimablePrints = [];
       S.matchPrints.forEach(function (m) {
-        if (m.status === 'processing') processingPrints++;
-        else if (m.status === 'pending') pendingPrints++;
-        else if (m.status === 'approved' && !m.fgClaimed && (m.fgAmount > 0)) {
+        if (!m) return;
+        var mineOwner = (m.owner || myNick) === myNick;
+        if (m.status === 'processing') {
+          if (mineOwner) processingPrints++;
+        } else if (m.status === 'pending') {
+          pendingPrints++;
+        } else if (m.status === 'approved' && mineOwner && !m.fgClaimed && !(m.credited && m.credited[myNick]) && (m.fgAmount > 0)) {
           var until = (m.approvedAt || m.at) + (m.fgWindowMin || (D.matchFg ? D.matchFg.windowMin : 60)) * 60000;
           if (until > now) claimablePrints.push({ m: m, until: until });
         }
@@ -337,8 +345,16 @@
           time: 'Pendente agora', route: '#/adm'
         });
       }
-      // Resultado dos envios (aprovado / recusado) com detalhe.
-      (S.matchPrints || []).slice(0, 6).forEach(function (m) {
+      // Resultado dos envios (aprovado / recusado): individual, só para quem jogou/recebeu.
+      var myPrintEvents = S.matchPrints.filter(function (m) {
+        if (!m) return false;
+        if (m.status === 'rejected') return (m.owner || '') === myNick;
+        if (m.status === 'approved') return myAwardsOf(m).length > 0;
+        return false;
+      }).sort(function (a, b) {
+        return (Number(b.approvedAt || b.reviewedAt || b.at) || 0) - (Number(a.approvedAt || a.reviewedAt || a.at) || 0);
+      }).slice(0, 12);
+      myPrintEvents.forEach(function (m) {
         if (m.status === 'rejected') {
           list.push({
             id: 'n-print-rej-' + m.id, icon: 'x-circle', tone: 'muted', priority: 80,
@@ -347,12 +363,22 @@
             text: (m.rejectNote || 'A partida não foi aceita.') + ' Toque para ver o print.',
             time: U.timeAgo(m.reviewedAt || m.at), route: '#/membro'
           });
-        } else if (m.status === 'approved' && !(m.fgAmount > 0)) {
+        } else if (m.status === 'approved') {
+          var myAwards = myAwardsOf(m);
+          var myPts = 0, myFg = 0;
+          myAwards.forEach(function (a) {
+            myPts += Number(a.pts) || 0;
+            myFg += Number(a.fg) || 0;
+          });
+          var pf = (m.analysis && m.analysis.fields) || {};
+          var gainParts = [];
+          if (myPts > 0) gainParts.push('+' + fmt(myPts) + ' pt' + (myPts === 1 ? '' : 's'));
+          if (myFg > 0) gainParts.push('+' + fmt(myFg) + ' FG');
           list.push({
             id: 'n-print-ok-' + m.id, icon: 'check-circle', tone: 'neon', priority: 74,
             at: m.approvedAt || m.at, kind: 'event', printId: m.id,
-            title: 'Print aprovado',
-            text: 'Partida validada e pontos distribuídos. Toque para ver o print.',
+            title: 'Partida aprovada' + (myPts > 0 ? ' • +' + fmt(myPts) + ' pts' : ''),
+            text: (pf.map ? pf.map + ' • ' : '') + (gainParts.length ? 'Você recebeu ' + gainParts.join(' e ') + '. ' : 'Partida validada. ') + 'Toque para ver o print.',
             time: U.timeAgo(m.approvedAt || m.at), route: '#/membro'
           });
         }
@@ -996,6 +1022,7 @@
       myPrizes: [],
       onboarding: { tourSeen: false, dismissed: false },
       missions: {},
+      reactions: {},
       bingo: {
         status: 'idle',
         round: 1,
@@ -1292,7 +1319,9 @@
     var achievementCount = 0;
     if (isLoggedIn()) {
       achievementCount = D.achievements.filter(function (a) {
-        return a && a.active !== false && U.achievementInfo(a, S).unlocked;
+        if (!a || a.active === false) return false;
+        var info = U.achievementInfo(a, S);
+        return info.unlocked && !info.claimed;
       }).length;
     }
     document.getElementById('primaryNav').innerHTML = D.tabs.filter(function (t) {
@@ -1755,6 +1784,7 @@
     // Notificações sempre reflitam o estado ao vivo do site (saldo, prints,
     // sorteios, multiplicadores, conquistas, meta da loja, temporada...).
     D.notifications = buildNotifications();
+    refreshReactionWidgets();
     renderNav();
     renderLeft();
     renderRight();
@@ -4046,7 +4076,7 @@
 
   /* Campos COMPARTILHADOS do site (todos os visitantes veem o mesmo):
      configuração do ADM, ranking, loja, bingo, sorteios, XP do clã, etc. */
-  var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'auxGiven', 'drawResults', 'bingo', 'storeSales', 'storeOrders', 'storeOrdersDeleted', 'siteLogs', 'seasonPayout', 'newPlayers', 'learning', 'deadlines', 'matchPrints'];
+  var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'auxGiven', 'drawResults', 'bingo', 'storeSales', 'storeOrders', 'storeOrdersDeleted', 'siteLogs', 'seasonPayout', 'newPlayers', 'learning', 'deadlines', 'matchPrints', 'reactions'];
 
   function accountKey(nick) {
     return D.nickKey ? D.nickKey(nick) : String(nick == null ? '' : nick).toLowerCase();
@@ -4184,6 +4214,7 @@
     if (!data || typeof data !== 'object') return;
     var localPrints = Array.isArray(S.matchPrints) ? S.matchPrints.slice() : [];
     SHARED_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
+    S.reactions = (data.reactions && typeof data.reactions === 'object' && !Array.isArray(data.reactions)) ? data.reactions : {};
     // Rede lenta/recarga imediata: preserva os prints do próprio membro que
     // estão em análise localmente (ou que já terminaram antes do envio ao servidor).
     if (isLoggedIn() && Array.isArray(S.matchPrints)) {
@@ -5229,23 +5260,71 @@
     });
   }
 
-  function shareMemberProfile(nick) {
-    nick = String(nick || '').trim();
-    if (!nick) return;
-    var member = (D.members || []).filter(function (m) { return m.nick === nick; })[0] || {};
-    var row = (D.ranking || []).filter(function (r) { return r.nick === nick; })[0] || {};
-    var wins = Number(member.wins) || 0;
-    var losses = Number(member.losses) || 0;
-    var matches = wins + losses;
-    var wr = matches ? Math.round((wins / matches) * 100) : 0;
-    var text = nick + ' na FANATIC Arena • #' + (row.rank || '-') + ' no ranking • ' + fmt(row.points != null ? row.points : (member.points || 0)) + ' pts • ' + wins + ' vitórias • ' + wr + '% de aproveitamento';
-    if (navigator.share) {
-      navigator.share({ title: 'FANATIC Arena — ' + nick, text: text }).catch(function () {});
-    } else if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { toast('Resumo copiado!', 'Cole no WhatsApp ou Discord.', 'neon'); }).catch(function () { toast('Resumo do jogador', text, 'muted'); });
-    } else {
-      toast('Resumo do jogador', text, 'muted');
+  /* ---------- Curtidas no histórico do jogador (4 emojis, compartilhadas) ---------- */
+  var MEMBER_REACTIONS = [
+    { id: 'heart', emoji: '❤️', label: 'Curtir' },
+    { id: 'laugh', emoji: '😂', label: 'Rir' },
+    { id: 'fire', emoji: '🔥', label: 'Top' },
+    { id: 'clap', emoji: '👏', label: 'Aplaudir' }
+  ];
+  function reactionKey(v) {
+    var s = String(v == null ? '' : v).trim();
+    try { s = s.normalize('NFKC'); } catch (e) { /* navegador antigo */ }
+    return s.toLowerCase();
+  }
+  function memberReactionCounts(nick) {
+    var out = {};
+    MEMBER_REACTIONS.forEach(function (r) { out[r.id] = 0; });
+    var byVoter = (S.reactions && typeof S.reactions === 'object' && !Array.isArray(S.reactions)) ? S.reactions[reactionKey(nick)] : null;
+    if (!byVoter || typeof byVoter !== 'object') return out;
+    Object.keys(byVoter).forEach(function (voter) {
+      var counts = byVoter[voter] || {};
+      MEMBER_REACTIONS.forEach(function (r) {
+        out[r.id] += Math.max(0, Math.round(Number(counts[r.id]) || 0));
+      });
+    });
+    return out;
+  }
+  function memberReactionHtml(nick) {
+    var counts = memberReactionCounts(nick);
+    return '<div class="mh-reactions" data-mh-reactions="' + esc(nick) + '" role="group" aria-label="Curtidas de ' + esc(nick) + '">' +
+      MEMBER_REACTIONS.map(function (r) {
+        return '<button class="mh-reaction" type="button" data-action="react-member" data-nick="' + esc(nick) + '" data-emoji="' + r.id + '" aria-label="' + esc(r.label + ' com ' + r.emoji) + '" title="' + esc(r.label) + '">' +
+          '<span class="mh-reaction__em" aria-hidden="true">' + r.emoji + '</span>' +
+          '<span class="mh-reaction__n" data-reaction-count="' + r.id + '">' + counts[r.id] + '</span>' +
+        '</button>';
+      }).join('') +
+    '</div>';
+  }
+  function refreshReactionWidgets(nick) {
+    var nodes = document.querySelectorAll('[data-mh-reactions]');
+    var key = nick ? reactionKey(nick) : null;
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i];
+      var nodeNick = node.getAttribute('data-mh-reactions') || '';
+      if (key && reactionKey(nodeNick) !== key) continue;
+      var counts = memberReactionCounts(nodeNick);
+      MEMBER_REACTIONS.forEach(function (r) {
+        var el = node.querySelector('[data-reaction-count="' + r.id + '"]');
+        if (el) el.textContent = counts[r.id];
+      });
     }
+  }
+  function reactToMember(nick, emojiId) {
+    if (!requireLogin('curtir o jogador')) return;
+    nick = String(nick || '').trim();
+    var type = MEMBER_REACTIONS.filter(function (r) { return r.id === emojiId; })[0];
+    if (!nick || !type) return;
+    var targetKey = reactionKey(nick), voterKey = reactionKey(S.session && S.session.nick);
+    if (!targetKey || !voterKey) return;
+    if (!S.reactions || typeof S.reactions !== 'object' || Array.isArray(S.reactions)) S.reactions = {};
+    var byVoter = S.reactions[targetKey];
+    if (!byVoter || typeof byVoter !== 'object' || Array.isArray(byVoter)) byVoter = S.reactions[targetKey] = {};
+    var mine = byVoter[voterKey];
+    if (!mine || typeof mine !== 'object' || Array.isArray(mine)) mine = byVoter[voterKey] = {};
+    mine[type.id] = Math.min(9999, Math.max(0, Math.round(Number(mine[type.id]) || 0)) + 1);
+    save();
+    refreshReactionWidgets(nick);
   }
 
   var celebrationTimer = null;
@@ -5424,7 +5503,7 @@ function openPrintImageModal(id) {
           '<div class="mh-hero__name">' + esc(nick) + '</div>' +
           '<div class="mh-hero__sub">' + esc(role) + ' • #' + esc(String(rank)) + ' no ranking</div>' +
         '</div>' +
-        '<button class="btn btn--secondary btn--sm mh-share" type="button" data-action="share-profile" data-nick="' + esc(nick) + '">' + icon('arrow-up-right') + 'Compartilhar</button>' +
+        memberReactionHtml(nick) +
       '</div>' +
       (memberBadges.length ? '<div class="mh-badges">' + memberBadges.map(function (b) {
         return '<span class="mh-badge' + (b.tone === 'gold' ? ' mh-badge--gold' : '') + '">' + icon(b.icon) + esc(b.label) + '</span>';
@@ -7082,7 +7161,7 @@ function openPrintImageModal(id) {
         save(); refresh();
         return;
       case 'open-onboarding-tour': openOnboardingTour(); return;
-      case 'share-profile': shareMemberProfile(el.dataset.nick || ''); return;
+      case 'react-member': reactToMember(el.dataset.nick || '', el.dataset.emoji || ''); return 'keep';
       case 'activate-gold': activateGold(); return;
       case 'activate-points': activatePoints(); return;
       case 'login-required': openLoginModal(el.dataset.feature); return;

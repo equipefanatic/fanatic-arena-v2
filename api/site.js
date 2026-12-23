@@ -125,6 +125,63 @@ function mergeOrdersForMaster(serverOrders, incomingOrders) {
     .slice(0, 150);
 }
 
+/* Reações do histórico do jogador: 4 emojis por jogador, separados por votante.
+   Mantém o formato espelhado no cliente (assets/js/app.js). */
+const REACTION_KEYS = ['heart', 'laugh', 'fire', 'clap'];
+function cleanReactions(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  let targets = 0;
+  const targetKeys = Object.keys(raw);
+  for (let i = 0; i < targetKeys.length && targets < 300; i++) {
+    const tKey = normNick(targetKeys[i]).slice(0, 60);
+    if (!tKey) continue;
+    const votersRaw = raw[targetKeys[i]];
+    if (!votersRaw || typeof votersRaw !== 'object' || Array.isArray(votersRaw)) continue;
+    const voters = {};
+    let any = false;
+    const voterKeys = Object.keys(votersRaw);
+    for (let j = 0; j < voterKeys.length && j < 300; j++) {
+      const vKey = normNick(voterKeys[j]).slice(0, 60);
+      if (!vKey) continue;
+      const countsRaw = votersRaw[voterKeys[j]];
+      if (!countsRaw || typeof countsRaw !== 'object' || Array.isArray(countsRaw)) continue;
+      const counts = {};
+      REACTION_KEYS.forEach(function (k) {
+        const n = Math.max(0, Math.min(9999, Math.round(Number(countsRaw[k]) || 0)));
+        if (n > 0) { counts[k] = n; any = true; }
+      });
+      if (Object.keys(counts).length) voters[vKey] = counts;
+    }
+    if (any) {
+      out[tKey] = voters;
+      targets++;
+    }
+  }
+  return out;
+}
+function mergeReactions(serverRaw, incomingRaw, onlyVoter) {
+  const server = cleanReactions(serverRaw);
+  const incoming = cleanReactions(incomingRaw);
+  const out = {};
+  Object.keys(server).forEach(function (t) {
+    out[t] = {};
+    Object.keys(server[t]).forEach(function (v) { out[t][v] = Object.assign({}, server[t][v]); });
+  });
+  Object.keys(incoming).forEach(function (t) {
+    const target = out[t] || (out[t] = {});
+    Object.keys(incoming[t]).forEach(function (v) {
+      if (onlyVoter && v !== onlyVoter) return;
+      const cur = target[v] || (target[v] = {});
+      REACTION_KEYS.forEach(function (k) {
+        const n = Number(incoming[t][v][k]) || 0;
+        if (n > (Number(cur[k]) || 0)) cur[k] = n;
+      });
+    });
+  });
+  return out;
+}
+
 /* Só aprova sozinho print com leitura completa, placar válido, sem duplicidade. */
 function validAutoPrint(p, serverPrints) {
   const awards = Array.isArray(p.awards) ? p.awards : [];
@@ -353,11 +410,14 @@ module.exports = async function handler(req, res) {
         return q;
       });
       next.matchPrints = mergeMemberPrints(baseList, incomingPrints, acc.nick, autoIds);
+      // Reações do histórico: membro só grava as próprias curtidas; preserva as dos outros.
+      next.reactions = mergeReactions(current.reactions, data.reactions, me);
       data = next;
     } else {
       // Master: preserva logs/pedidos criados por membros em snapshots antigos.
       data = Object.assign({}, data);
       data.siteLogs = mergeSiteLogs(currentNow.siteLogs, data.siteLogs);
+      data.reactions = mergeReactions(currentNow.reactions, data.reactions, null);
       const deletedOrders = cleanOrderIdList(
         (Array.isArray(data.storeOrdersDeleted) ? data.storeOrdersDeleted : []).concat(currentNow.storeOrdersDeleted || [])
       );
