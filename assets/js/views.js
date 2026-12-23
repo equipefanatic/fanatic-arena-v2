@@ -685,8 +685,71 @@
         U.rankingTable(D.ranking, { limit: 6, compact: true }) +
       '</article>';
 
+    var approvedPrints = (S.matchPrints || []).filter(function (m) { return m && m.status === 'approved'; });
+    var activeMembers = (D.members || []).filter(function (m) { return m && m.status === 'Aprovada'; }).length || (D.members || []).length;
+    var seasonNumbers =
+      '<section class="card season-numbers-card anim-in" style="--i:5" aria-label="Temporada em números">' +
+        '<div class="stat-tiles stat-tiles--4">' +
+          U.statTile('users', U.fmt(activeMembers), 'Participantes') +
+          U.statTile('scan', U.fmt(approvedPrints.length), 'Partidas aprovadas') +
+          U.statTile('gift', U.fmt(D.season.prizePool) + ' FG', 'Premiação total', { gold: true }) +
+          U.statTile('calendar', daysLeft(S) + ' dias', 'Dias restantes', { gold: true }) +
+        '</div>' +
+      '</section>';
+
+    var recentApproved = approvedPrints.slice().sort(function (a, b) {
+      return (b.approvedAt || b.at || 0) - (a.approvedAt || a.at || 0);
+    }).slice(0, 4);
+    var recentMatches =
+      '<article class="card anim-in" style="--i:6">' +
+        cardHead('Últimas partidas aprovadas', 'history', { link: { label: 'Ver temporada', href: '#/temporada' } }) +
+        (recentApproved.length
+          ? '<div class="home-recent">' + recentApproved.map(function (m) {
+              var f = (m.analysis && m.analysis.fields) || {};
+              var isWin = f.result === 'win';
+              var isLoss = f.result === 'loss';
+              var score = (f.scoreFanatic != null && f.scoreEnemy != null) ? (f.scoreFanatic + ' × ' + f.scoreEnemy) : '—';
+              var top = (m.awards && m.awards[0] && m.awards[0].nick) || '';
+              var nAwards = (m.awards || []).length;
+              return '<div class="home-recent__row">' +
+                '<span class="home-recent__dot ' + (isWin ? 'is-win' : (isLoss ? 'is-loss' : '')) + '"></span>' +
+                '<div class="home-recent__main">' +
+                  '<div class="home-recent__title">' + esc(f.map || 'Partida') + ' <span class="home-recent__score">' + esc(score) + '</span></div>' +
+                  '<div class="home-recent__meta">' + U.timeAgo(m.approvedAt || m.at) + (nAwards ? ' • ' + nAwards + ' jogador' + (nAwards > 1 ? 'es' : '') + ' pontuaram' : '') + (top ? ' • destaque ' + esc(top) : '') + '</div>' +
+                '</div>' +
+                '<span class="mh-result ' + (isWin ? 'is-win' : (isLoss ? 'is-loss' : '')) + '">' + (isWin ? 'Vitória' : (isLoss ? 'Derrota' : 'Partida')) + '</span>' +
+                (m.thumb ? '<button class="icon-btn" type="button" data-action="view-print-image" data-id="' + esc(m.id) + '" aria-label="Ver print" title="Ver print">' + icon('image') + '</button>' : '') +
+              '</div>';
+            }).join('') + '</div>'
+          : '<div class="empty">' + icon('scan') + '<strong>Nenhuma partida aprovada ainda</strong><span>Envie o print da partida pela Temporada para ver o histórico aqui.</span><a class="btn btn--primary btn--sm" style="margin-top:8px" href="#/temporada">' + icon('upload') + 'Enviar print</a></div>') +
+      '</article>';
+
+    var activePremium = (D.premiumPrizes || []).filter(function (x) { return x && x.active !== false; });
+    var prizeRows = [];
+    PREMIUM_PLACES.forEach(function (place) {
+      activePremium.filter(function (x) { return premiumPlace(x).id === place.id; }).forEach(function (x) {
+        prizeRows.push({ place: place, p: x });
+      });
+    });
+    var homePrizes =
+      '<article class="card anim-in" style="--i:7">' +
+        cardHead('Premiações da Temporada', 'gift', { right: U.badge(D.season.number, 'gold', 'trophy'), link: { label: 'Ver todas', href: '#/premiacoes' } }) +
+        (prizeRows.length
+          ? '<div class="home-prizes">' + prizeRows.slice(0, 6).map(function (x) {
+              return '<div class="home-prize">' +
+                '<span class="home-prize__place">' + esc(x.place.label) + '</span>' +
+                '<span class="home-prize__icon">' + icon(x.p.icon || 'gift') + '</span>' +
+                '<span class="home-prize__body"><strong>' + esc(x.p.title || x.p.name || 'Prêmio') + '</strong>' + (x.p.text ? '<small>' + esc(x.p.text) + '</small>' : '') + '</span>' +
+                '<span class="home-prize__tag">' + U.badge(x.p.tag || 'Prêmio', x.p.badgeStyle || 'gold', null, x.p) + '</span>' +
+              '</div>';
+            }).join('') + '</div>'
+          : '<div class="empty">' + icon('crown') + '<strong>Nenhum prêmio em destaque ativo</strong><span>Configure em ADM • Premiações.</span></div>') +
+      '</article>';
+
     return hero + homeEvents(S) + onboardingCard(S) + shortcuts + highlightsCard(S) +
-      '<div class="grid grid--2">' + latest + ranking + '</div>';
+      seasonNumbers +
+      '<div class="grid grid--2">' + latest + ranking + '</div>' +
+      '<div class="grid grid--2 home-bottom-row">' + recentMatches + homePrizes + '</div>';
   }
 
   /* ==========================================================================

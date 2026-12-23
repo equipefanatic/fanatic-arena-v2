@@ -2093,3 +2093,22 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
 .sidebar-left .mission-row__hint, .sidebar-right .mission-row__hint { font-size: 10px; }
 .sidebar-left .mission-row__end, .sidebar-right .mission-row__end { width: 100%; }
 .sidebar-left .mission-row__end .btn, .sidebar-right .mission-row__end .btn { width: 100%; justify-content: center; }
+
+/* Home — faixa de números, últimas partidas e prêmios */
+.season-numbers-card { margin-bottom: 14px; padding: 14px 16px; }
+.season-numbers-card .stat-tiles { margin: 0; }
+.home-bottom-row { margin-top: 14px; }
+.home-prizes { display: flex; flex-direction: column; gap: 7px; }
+.home-prize { display: flex; align-items: center; gap: 9px; padding: 8px 9px; border-radius: 10px; border: 1px solid rgba(37, 37, 37, .7); background: rgba(255, 255, 255, .015); min-width: 0; }
+.home-prize__place { font-family: var(--f-alt); font-size: 8.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #141006; background: var(--c-gold-light); padding: 3px 6px; border-radius: 6px; flex: none; white-space: nowrap; }
+.home-prize__icon { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; background: rgba(213, 165, 38, .1); border: 1px solid rgba(213, 165, 38, .25); color: var(--c-gold-light); flex: none; }
+.home-prize__icon .ico { width: 14px; height: 14px; }
+.home-prize__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.home-prize__body strong { font-size: 12px; color: var(--c-white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-prize__body small { font-size: 10px; color: var(--c-gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-prize__tag { flex: none; }
+@media (max-width: 640px) {
+  .season-numbers-card { padding: 11px; }
+  .home-prize { flex-wrap: wrap; }
+  .home-prize__body { flex-basis: 55%; }
+}
