@@ -871,6 +871,12 @@
     D.storeGoal = Object.assign({}, BASE.storeGoal, A.storeGoal || {});
     D.storeGoal.target = Math.max(1, toInt(D.storeGoal.target, BASE.storeGoal.target, 1));
 
+  /* Compara posições sem depender da ordem das chaves (jsonb do servidor reordena). */
+  function stableRankMap(map) {
+    if (!map || typeof map !== 'object') return '';
+    return Object.keys(map).sort().map(function (k) { return k + ':' + map[k]; }).join('|');
+  }
+
   function syncRankMovement() {
     try {
       var cur = {};
@@ -885,7 +891,7 @@
       if (!prev) {
         try { prev = JSON.parse(localStorage.getItem('fanaticArenaV2.rankPrev') || 'null'); } catch (e) {}
       }
-      var seenSame = seen && JSON.stringify(seen) === JSON.stringify(cur);
+      var seenSame = seen && stableRankMap(seen) === stableRankMap(cur);
       var changed = false;
       if (!seen) {
         seen = cur; prev = cur; changed = true;
