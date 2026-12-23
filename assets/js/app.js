@@ -5839,7 +5839,8 @@ function openPrintImageModal(id) {
     if (target === me) { toast('Não permitido', 'O auxiliar não pode usar o saldo de distribuição na própria conta.', 'gold'); return; }
     var wallet = S.auxWallets[me] || { fg: 0, spins: 0 };
     var m = getMember(target);
-    if (!m) { toast('Membro sem cadastro', 'Esta conta ainda não tem registro de membro para receber.', 'muted'); return; }
+    // Com a API ligada o servidor valida o nick; sem API precisamos do membro local.
+    if (!m && !apiEnabled()) { toast('Membro sem cadastro', 'Esta conta ainda não tem registro de membro para receber.', 'muted'); return; }
     var given = auxGivenTo(me, target);
     var remFg = Math.max(0, AUX_MEMBER_MAX_FG - given.fg);
     var remSpins = Math.max(0, AUX_MEMBER_MAX_SPINS - given.spins);
@@ -5889,7 +5890,7 @@ function openPrintImageModal(id) {
       return;
     }
     var m = getMember(target);
-    if (!m) return;
+    if (!m && !apiEnabled()) return;
     if (apiEnabled()) {
       window.FANATIC_API.auxSend(target, fg, spins).then(function (r) {
         if (r && r.wallet) S.auxWallets[me] = r.wallet;
@@ -6078,7 +6079,10 @@ function openPrintImageModal(id) {
      EDITOR ADM — MODAIS E FORMULÁRIOS
      ========================================================================== */
   function getMember(nick) {
-    return D.members.filter(function (m) { return m.nick === nick; })[0] || null;
+    var k = D.nickKey ? D.nickKey(nick) : String(nick == null ? '' : nick).toLowerCase();
+    return D.members.filter(function (m) {
+      return (D.nickKey ? D.nickKey(m.nick) : String(m.nick).toLowerCase()) === k;
+    })[0] || null;
   }
 
   function adminField(label, control, opts) {

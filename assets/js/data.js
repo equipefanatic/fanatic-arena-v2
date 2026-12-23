@@ -634,6 +634,7 @@
       var id = 'pl-' + (i + 1);
       var ov = overrides[id] || null;
       var member = memberByKey[key] || null;
+      var hasAccount = !!(member && member.status !== 'Sem conta');
       var display = member ? member.nick : (ov && ov.nick ? ov.nick : originalNick);
       var aliases = (D.playerAliases || []).filter(function (a) {
         return nickKey(String(a).split(';')[1]) === key;
@@ -645,8 +646,10 @@
         nick: display,
         originalNick: originalNick,
         key: key,
-        origin: origin,
-        account: member ? member.nick : null,
+        // Se o jogador tem conta de acesso, a origem real é CONTA_APROVADA
+        // (o catálogo/histórico é só de onde ele veio antes de se cadastrar).
+        origin: hasAccount ? 'CONTA_APROVADA' : origin,
+        account: hasAccount ? member.nick : null,
         aliases: aliases.filter(function (a, idx, arr) { return a && arr.indexOf(a) === idx; }),
         member: member || null
       };
@@ -658,9 +661,10 @@
       if (seenKeys[k]) return;
       seenKeys[k] = true;
       var member = memberByKey[k] || null;
+      var hasAccount = !!(member && member.status !== 'Sem conta');
       D.players.push({
         id: 'np-' + (idx + 1), nick: member ? member.nick : ex.nick, originalNick: ex.nick, key: k,
-        origin: 'SEM_CONTA_CATALOGO', account: member ? member.nick : null, aliases: [], member: member
+        origin: hasAccount ? 'CONTA_APROVADA' : 'SEM_CONTA_CATALOGO', account: hasAccount ? member.nick : null, aliases: [], member: member
       });
     });
 
@@ -670,9 +674,10 @@
       var k = nickKey(m.nick);
       if (!k || seenKeys[k]) return;
       seenKeys[k] = true;
+      var hasAccount = m.status !== 'Sem conta';
       D.players.push({
         id: 'cm-' + (idx + 1), nick: m.nick, originalNick: m.nick, key: k,
-        origin: 'SEM_CONTA_HISTORICO', account: m.status === 'Sem conta' ? null : m.nick,
+        origin: hasAccount ? 'CONTA_APROVADA' : 'SEM_CONTA_HISTORICO', account: hasAccount ? m.nick : null,
         aliases: [], member: m
       });
     });
