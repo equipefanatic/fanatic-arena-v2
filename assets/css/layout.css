@@ -899,3 +899,9 @@
   .team-member { padding: 4px 6px; gap: 7px; }
   .team-member__name { font-size: 11px; }
 }
+
+/* Equipe FANATIC: cores de cargo e status offline */
+.team-member__role--master { color: var(--c-gold-light); }
+.team-member__role--aux { color: var(--c-neon-hover); }
+.team-member__status.is-offline { color: #ff7b7b; }
+.team-member__status.is-offline .dot { background: #ff5f5f; box-shadow: 0 0 6px rgba(255, 95, 95, .5); }
