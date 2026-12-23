@@ -1415,6 +1415,19 @@
     '</section>';
   }
 
+  function groupsCardHtml() {
+    return '<section class="card side-card" aria-label="Grupos oficiais do clã">' +
+      '<div class="card__head" style="margin-bottom:10px"><h2 class="card__title" style="font-size:13px">' + icon('users') + '<span>Grupos Oficiais</span></h2></div>' +
+      '<div class="groups-grid">' + D.groups.map(function (g) {
+        return '<a class="group-link" href="' + esc(g.href) + '" target="_blank" rel="noopener noreferrer">' +
+          '<span class="group-link__icon">' + icon(g.icon) + '</span>' +
+          '<span class="group-link__body"><span class="group-link__name">' + esc(g.name) + '</span><span class="group-link__label">' + esc(g.label) + '</span></span>' +
+          '<span class="group-link__arrow">' + icon('arrow-up-right') + '</span>' +
+        '</a>';
+      }).join('') + '</div>' +
+    '</section>';
+  }
+
   function renderLeft() {
     var u = getUser();
     var logged = isLoggedIn();
@@ -1509,20 +1522,9 @@
             sidebarMissions +
           '</div>'
         : '') +
-
       '<div class="side-category">' +
         '<span class="side-category__label">' + icon('info') + 'Informações</span>' +
         teamCardHtml() +
-        '<section class="card side-card" aria-label="Grupos oficiais do clã">' +
-          '<div class="card__head" style="margin-bottom:10px"><h2 class="card__title" style="font-size:13px">' + icon('users') + '<span>Grupos Oficiais</span></h2></div>' +
-          '<div class="groups-grid">' + D.groups.map(function (g) {
-            return '<a class="group-link" href="' + esc(g.href) + '" target="_blank" rel="noopener noreferrer">' +
-              '<span class="group-link__icon">' + icon(g.icon) + '</span>' +
-              '<span class="group-link__body"><span class="group-link__name">' + esc(g.name) + '</span><span class="group-link__label">' + esc(g.label) + '</span></span>' +
-              '<span class="group-link__arrow">' + icon('arrow-up-right') + '</span>' +
-            '</a>';
-          }).join('') + '</div>' +
-        '</section>' +
       '</div>';
 
     var drawerClose = document.getElementById('drawerClose');
@@ -1694,7 +1696,7 @@
     var scoringCard = (route === 'temporada' && H.temporadaScoringCard) ? H.temporadaScoringCard(S) : '';
     var rightInfo = '<div class="side-category">' +
       '<span class="side-category__label">' + icon('info') + 'Informações</span>' +
-      goalCard + scoringCard + (logged ? notifs : '') + ev + partnersCardHtml() +
+      goalCard + scoringCard + (logged ? notifs : '') + ev + partnersCardHtml() + groupsCardHtml() +
     '</div>';
     var rightBonus = logged
       ? '<div class="side-category">' +
