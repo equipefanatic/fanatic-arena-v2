@@ -618,6 +618,9 @@
       if (!ovm || typeof ovm !== 'object' || ovm._deleted) return;
       var nk = D.nickKey ? D.nickKey(k) : String(k).toLowerCase();
       if (BASE_MEMBER_NICKS[nk]) return;
+      // Preserva o status de quem já tem conta logada; senão, segue como "Sem conta".
+      var alreadyHasAccount = !!(S.session && S.session.nick && D.nickKey && D.nickKey(S.session.nick) === nk);
+      var statusInit = alreadyHasAccount ? 'Aprovada' : 'Sem conta';
       var crestMember = !!ovm._crestMember;
       var canon = directoryOnlyNick(k) || (crestMember ? String(ovm.nick || k).trim() : null);
       if (!canon) return;
@@ -4326,7 +4329,7 @@
       syncAccountMascot();
       // --- CORREÇÃO reforçada: garante status correto ao fazer login ---
       // Cria/atualiza a entrada do membro no admin data se ainda nao existir
-      if (!S.adminData.members) S.adminData.members = {};
+      S.adminData = normalizeAdminData(S.adminData);
       if (!S.adminData.members[nick]) {
         S.adminData.members[nick] = {
           status: 'Aprovada', role: 'Membro', lastLogin: Date.now()
