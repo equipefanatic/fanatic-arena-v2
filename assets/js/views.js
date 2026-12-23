@@ -687,15 +687,7 @@
 
     var approvedPrints = (S.matchPrints || []).filter(function (m) { return m && m.status === 'approved'; });
     var activeMembers = (D.members || []).filter(function (m) { return m && m.status === 'Aprovada'; }).length || (D.members || []).length;
-    var seasonNumbers =
-      '<section class="card season-numbers-card anim-in" style="--i:5" aria-label="Temporada em números">' +
-        '<div class="stat-tiles stat-tiles--4">' +
-          U.statTile('users', U.fmt(activeMembers), 'Participantes') +
-          U.statTile('scan', U.fmt(approvedPrints.length), 'Partidas aprovadas') +
-          U.statTile('gift', U.fmt(D.season.prizePool) + ' FG', 'Premiação total', { gold: true }) +
-          U.statTile('calendar', daysLeft(S) + ' dias', 'Dias restantes', { gold: true }) +
-        '</div>' +
-      '</section>';
+
 
     var recentApproved = approvedPrints.slice().sort(function (a, b) {
       return (b.approvedAt || b.at || 0) - (a.approvedAt || a.at || 0);
@@ -747,7 +739,6 @@
       '</article>';
 
     return hero + homeEvents(S) + onboardingCard(S) + shortcuts + highlightsCard(S) +
-      seasonNumbers +
       '<div class="grid grid--2">' + latest + ranking + '</div>' +
       '<div class="grid grid--2 home-bottom-row">' + recentMatches + homePrizes + '</div>';
   }
