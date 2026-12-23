@@ -5733,7 +5733,7 @@ function openPrintImageModal(id) {
     var body = '' +
       '<div class="mh-hero">' +
         U.avatar(initials, tone, { size: 62, ring: 'gold', photo: photo }) +
-        (pet ? U.petMarkup(pet, { size: 56, owner: nick, cls: 'mh-hero__pet' }) : '') +
+        (pet ? U.petMarkup(pet, { size: 64, owner: nick, cls: 'mh-hero__pet' }) : '') +
         '<div class="mh-hero__meta">' +
           '<div class="mh-hero__name">' + esc(nick) + '</div>' +
           '<div class="mh-hero__sub">' + esc(role) + ' • #' + esc(String(rank)) + ' no ranking</div>' +

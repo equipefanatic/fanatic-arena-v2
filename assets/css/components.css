@@ -607,8 +607,8 @@ a.card:hover {
 }
 .pet--dragon3d::after { content: "🐉"; }
 html.pet3d-ready-dragon3d .pet--dragon3d::after { content: none; }
-.cell-user__pet { margin-left: -3px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
-.podium__pet { margin: -5px 0 -2px; filter: drop-shadow(0 3px 8px rgba(0, 0, 0, .55)); }
+.cell-user__pet { margin-left: 2px; margin-right: 8px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
+.podium__pet { margin: -6px 0 -2px; filter: drop-shadow(0 3px 8px rgba(0, 0, 0, .55)); }
 
 .team-cell { display: flex; align-items: center; gap: 9px; min-width: 140px; }
 .team-tag {
@@ -1162,6 +1162,6 @@ html.pet3d-ready-dragon3d .pet--dragon3d::after { content: none; }
 
 /* Mascotes 3D em telas pequenas: menores para nao apertar o ranking/ podio */
 @media (max-width: 640px) {
-  .cell-user__pet { --pet-size: 26px !important; }
-  .podium__pet { --pet-size: 32px !important; }
+  .cell-user__pet { --pet-size: 30px !important; }
+  .podium__pet { --pet-size: 38px !important; }
 }
