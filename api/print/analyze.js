@@ -10,27 +10,33 @@ const PROMPT = [
   '{',
   '  "isScoreboard": true,',
   '  "map": string|null,',
+  '  "side": "left"|"right"|null,',
+  '  "leftScore": number|null,',
+  '  "rightScore": number|null,',
+  '  "winnerSide": "left"|"right"|null,',
   '  "result": "win"|"loss"|null,',
   '  "scoreFanatic": number|null,',
   '  "scoreEnemy": number|null,',
   '  "teamSize": number|null,',
   '  "enemySize": number|null,',
-  '  "side": "left"|"right"|null,',
   '  "players": [',
   '    { "nick": string, "order": number, "kills": number|null, "assists": number|null, "deaths": number|null,',
   '      "objectives": number|null, "headshots": number|null, "damage": number|null, "hasClanCrest": boolean }',
   '  ]',
   '}',
   'Regras obrigatórias:',
-  '1. Existem duas tabelas lado a lado: esquerda (cabeçalho VERMELHO / FR) e direita (cabeçalho AZUL / CT).',
-  '2. Identifique qual dos dois lados é a equipe FANATIC: é o lado onde os jogadores possuem o brasão circular dourado/verde-oliva do clã FANATIC na primeira coluna da linha e/ou nicks com TAG FNTC ou FANATIC. Defina "side" como "left" (vermelho) ou "right" (azul).',
-  '3. Liste em "players" TODOS os jogadores da tabela do lado da FANATIC que possuem o brasão do clã FANATIC na primeira coluna (mesmo que o nick NÃO tenha FNTC ou FANATIC, ex.: "KhanabS"), mantendo a ordem exata de cima para baixo (order 1, 2, 3...).',
-  '4. ATENÇÃO À ORDEM DAS COLUNAS NUMÉRICAS DO POINT BLANK: "K / A / D" | "Objetivo" | "Headshot" | "Dano". O 1º número de K/A/D é "kills" (K); o 2º (do meio) é "assists" (A); o 3º é "deaths" (D). NUNCA inverta assists com deaths.',
-  '5. Alguns nicks estão sobre cartões/banners coloridos ou escritos em azul/roxo escuro (ex.: "NeghajuFNTC") ou branco sobre fundo claro (ex.: "GrowllarFNTC"). Use a lista de nicks conhecidos abaixo e a faixa de retratos no topo para confirmar a grafia exata, mas NUNCA troque por um jogador que não está naquela linha.',
-  '6. No rodapé aparece a faixa "VITORIA VERMELHO" ou "VITORIA AZUL". Se a cor vencedora for o lado da FANATIC (vermelho=left, azul=right), "result" = "win"; caso contrário, "result" = "loss". Confira também os números grandes do placar no topo (esquerda = FR/vermelho, direita = CT/azul).',
-  '7. O nome do mapa fica no topo central, logo abaixo de "Destruicao" (ex.: "Mansao Secreta", "Midtown", "SandStorm", "SafeHouse").',
-  '8. Se a imagem NÃO for uma tela de placar final de Point Blank, retorne "isScoreboard": false e "players": [].',
-  '9. Não invente: campo ilegível = null.'
+  '1. Existem duas tabelas lado a lado: esquerda (cabeçalho VERMELHO / FR) e direita (cabeçalho AZUL / CT). Os números grandes no topo são o placar: esquerda = FR/vermelho, direita = CT/azul.',
+  '2. PRIMEIRO identifique o lado da FANATIC pelo BRASÃO DO CLÃ: procure o ícone circular dourado/verde-oliva na primeira coluna das linhas. "side" é o lado em que os jogadores usam esse brasão FANATIC. NÃO escolha o lado pela cor, por quem venceu, por placar ou apenas pela TAG no nick.',
+  '3. Membros novos podem NÃO ter TAG FNTC/FANATIC (ex.: "Alice4K", "HiggsFANATIC", "KhanabS"). Se a linha tem o brasão FANATIC, o jogador é da FANATIC mesmo sem TAG e deve ser incluído. O lado adversário usa outros ícones (ex.: roxo, azul, estrela) e NÃO deve entrar em "players".',
+  '4. Liste em "players" SOMENTE as linhas do lado "side" que possuem o brasão FANATIC, mantendo a ordem exata de cima para baixo (order 1, 2, 3...) e marcando "hasClanCrest": true em cada uma. Nunca liste jogadores do lado adversário.',
+  '5. Leia "leftScore" e "rightScore" diretamente dos dois números grandes do topo (FR = esquerda; CT = direita), sem trocar.',
+  '6. Leia "winnerSide" pela faixa do rodapé ("VITORIA VERMELHO" = "left"; "VITORIA AZUL" = "right"), independente de qual lado é a FANATIC. Se o rodapé não estiver legível, compare leftScore e rightScore.',
+  '7. Só DEPOIS calcule: "scoreFanatic" = placar do lado "side"; "scoreEnemy" = placar do outro lado; "result" = "win" quando "winnerSide" === "side", senão "loss". Exemplo: brasão FANATIC à direita (side="right"), leftScore=5, rightScore=1, winnerSide="left" => scoreFanatic=1, scoreEnemy=5, result="loss".',
+  '8. ATENÇÃO À ORDEM DAS COLUNAS NUMÉRICAS DO POINT BLANK: "K / A / D" | "Objetivo" | "Headshot" | "Dano". O 1º número de K/A/D é "kills" (K); o 2º (do meio) é "assists" (A); o 3º é "deaths" (D). NUNCA inverta assists com deaths.',
+  '9. Alguns nicks estão sobre cartões/banners coloridos ou escritos em azul/roxo escuro (ex.: "NeghajuFNTC") ou branco sobre fundo claro (ex.: "GrowllarFNTC"). Use a lista de nicks conhecidos abaixo e a faixa de retratos no topo para confirmar a grafia exata, mas NUNCA troque por um jogador que não está naquela linha.',
+  '10. O nome do mapa fica no topo central, logo abaixo de "Destruicao" (ex.: "Mansao Secreta", "Midtown", "SandStorm", "SafeHouse").',
+  '11. Se a imagem NÃO for uma tela de placar final de Point Blank, retorne "isScoreboard": false e "players": [].',
+  '12. Não invente: campo ilegível = null.'
 ].join('\n');
 
 const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-2.5-flash'];
@@ -56,6 +62,57 @@ function modelList(configured) {
     out.push(v);
   });
   return out;
+}
+
+function cleanScore(v) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return isFinite(n) && n >= 0 && n <= 99 ? Math.round(n) : null;
+}
+
+function cleanSide(v) {
+  const s = String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  if (!s) return null;
+  if (['left', 'esquerda', 'red', 'vermelho', 'fr'].indexOf(s) !== -1) return 'left';
+  if (['right', 'direita', 'blue', 'azul', 'ct'].indexOf(s) !== -1) return 'right';
+  return null;
+}
+
+/* Garante que placar/resultado fiquem coerentes com o lado do brasão FANATIC. */
+function normalizeFields(fields) {
+  if (!fields || typeof fields !== 'object' || Array.isArray(fields)) return fields;
+  const side = cleanSide(fields.side || fields.fanaticSide);
+  let winner = cleanSide(fields.winnerSide || fields.winner);
+  const left = cleanScore(fields.leftScore);
+  const right = cleanScore(fields.rightScore);
+  let fanatic = cleanScore(fields.scoreFanatic);
+  let enemy = cleanScore(fields.scoreEnemy);
+  if (side) fields.side = side;
+  if (winner) fields.winnerSide = winner;
+  if (left !== null) fields.leftScore = left;
+  if (right !== null) fields.rightScore = right;
+  if (side && left !== null && right !== null) {
+    fanatic = side === 'left' ? left : right;
+    enemy = side === 'left' ? right : left;
+    fields.scoreFanatic = fanatic;
+    fields.scoreEnemy = enemy;
+  }
+  if (side && winner) {
+    fields.result = winner === side ? 'win' : 'loss';
+  } else if (fanatic !== null && enemy !== null && fanatic !== enemy) {
+    fields.result = fanatic > enemy ? 'win' : 'loss';
+  }
+  if (fields.result !== 'win' && fields.result !== 'loss') fields.result = null;
+  if (Array.isArray(fields.players)) {
+    fields.players.forEach(function (p) {
+      if (!p || typeof p !== 'object') return;
+      if (typeof p.hasClanCrest !== 'boolean') {
+        if (p.hasClanCrest === 'true' || p.hasClanCrest === 1 || p.hasCrest === true) p.hasClanCrest = true;
+        else if (p.hasClanCrest === 'false' || p.hasClanCrest === 0 || p.hasCrest === false) p.hasClanCrest = false;
+      }
+    });
+  }
+  return fields;
 }
 
 async function callVision(url, key, model, prompt, image, hint) {
@@ -150,6 +207,7 @@ module.exports = async function handler(req, res) {
       return fail(res, 502, 'A IA não retornou JSON válido');
     }
     await sql`insert into print_signatures (sig, player_id) values (${sig}, ${acc.player_id}) on conflict (sig) do nothing`;
+    fields = normalizeFields(fields);
     return send(res, 200, { ok: true, duplicate: false, sig: sig, fields: fields });
   } catch (err) {
     return fail(res, 500, err.message || 'Erro interno');

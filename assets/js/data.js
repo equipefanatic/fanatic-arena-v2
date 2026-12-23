@@ -578,8 +578,18 @@
     }
     D.nickKey = nickKey;
 
+    /* Recalcula o índice a cada rebuild: membros reconhecidos pelo brasão
+       em prints (ex.: Alice4K, HiggsFANATIC) entram em D.members depois da
+       carga inicial e precisam vincular ao jogador/ranking sem duplicar. */
     var memberByKey = {};
-    D.members.forEach(function (m) { memberByKey[nickKey(m.nick)] = m; });
+    D.members.forEach(function (m) {
+      m.initials = m.nick.slice(0, 2).toUpperCase();
+      m.tone = m.role === 'Membro' ? 'green' : 'gold';
+      m.tag = m.role;
+      m.matches = (Number(m.wins) || 0) + (Number(m.losses) || 0);
+      m.results = Number(m.spinsTotal) || 0;
+      memberByKey[nickKey(m.nick)] = m;
+    });
 
     var overrides = D.playerOverrides || {};
     var seenKeys = {};
@@ -616,9 +626,23 @@
       var k = nickKey(ex.nick);
       if (seenKeys[k]) return;
       seenKeys[k] = true;
+      var member = memberByKey[k] || null;
       D.players.push({
-        id: 'np-' + (idx + 1), nick: ex.nick, originalNick: ex.nick, key: k,
-        origin: 'SEM_CONTA_CATALOGO', account: null, aliases: [], member: null
+        id: 'np-' + (idx + 1), nick: member ? member.nick : ex.nick, originalNick: ex.nick, key: k,
+        origin: 'SEM_CONTA_CATALOGO', account: member ? member.nick : null, aliases: [], member: member
+      });
+    });
+
+    /* Membros confirmados pelo brasão do clã em prints (ex.: Alice4K) entram
+       no ranking mesmo sem conta e sem estarem no catálogo estático. */
+    D.members.forEach(function (m, idx) {
+      var k = nickKey(m.nick);
+      if (!k || seenKeys[k]) return;
+      seenKeys[k] = true;
+      D.players.push({
+        id: 'cm-' + (idx + 1), nick: m.nick, originalNick: m.nick, key: k,
+        origin: 'SEM_CONTA_HISTORICO', account: m.status === 'Sem conta' ? null : m.nick,
+        aliases: [], member: m
       });
     });
 

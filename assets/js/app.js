@@ -578,20 +578,23 @@
       return m;
     }).filter(Boolean);
 
-    /* Membros do clã sem conta que já pontuaram em partidas (ex.: KhanabS):
-       entram no ranking com pontos/estatísticas, sem FG nem giros. */
+    /* Membros do clã sem conta que já pontuaram em partidas (ex.: KhanabS)
+       ou foram reconhecidos pelo brasão em um print (ex.: Alice4K): entram
+       no ranking com pontos/estatísticas, sem FG nem giros. */
     Object.keys(A.members).forEach(function (k) {
       var ovm = A.members[k];
       if (!ovm || typeof ovm !== 'object' || ovm._deleted) return;
       var nk = D.nickKey ? D.nickKey(k) : String(k).toLowerCase();
       if (BASE_MEMBER_NICKS[nk]) return;
-      var canon = directoryOnlyNick(k);
+      var crestMember = !!ovm._crestMember;
+      var canon = directoryOnlyNick(k) || (crestMember ? String(ovm.nick || k).trim() : null);
       if (!canon) return;
       var dm = Object.assign({
         nick: canon, role: 'Membro', status: 'Sem conta', createdAt: '', approvedAt: '', lastLogin: null,
         fg: 0, points: 0, wins: 0, losses: 0, matches: 0, kills: 0, deaths: 0, assists: 0,
         patente: null, spinsTotal: 0, bonusSpins: 0, results: 0
       }, ovm, { nick: canon });
+      if (crestMember) dm._crestMember = true;
       dm.fg = 0; dm.bonusSpins = 0; dm.spinsTotal = 0; dm.results = 0;
       dm.points = toInt(dm.points, 0, 0);
       dm.wins = toInt(dm.wins, 0, 0);
@@ -2622,8 +2625,12 @@
       if (!p.matchedNick) return;
       pos++;
       // Pontos da temporada: qualquer membro do clã (brasão) na partida.
-      // FG e giros: só quem tem TAG FNTC/FANATIC no nick e conta no site.
-      var noAccount = isDirectoryOnlyPlayer(p.matchedNick);
+      // FG e giros: só quem tem TAG FNTC/FANATIC e conta no site.
+      var known = getMember(p.matchedNick);
+      var directory = isDirectoryOnlyPlayer(p.matchedNick);
+      var noAccount = directory || !known || known.status === 'Sem conta';
+      var crestNew = !known && !directory &&
+        (p.crestNew === true || p.hasClanCrest === true || (p.isFanatic === true && p.hasClanCrest !== false));
       p.tagMissing = !hasTag(p.matchedNick) || noAccount;
       var pts = win ? (((table.win || {})[size] || [])[pos - 1] || 0) : (table.lossPoint || 0);
       var doubled = p.matchedNick === (rec.owner || SELF_NICK) && !!(rec.boost && rec.boost.pts);
@@ -2631,7 +2638,8 @@
       var fg = p.tagMissing ? 0 : (win ? (pos === 1 ? Number(fgR.first) || 0 : Number(fgR.others) || 0) : (Number(fgR.loss) || 0));
       list.push({
         nick: p.matchedNick, pos: pos, pts: pts, ptsBase: doubled ? pts / 2 : pts, doubled: doubled,
-        fg: fg, tagged: !p.tagMissing, kills: p.kills || 0, deaths: p.deaths || 0, assists: p.assists || 0
+        fg: fg, tagged: !p.tagMissing, crestNew: crestNew,
+        kills: p.kills || 0, deaths: p.deaths || 0, assists: p.assists || 0
       });
     });
     return list;
@@ -2644,12 +2652,24 @@
     rec.awarded = true;
     var win = rec.analysis && rec.analysis.fields && rec.analysis.fields.result === 'win';
     awards.forEach(function (w) {
-      var cur = getMember(w.nick) || (isDirectoryOnlyPlayer(w.nick) ? {
-        nick: directoryOnlyNick(w.nick), role: 'Membro', status: 'Sem conta', fg: 0,
+      var existing = getMember(w.nick);
+      var directory = isDirectoryOnlyPlayer(w.nick);
+      var prevOv = Object.assign({}, S.adminData.members[w.nick] || {});
+      var baseFallback = {
+        nick: directory ? directoryOnlyNick(w.nick) : w.nick, role: 'Membro', status: 'Sem conta', fg: 0,
         points: 0, wins: 0, losses: 0, kills: 0, deaths: 0, assists: 0, bonusSpins: 0, spinsTotal: 0, results: 0, patente: null
-      } : null);
+      };
+      var cur = existing || ((directory || w.crestNew || prevOv._crestMember)
+        ? Object.assign(baseFallback, prevOv, { nick: baseFallback.nick })
+        : null);
       if (!cur) return;
-      var ov = Object.assign({}, S.adminData.members[w.nick] || {});
+      var ov = Object.assign({}, prevOv);
+      if (!existing && (w.crestNew || prevOv._crestMember)) {
+        ov.nick = w.nick;
+        ov._crestMember = true;
+        if (!ov.role) ov.role = 'Membro';
+        if (!ov.status) ov.status = 'Sem conta';
+      }
       ov.points = Math.max(0, Math.round((Number(cur.points) || 0) + w.pts));
       if (win) {
         var newWins = Math.max(0, (Number(cur.wins) || 0) + 1);
@@ -2917,28 +2937,73 @@
     var memberNicks = clanMemberNicks();
     var aliases = (S.learning && S.learning.nickAliases) || {};
     var issues = [];
+    function mapSide(v) {
+      var s = String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+      if (!s) return null;
+      if (['left', 'esquerda', 'red', 'vermelho', 'fr'].indexOf(s) !== -1) return 'left';
+      if (['right', 'direita', 'blue', 'azul', 'ct'].indexOf(s) !== -1) return 'right';
+      return null;
+    }
+    var side = mapSide(fields.side) || mapSide(fields.fanaticSide);
+    var winnerSide = mapSide(fields.winnerSide) || mapSide(fields.winner);
+    var leftScore = numOrNull(fields.leftScore);
+    var rightScore = numOrNull(fields.rightScore);
     var players = (Array.isArray(fields.players) ? fields.players : []).map(function (p, i) {
       p = p || {};
       var readNick = String(p.nick || '').trim();
+      var crestFlag = p.hasClanCrest === true || p.hasClanCrest === 'true' || p.hasClanCrest === 1 || p.hasCrest === true;
+      var crestDenied = p.hasClanCrest === false || p.hasClanCrest === 'false' || p.hasClanCrest === 0 || p.hasCrest === false;
       var res = resolveNick(readNick, memberNicks, aliases);
-      if (readNick && !res.nick) issues.push('Nick não cadastrado: ' + readNick);
-      else if (res.how && res.how !== 'exato' && res.how !== 'aprendido') issues.push('Nick incerto: ' + readNick + ' → ' + res.nick + ' (confira)');
+      var matchedNick = res.nick;
+      var crestNew = false;
+      if (!matchedNick && readNick && crestFlag && !crestDenied) {
+        var cleanCrestNick = readNick.replace(/[^A-Za-z0-9À-ÿ_.\[\]-]/g, '').trim().slice(0, 40);
+        if (cleanCrestNick) {
+          matchedNick = cleanCrestNick;
+          crestNew = true;
+        }
+      }
+      if (readNick && !matchedNick) {
+        issues.push(crestDenied ? 'Jogador sem brasão FANATIC: ' + readNick : 'Nick não cadastrado: ' + readNick);
+      } else if (matchedNick && !crestNew && res.how && res.how !== 'exato' && res.how !== 'aprendido') {
+        issues.push('Nick incerto: ' + readNick + ' → ' + matchedNick + ' (confira)');
+      }
       return {
-        order: i + 1, readNick: readNick, matchedNick: res.nick, isFanatic: !!res.nick, teamPos: i + 1,
+        order: i + 1, readNick: readNick, matchedNick: matchedNick, isFanatic: !!matchedNick,
+        crestNew: crestNew, hasClanCrest: crestFlag, teamPos: i + 1,
         kills: numOrNull(p.kills), deaths: numOrNull(p.deaths), assists: numOrNull(p.assists),
         headshots: numOrNull(p.headshots), damage: numOrNull(p.damage), objectives: numOrNull(p.objectives),
         patente: p.patente ? String(p.patente) : null
       };
     });
     var matched = players.filter(function (p) { return p.matchedNick; });
+    var declaredSize = numOrNull(fields.teamSize);
+    if (declaredSize != null && declaredSize >= 1 && declaredSize <= 8 && declaredSize !== matched.length) {
+      issues.push('Quantidade de jogadores FANATIC (' + matched.length + ') diverge do placar (' + declaredSize + ')');
+    }
+    var scoreFanatic = numOrNull(fields.scoreFanatic);
+    var scoreEnemy = numOrNull(fields.scoreEnemy);
+    var result = fields.result === 'win' || fields.result === 'loss' ? fields.result : null;
+    if (side && leftScore != null && rightScore != null) {
+      scoreFanatic = side === 'left' ? leftScore : rightScore;
+      scoreEnemy = side === 'left' ? rightScore : leftScore;
+    }
+    if (side && winnerSide) {
+      result = winnerSide === side ? 'win' : 'loss';
+    } else if (scoreFanatic != null && scoreEnemy != null && scoreFanatic !== scoreEnemy) {
+      result = scoreFanatic > scoreEnemy ? 'win' : 'loss';
+    }
     var f = {
       map: fields.map ? String(fields.map) : null,
-      result: fields.result === 'win' || fields.result === 'loss' ? fields.result : null,
-      scoreFanatic: numOrNull(fields.scoreFanatic),
-      scoreEnemy: numOrNull(fields.scoreEnemy),
+      result: result,
+      scoreFanatic: scoreFanatic,
+      scoreEnemy: scoreEnemy,
       teamSize: matched.length || numOrNull(fields.teamSize) || 0,
       enemySize: numOrNull(fields.enemySize) || 0,
-      side: fields.side === 'left' || fields.side === 'right' ? fields.side : null,
+      side: side,
+      leftScore: leftScore,
+      rightScore: rightScore,
+      winnerSide: winnerSide,
       clanCrest: 'fanatic', enemyCrest: 'adversário'
     };
     if (!f.map) issues.push('Mapa ilegível');
@@ -3325,9 +3390,11 @@
     var f = a.fields || {};
     var pending = m.status === 'pending';
     var memberOpts = function (sel) {
+      var known = !sel || D.members.some(function (mm) { return mm.nick === sel; });
+      var extra = !known ? '<option value="' + esc(sel) + '" selected>' + esc(sel) + ' (novo • brasão)</option>' : '';
       return '<option value="">Adversário / não FANATIC</option>' + D.members.map(function (mm) {
         return '<option value="' + esc(mm.nick) + '"' + (sel === mm.nick ? ' selected' : '') + '>' + esc(mm.nick) + '</option>';
-      }).join('');
+      }).join('') + extra;
     };
     var rows = (a.players || []).map(function (p, i) {
       return '<tr data-print-player data-read-nick="' + esc(p.readNick || '') + '">' +
@@ -3416,6 +3483,7 @@
       }
       players.push(Object.assign({}, (m.analysis.players || [])[i] || {}, {
         readNick: readNick, matchedNick: nick || null, isFanatic: !!nick,
+        crestNew: !!nick && !getMember(nick) && !isDirectoryOnlyPlayer(nick),
         kills: kills, deaths: deaths, assists: assists, order: i + 1
       }));
     }
