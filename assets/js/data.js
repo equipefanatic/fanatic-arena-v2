@@ -462,14 +462,34 @@
       { id: 'giro-1', name: '1 GIRO NA ROLETA', desc: 'Um giro extra na Roleta de FG, usado antes do saldo em FG.', category: 'roleta', catLabel: 'Roleta', price: 60, currency: 'fg', icon: 'wheel', media: 'neon', consumable: true, effect: 'spin' },
       { id: 'fg-2x', name: 'ITEM DE FG EM DOBRO', desc: 'Dobra todo o FG que você ganhar por 24 horas (vitórias, bônus diário e prêmios da roleta).', category: 'dobros', catLabel: 'Itens em Dobro', price: 2000, currency: 'fg', icon: 'sparkles', media: 'gold', badge: '2x', consumable: true, effect: 'fg-double' },
       { id: 'pts-2x', name: 'ITEM DE PONTOS DA TEMPORADA EM DOBRO', desc: 'Dobra os pontos conquistados nas partidas por 24 horas.', category: 'dobros', catLabel: 'Itens em Dobro', price: 1200, currency: 'fg', icon: 'trending-up', media: 'neon', badge: '2x', consumable: true, effect: 'points-double' },
-      { id: 'mascote-dragao-3d', name: 'DRAGÃO 3D FANATIC', desc: 'Mascote 3D exclusivo da arena. Fica vinculado à sua conta e aparece voando ao lado do seu nick no ranking.', category: 'mascotes', catLabel: 'Mascotes 3D', price: 2500, currency: 'fg', icon: 'paw', media: 'gold', badge: '3D', consumable: false, petId: 'dragon3d' }
+      { id: 'mascote-dragao-3d', name: 'DRAGÃO 3D FANATIC', desc: 'Mascote 3D exclusivo da arena. Fica vinculado à sua conta e aparece voando ao lado do seu nick no ranking.', category: 'mascotes', catLabel: 'Mascotes 3D', price: 2500, currency: 'fg', icon: 'paw', media: 'gold', badge: '3D', consumable: false, petId: 'dragon3d' },
+      { id: 'mascote-fenix-3d', name: 'FÊNIX 3D FANATIC', desc: 'Mascote fênix que voa ao lado do nick, deixando rastro de chamas.', category: 'mascotes', catLabel: 'Mascotes 3D', price: 2800, currency: 'fg', icon: 'fire', media: 'gold', badge: '3D', consumable: false, petId: 'fenix' },
+      { id: 'mascote-lobo-3d', name: 'LOBÃO 3D FANATIC', desc: 'Mascote lobo que anda ao lado do nick, latindo suavemente.', category: 'mascotes', catLabel: 'Mascotes 3D', price: 2200, currency: 'fg', icon: 'paw', media: 'gold', badge: '3D', consumable: false, petId: 'lobo' },
+      { id: 'mascote-ursinho-3d', name: 'URSINHO DE PELÚCIA 3D', desc: 'Mascote ursinho que fica parado ao lado do nick, fofinho.', category: 'mascotes', catLabel: 'Mascotes 3D', price: 1800, currency: 'fg', icon: 'paw', media: 'gold', badge: '3D', consumable: false, petId: 'ursinho' },
+      { id: 'mascote-elefante-3d', name: 'ELEFANTE 3D FANATIC', desc: 'Mascote elefante que anda ao lado do nick, balançando a tromba.', category: 'mascotes', catLabel: 'Mascotes 3D', price: 3000, currency: 'fg', icon: 'paw', media: 'gold', badge: '3D', consumable: false, petId: 'elefante' },
+      { id: 'mascote-pinguim-3d', name: 'PINGUIM 3D FANATIC', desc: 'Mascote pinguim que anda lateralmente ao lado do nick.', category: 'mascotes', catLabel: 'Mascotes 3D', price: 2100, currency: 'fg', icon: 'paw', media: 'gold', badge: '3D', consumable: false, petId: 'pinguim' },
+      { id: 'mascote-gato-3d', name: 'GATO 3D FANATIC', desc: 'Mascote gato que fica sentado ao lado do nick, miando suavemente.', category: 'mascotes', catLabel: 'Mascotes 3D', price: 1500, currency: 'fg', icon: 'paw', media: 'gold', badge: '3D', consumable: false, petId: 'gato' },
+      { id: 'mascote-ouriço-3d', name: 'OURINHO 3D FANATIC', desc: 'Mascote ouriço que corre ao lado do nick, erguendo os espinhos.', category: 'mascotes', catLabel: 'Mascotes 3D', price: 2500, currency: 'fg', icon: 'paw', media: 'gold', badge: '3D', consumable: false, petId: 'ouriço' },
+      { id: 'mascote-coelho-3d', name: 'COELHO 3D FANATIC', desc: 'Mascote coelho que pula ao lado do nick a cada passo.', category: 'mascotes', catLabel: 'Mascotes 3D', price: 1700, currency: 'fg', icon: 'paw', media: 'gold', badge: '3D', consumable: false, petId: 'coelho' },
+      { id: 'mascote-raposa-3d', name: 'RAVANA 3D FANATIC', desc: 'Mascote raposa que voa ao lado do nick, rápida e discreta.', category: 'mascotes', catLabel: 'Mascotes 3D', price: 3200, currency: 'fg', icon: 'paw', media: 'gold', badge: '3D', consumable: false, petId: 'raposa' },
+      { id: 'mascote-pegaso-3d', name: 'PÊGASO 3D FANATIC', desc: 'Mascote pégaso que voa suavemente sobre o card do membro, deixando poeira de estrelas.', category: 'mascotes', catLabel: 'Mascotes 3D', price: 3500, currency: 'fg', icon: 'paw', media: 'gold', badge: '3D', consumable: false, petId: 'pegaso' }
     ],
 
     /* ---------- Mascotes ----------
        Catálogo visual dos mascotes. O render 3D fica em pets3d.js; aqui fica
        o vínculo com a Loja (product.petId) e o tipo de animação no ranking. */
     pets: {
-      dragon3d: { id: 'dragon3d', name: 'Dragão 3D FANATIC', animation: 'fly', emoji: '🐉' }
+      dragon3d: { id: 'dragon3d', name: 'Dragão 3D FANATIC', animation: 'fly', emoji: '🐉' },
+      fenix:      { id: 'fenix', name: 'Fênix 3D FANATIC', animation: 'fly', emoji: '🔥' },
+      lobo:       { id: 'lobo', name: 'Lobo 3D FANATIC', animation: 'walk', emoji: '🐺' },
+      ursinho:    { id: 'ursinho', name: 'Urso de Pelúcia 3D', animation: 'idle', emoji: '🧸' },
+      elefante:   { id: 'elefante', name: 'Elefante 3D FANATIC', animation: 'walk', emoji: '🐘' },
+      pinguim:    { id: 'pinguim', name: 'Pinguim 3D FANATIC', animation: 'walk', emoji: '🐧' },
+      gato:       { id: 'gato', name: 'Gato 3D FANATIC', animation: 'idle', emoji: '😺' },
+      ouriço:     { id: 'ouriço', name: 'Ourinho 3D FANATIC', animation: 'run', emoji: '🦔' },
+      coelho:     { id: 'coelho', name: 'Coelho 3D FANATIC', animation: 'jump', emoji: '🐰' },
+      raposa:     { id: 'raposa', name: 'Ravena 3D FANATIC', animation: 'fly', emoji: '🦊' },
+      pegaso:     { id: 'pegaso', name: 'Pégaso 3D FANATIC', animation: 'fly', emoji: '✨' }
     },
     /* nick normalizado -> petId equipado (estado compartilhado do site). */
     mascots: {},

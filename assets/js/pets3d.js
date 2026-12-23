@@ -9,7 +9,18 @@
   'use strict';
 
   var PET_DEFS = {
-    dragon3d: { name: 'Dragão 3D FANATIC', emoji: '🐉', animation: 'fly', frames: 20, cell: 144, duration: 1150 }
+    dragon3d: { name: 'Dragão 3D FANATIC', emoji: '🐉', animation: 'fly', frames: 20, cell: 144, duration: 1150 },
+    // --- 10 novos mascotes abaixo ---
+    fênix:      { name: 'Fênix 3D FANATIC', emoji: '🔥', animation: 'fly', frames: 18, cell: 128, duration: 1050 },
+    lobo:       { name: 'Lobo 3D FANATIC', emoji: '🐺', animation: 'walk', frames: 15, cell: 100, duration: 900 },
+    ursinho:    { name: 'Urso de Pelúcia 3D', emoji: '🧸', animation: 'idle', frames: 12, cell: 80, duration: 700 },
+    elefante:   { name: 'Elefante 3D FANATIC', emoji: '🐘', animation: 'walk', frames: 16, cell: 110, duration: 950 },
+    pinguim:    { name: 'Pinguim 3D FANATIC', emoji: '🐧', animation: 'walk', frames: 14, cell: 96, duration: 850 },
+    gato:       { name: 'Gato 3D FANATIC', emoji: '😺', animation: 'idle', frames: 10, cell: 64, duration: 600 },
+    ouriço:     { name: 'Ourinho 3D FANATIC', emoji: '🦔', animation: 'run', frames: 16, cell: 100, duration: 950 },
+    coelho:     { name: 'Coelho 3D FANATIC', emoji: '🐰', animation: 'jump', frames: 12, cell: 72, duration: 750 },
+    raposa:     { name: 'Ravena 3D FANATIC', emoji: '🦊', animation: 'fly', frames: 18, cell: 128, duration: 1050 },
+    pegaso:     { name: 'Pégaso 3D FANATIC', emoji: '✨', animation: 'fly', frames: 20, cell: 144, duration: 1150 }
   };
 
   /* ---------- Matrizes 4x4 (coluna maior, igual ao WebGL) ---------- */
