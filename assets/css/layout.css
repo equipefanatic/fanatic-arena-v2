@@ -905,3 +905,13 @@
 .team-member__role--aux { color: var(--c-neon-hover); }
 .team-member__status.is-offline { color: #ff7b7b; }
 .team-member__status.is-offline .dot { background: #ff5f5f; box-shadow: 0 0 6px rgba(255, 95, 95, .5); }
+
+/* Badge de conquistas disponíveis na aba Premiações */
+.nav-tab__badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 18px; padding: 0 5px; margin-left: 1px;
+  border-radius: 999px; background: var(--c-gold); color: #141006;
+  font-family: var(--f-alt); font-size: 10px; font-weight: 800; line-height: 1;
+  box-shadow: 0 0 10px rgba(213, 165, 38, .55);
+  animation: goldPulse 2.4s var(--ease) infinite;
+}
