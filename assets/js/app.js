@@ -1477,6 +1477,18 @@
     '</section>';
   }
 
+  /* Assinatura apenas do que a Equipe FANATIC exibe (online/offline), para
+     evitar redesenhar a barra lateral inteira a cada batimento de presença. */
+  function teamPresenceSignature(presence) {
+    var now = Date.now(), out = {};
+    (D.members || []).forEach(function (m) {
+      if (!m || (m.role !== 'Master' && m.role !== 'Auxiliar') || m.status === 'Bloqueada' || m._deleted) return;
+      var last = Number((presence || {})[m.nick]) || 0;
+      out[m.nick] = (isLoggedIn() && m.nick === SELF_NICK) || (last > 0 && (now - last) < 60000) ? 1 : 0;
+    });
+    return JSON.stringify(out);
+  }
+
   function renderLeft() {
     var u = getUser();
     var logged = isLoggedIn();
@@ -1577,6 +1589,7 @@
 
     var drawerClose = document.getElementById('drawerClose');
     if (drawerClose) drawerClose.addEventListener('click', closeDrawer);
+    teamPresenceRenderedSig = teamPresenceSignature(S.teamPresence);
   }
 
   /* ==========================================================================
@@ -4131,6 +4144,8 @@
     return !!(window.FANATIC_API && window.FANATIC_API.enabled);
   }
 
+  var teamPresenceRenderedSig = '';
+
   function refreshTeamPresence() {
     if (!apiEnabled() || !window.FANATIC_API.players) return;
     window.FANATIC_API.players().then(function (out) {
@@ -4141,11 +4156,12 @@
         if (p.lastSeen) presence[p.nick] = Number(p.lastSeen) || 0;
       });
       var photosChanged = JSON.stringify(photos) !== JSON.stringify(S.remotePhotos || {});
-      var presenceChanged = JSON.stringify(presence) !== JSON.stringify(S.teamPresence || {});
       S.remotePhotos = photos;
       S.teamPresence = presence;
-      if (photosChanged) { applyAdminData(); refresh(); }
-      else if (presenceChanged) { try { renderLeft(); } catch (e) { renderRight(); } }
+      if (photosChanged) { applyAdminData(); refresh(); return; }
+      if (teamPresenceSignature(S.teamPresence) !== teamPresenceRenderedSig) {
+        try { renderLeft(); } catch (e) { renderRight(); }
+      }
     }).catch(function () { });
   }
 
@@ -4154,7 +4170,9 @@
     window.FANATIC_API.heartbeat().then(function () {
       S.teamPresence = S.teamPresence || {};
       S.teamPresence[SELF_NICK] = Date.now();
-      try { renderLeft(); } catch (e) { }
+      if (teamPresenceSignature(S.teamPresence) !== teamPresenceRenderedSig) {
+        try { renderLeft(); } catch (e) { }
+      }
     }).catch(function () { });
   }
 

@@ -366,15 +366,14 @@
     var subIcon = weekly ? 'calendar' : 'clock';
     var subBadge = weekly ? 'Renova toda semana' : 'Renova todo dia';
     if (!(S.session && S.session.nick)) {
-      return '<article class="card mission-card anim-in" style="--i:6">' +
+      return '<article class="card mission-card">' +
         cardHead(title, subIcon, { right: U.badge(subBadge, 'muted') }) +
         '<div class="empty">' + icon('target') + '<strong>Entre para cumprir as ' + (weekly ? 'missões semanais' : 'missões diárias') + '</strong><span>Faça login para acompanhar o progresso e resgatar recompensas em FG.</span><button class="btn btn--primary btn--sm" type="button" data-action="login-required" data-feature="participar das missões" style="margin-top:8px">' + icon('user') + 'Entrar</button></div>' +
       '</article>';
     }
     var board = missionBoard(S);
-    var list = weekly ? board.weekly : board.daily;
-    // Diárias já resgatadas saem da lista: ficam só as que ainda faltam.
-    if (!weekly) list = list.filter(function (m) { return !m.claimed; });
+    // Missões já resgatadas saem da lista (diárias e semanais): ficam só as que ainda faltam.
+    var list = (weekly ? board.weekly : board.daily).filter(function (m) { return !m.claimed; });
     function row(m) {
       var pct = Math.round((m.progress / m.target) * 100);
       var btn = '';
@@ -390,10 +389,10 @@
         '<div class="mission-row__end">' + btn + '</div>' +
       '</div>';
     }
-    return '<article class="card mission-card anim-in" style="--i:6">' +
+    return '<article class="card mission-card">' +
       cardHead(title, subIcon, { right: U.badge(subBadge, 'muted') }) +
       (list.length ? list.map(row).join('') :
-        '<div class="empty">' + icon('check-circle') + '<strong>Todas as missões diárias foram resgatadas</strong><span>As próximas missões diárias aparecem amanhã.</span></div>') +
+        '<div class="empty">' + icon('check-circle') + '<strong>Todas as missões ' + (weekly ? 'semanais' : 'diárias') + ' foram resgatadas</strong><span>' + (weekly ? 'As próximas missões semanais aparecem na próxima semana.' : 'As próximas missões diárias aparecem amanhã.') + '</span></div>') +
     '</article>';
   }
 
