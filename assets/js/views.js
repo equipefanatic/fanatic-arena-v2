@@ -394,6 +394,15 @@
     '</article>';
   }
 
+  function sidebarMissionCard(S) {
+    if (S.session && S.session.nick) {
+      var board = missionBoard(S);
+      var allDaily = board.daily.length > 0 && board.daily.every(function (m) { return m.claimed; });
+      return missionCard(S, allDaily ? 'weekly' : 'daily');
+    }
+    return missionCard(S, 'daily');
+  }
+
   function weeklyHighlights(S) {
     var from = Date.now() - 7 * 86400000;
     var by = {}, maps = {}, count = 0;
@@ -677,8 +686,7 @@
       '</article>';
 
     return hero + homeEvents(S) + onboardingCard(S) + shortcuts + highlightsCard(S) +
-      '<div class="grid grid--2">' + latest + ranking + '</div>' +
-      '<div class="grid grid--2 home-missions-row">' + missionCard(S, 'daily') + missionCard(S, 'weekly') + '</div>';
+      '<div class="grid grid--2">' + latest + ranking + '</div>';
   }
 
   /* ==========================================================================
@@ -3023,6 +3031,7 @@
     mapDetailHtml: mapDetailHtml,
     temporadaScoringCard: temporadaScoringCard,
     missionBoard: missionBoard,
+    sidebarMissionCard: sidebarMissionCard,
     weeklyHighlights: weeklyHighlights
   };
 })();

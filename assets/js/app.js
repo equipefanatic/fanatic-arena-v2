@@ -1678,9 +1678,10 @@
       '</section>';
 
     var scoringCard = (route === 'temporada' && H.temporadaScoringCard) ? H.temporadaScoringCard(S) : '';
+    var sidebarMissions = (H.sidebarMissionCard) ? H.sidebarMissionCard(S) : '';
     var rightInfo = '<div class="side-category">' +
       '<span class="side-category__label">' + icon('info') + 'Informações</span>' +
-      goalCard + scoringCard + (logged ? notifs : '') + ev +
+      goalCard + scoringCard + sidebarMissions + (logged ? notifs : '') + ev +
     '</div>';
     var rightBonus = logged
       ? '<div class="side-category">' +
