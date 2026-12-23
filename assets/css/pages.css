@@ -2083,13 +2083,13 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
 .scoring-table td { padding: 3px 1px !important; }
 .scoring-table td:first-child, .scoring-table th:first-child { padding-left: 0 !important; }
 
-/* Missões na lateral direita (diárias -> semanais) */
-.sidebar-right .mission-card { padding: 13px; }
-.sidebar-right .mission-card .card__head { margin-bottom: 6px; gap: 6px; flex-wrap: wrap; }
-.sidebar-right .mission-card .card__title { font-size: 13px; }
-.sidebar-right .mission-card .card__head .badge { font-size: 8.5px; padding: 2px 6px; height: auto; }
-.sidebar-right .mission-row { flex-wrap: wrap; gap: 7px; padding: 8px 0; }
-.sidebar-right .mission-row__title { font-size: 12px; }
-.sidebar-right .mission-row__hint { font-size: 10px; }
-.sidebar-right .mission-row__end { width: 100%; }
-.sidebar-right .mission-row__end .btn { width: 100%; justify-content: center; }
+/* Missões na lateral (diárias -> semanais) */
+.sidebar-left .mission-card, .sidebar-right .mission-card { padding: 13px; }
+.sidebar-left .mission-card .card__head, .sidebar-right .mission-card .card__head { margin-bottom: 6px; gap: 6px; flex-wrap: wrap; }
+.sidebar-left .mission-card .card__title, .sidebar-right .mission-card .card__title { font-size: 13px; }
+.sidebar-left .mission-card .card__head .badge, .sidebar-right .mission-card .card__head .badge { font-size: 8.5px; padding: 2px 6px; height: auto; }
+.sidebar-left .mission-row, .sidebar-right .mission-row { flex-wrap: wrap; gap: 7px; padding: 8px 0; }
+.sidebar-left .mission-row__title, .sidebar-right .mission-row__title { font-size: 12px; }
+.sidebar-left .mission-row__hint, .sidebar-right .mission-row__hint { font-size: 10px; }
+.sidebar-left .mission-row__end, .sidebar-right .mission-row__end { width: 100%; }
+.sidebar-left .mission-row__end .btn, .sidebar-right .mission-row__end .btn { width: 100%; justify-content: center; }
