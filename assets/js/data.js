@@ -112,10 +112,10 @@
 
     /* ---------- Atalhos da home ---------- */
     shortcuts: [
-      { title: 'Temporada', text: 'Ranking e prêmios', icon: 'trophy', tone: 'neon', route: '#/temporada', bg: 'assets/img/shortcuts/temporada.svg' },
-      { title: 'Roleta FG', text: 'Gire e ganhe', icon: 'wheel', tone: 'gold', route: '#/roleta', bg: 'assets/img/shortcuts/roleta.svg' },
-      { title: 'Loja', text: 'Pacotes e itens', icon: 'bag', tone: 'neon', route: '#/loja', bg: 'assets/img/shortcuts/loja.svg' },
-      { title: 'Sorteios', text: 'Prêmios ativos', icon: 'ticket', tone: 'gold', route: '#/sorteios', bg: 'assets/img/shortcuts/sorteios.svg' }
+      { title: 'Temporada', text: 'Ranking e prêmios', icon: 'trophy', tone: 'neon', route: '#/temporada', bg: '/assets/img/shortcuts/temporada.svg' },
+      { title: 'Roleta FG', text: 'Gire e ganhe', icon: 'wheel', tone: 'gold', route: '#/roleta', bg: '/assets/img/shortcuts/roleta.svg' },
+      { title: 'Loja', text: 'Pacotes e itens', icon: 'bag', tone: 'neon', route: '#/loja', bg: '/assets/img/shortcuts/loja.svg' },
+      { title: 'Sorteios', text: 'Prêmios ativos', icon: 'ticket', tone: 'gold', route: '#/sorteios', bg: '/assets/img/shortcuts/sorteios.svg' }
     ],
 
     /* ---------- Catálogo de jogadores da base anterior (21/12/2026) ----------
