@@ -677,7 +677,6 @@
       '</article>';
 
     return hero + homeEvents(S) + onboardingCard(S) + shortcuts + highlightsCard(S) +
-      '<div class="home-mid">' + seasonCard + podiumCard + '</div>' +
       '<div class="grid grid--2">' + latest + ranking + '</div>' +
       '<div class="grid grid--2 home-missions-row">' + missionCard(S, 'daily') + missionCard(S, 'weekly') + '</div>';
   }
