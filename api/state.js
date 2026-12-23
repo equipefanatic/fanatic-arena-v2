@@ -19,6 +19,14 @@ module.exports = async function handler(req, res) {
     }
 
     const body = await readBody(req);
+    if (body && body.heartbeat === true) {
+      await sql`
+        insert into player_state (player_id, data, updated_at)
+        values (${acc.player_id}, '{}'::jsonb, now())
+        on conflict (player_id) do update set updated_at = now()`;
+      const beat = (await sql`select updated_at from player_state where player_id = ${acc.player_id} limit 1`)[0];
+      return send(res, 200, { ok: true, heartbeat: true, updatedAt: beat ? beat.updated_at : null });
+    }
     const data = body && body.data;
     if (!data || typeof data !== 'object' || Array.isArray(data)) return fail(res, 400, 'Dados inválidos');
     const size = JSON.stringify(data).length;

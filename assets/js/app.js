@@ -1366,6 +1366,40 @@
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).getTime();
   }
 
+  function teamCardHtml() {
+    var now = Date.now();
+    var list = (D.members || []).filter(function (m) {
+      return m && (m.role === 'Master' || m.role === 'Auxiliar') && m.status !== 'Bloqueada' && !m._deleted;
+    }).sort(function (a, b) {
+      var ra = a.role === 'Master' ? 0 : 1, rb = b.role === 'Master' ? 0 : 1;
+      return (ra - rb) || String(a.nick).localeCompare(String(b.nick), 'pt-BR');
+    });
+    var presence = S.teamPresence || {};
+    function isOnline(nick) {
+      if (isLoggedIn() && nick === SELF_NICK) return true;
+      var last = Number(presence[nick]) || 0;
+      return last > 0 && (now - last) < 60000;
+    }
+    var onlineCount = list.filter(function (m) { return isOnline(m.nick); }).length;
+    return '<section class="card side-card team-card" aria-label="Equipe FANATIC">' +
+      '<div class="card__head" style="margin-bottom:8px">' +
+        '<h2 class="card__title" style="font-size:13px">' + icon('shield-check') + '<span>Equipe FANATIC</span></h2>' +
+        U.badge(onlineCount + ' online', onlineCount ? 'online' : 'muted') +
+      '</div>' +
+      '<div class="team-list">' + (list.length ? list.map(function (m) {
+        var on = isOnline(m.nick);
+        return '<button class="team-member" type="button" data-action="open-member" data-nick="' + esc(m.nick) + '" title="Ver perfil de ' + esc(m.nick) + '">' +
+          U.avatar(m.initials || String(m.nick).slice(0, 2).toUpperCase(), m.tone || (m.role === 'Master' ? 'gold' : 'green'), { size: 30, photo: m.photo || null }) +
+          '<span class="team-member__body">' +
+            '<span class="team-member__name">' + esc(m.nick) + '</span>' +
+            '<span class="team-member__role">' + esc(m.role) + '</span>' +
+          '</span>' +
+          '<span class="team-member__status ' + (on ? 'is-online' : 'is-offline') + '"><span class="dot' + (on ? ' dot--online' : '') + '"></span>' + (on ? 'Online' : 'Offline') + '</span>' +
+        '</button>';
+      }).join('') : '<div class="txt-xs muted">Nenhum Master/Auxiliar cadastrado.</div>') + '</div>' +
+    '</section>';
+  }
+
   function renderLeft() {
     var u = getUser();
     var logged = isLoggedIn();
@@ -1416,60 +1450,66 @@
       navBlock +
 
       (logged
-        ? '<section class="card bonus-card" aria-label="Bônus diário">' +
-            '<div class="bonus-card__head">' +
-              '<span class="bonus-card__title">' + icon('gift') + 'Bônus Diário</span>' +
-              U.badge('Dia ' + bonusDay + '/7', 'gold') +
-            '</div>' +
-            '<div class="bonus-card__value"><strong>+' + fmt(bonus) + '</strong><span>FG</span></div>' +
-            '<div class="bonus-card__streak" aria-hidden="true">' + pips + '</div>' +
-            '<p class="bonus-card__hint">' + (claimedToday ? 'Bônus de hoje já resgatado. Volte amanhã para manter a sequência.' : 'Resgate seu bônus diário e mantenha a sequência de ' + S.bonusStreak + ' dias.') + '</p>' +
-            (claimedToday
-              ? '<div class="bonus-card__cooldown"><span class="bonus-card__cooldown-lbl">' + icon('clock') + 'Próximo bônus em</span>' + resetCountdown + '</div>'
-              : '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="claim-bonus">' + icon('gift') + 'Resgatar bônus</button>') +
-          '</section>' +
+        ? '<div class="side-category">' +
+            '<span class="side-category__label">' + icon('gift') + 'Bônus</span>' +
+            '<section class="card bonus-card" aria-label="Bônus diário">' +
+              '<div class="bonus-card__head">' +
+                '<span class="bonus-card__title">' + icon('gift') + 'Bônus Diário</span>' +
+                U.badge('Dia ' + bonusDay + '/7', 'gold') +
+              '</div>' +
+              '<div class="bonus-card__value"><strong>+' + fmt(bonus) + '</strong><span>FG</span></div>' +
+              '<div class="bonus-card__streak" aria-hidden="true">' + pips + '</div>' +
+              '<p class="bonus-card__hint">' + (claimedToday ? 'Bônus de hoje já resgatado. Volte amanhã para manter a sequência.' : 'Resgate seu bônus diário e mantenha a sequência de ' + S.bonusStreak + ' dias.') + '</p>' +
+              (claimedToday
+                ? '<div class="bonus-card__cooldown"><span class="bonus-card__cooldown-lbl">' + icon('clock') + 'Próximo bônus em</span>' + resetCountdown + '</div>'
+                : '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="claim-bonus">' + icon('gift') + 'Resgatar bônus</button>') +
+            '</section>' +
+            '<section class="card bonus-card" aria-label="Bônus diário de giro">' +
+              '<div class="bonus-card__head">' +
+                '<span class="bonus-card__title">' + icon('wheel') + 'Bônus Diário de Giro</span>' +
+                U.badge(claimedSpinToday ? 'Resgatado' : 'Disponível', claimedSpinToday ? 'muted' : 'gold') +
+              '</div>' +
+              '<div class="bonus-card__value"><strong>+1</strong><span>GIRO</span></div>' +
+              '<p class="bonus-card__hint">' + (claimedSpinToday ? 'Giro de hoje já resgatado. Volte amanhã para ganhar outro.' : 'Resgate 1 giro bônus por dia para usar na Roleta de FG.') + '</p>' +
+              (claimedSpinToday
+                ? '<div class="bonus-card__cooldown"><span class="bonus-card__cooldown-lbl">' + icon('clock') + 'Próximo giro em</span>' + resetCountdown + '</div>'
+                : '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="claim-spin-bonus">' + icon('wheel') + 'Resgatar 1 giro</button>') +
+            '</section>' +
+          '</div>'
+        : '') +
 
-          '<section class="card bonus-card" aria-label="Bônus diário de giro">' +
-            '<div class="bonus-card__head">' +
-              '<span class="bonus-card__title">' + icon('wheel') + 'Bônus Diário de Giro</span>' +
-              U.badge(claimedSpinToday ? 'Resgatado' : 'Disponível', claimedSpinToday ? 'muted' : 'gold') +
-            '</div>' +
-            '<div class="bonus-card__value"><strong>+1</strong><span>GIRO</span></div>' +
-            '<p class="bonus-card__hint">' + (claimedSpinToday ? 'Giro de hoje já resgatado. Volte amanhã para ganhar outro.' : 'Resgate 1 giro bônus por dia para usar na Roleta de FG.') + '</p>' +
-            (claimedSpinToday
-              ? '<div class="bonus-card__cooldown"><span class="bonus-card__cooldown-lbl">' + icon('clock') + 'Próximo giro em</span>' + resetCountdown + '</div>'
-              : '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="claim-spin-bonus">' + icon('wheel') + 'Resgatar 1 giro</button>') +
-          '</section>' +
-
-          '<section class="card side-card balance-card" aria-label="Meu saldo">' +
-            '<div class="balance-card__label">' + icon('wallet') + 'Meu Saldo</div>' +
-            '<div class="balance-card__fg">' + fmt(S.fg) + U.fgMark() + '</div>' +
-            '<div class="balance-card__actions">' +
-              '<a class="btn btn--primary btn--sm" href="#/loja">' + icon('bag') + 'Ir para a Loja</a>' +
-              '<a class="btn btn--secondary btn--sm btn--icon" href="#/membro" aria-label="Ver extrato de FG" title="Ver extrato de FG">' + icon('file-text') + '</a>' +
-            '</div>' +
-          '</section>'
-        : '<section class="card side-card" style="text-align:center" aria-label="Entrar no site">' +
-            '<span class="shortcut__icon shortcut__icon--gold" style="margin:0 auto 10px">' + icon('user') + '</span>' +
-            '<p class="txt-sm muted" style="margin-bottom:10px">Entre no site para ver saldo, bônus, notificações e as áreas de membro, auxiliar e ADM.</p>' +
-            '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="login-required" data-feature="entrar no site">' + icon('user') + 'Entrar ou criar conta</button>' +
-          '</section>') +
-
-      '<section class="card side-card" aria-label="Parceiros oficiais">' +
-        '<div class="card__head" style="margin-bottom:10px"><h2 class="card__title" style="font-size:13px">' + icon('shield-check') + '<span>Parceiros Oficiais</span></h2></div>' +
-        '<div class="partners-grid">' + partners + '</div>' +
-      '</section>' +
-
-      '<section class="card side-card" aria-label="Grupos oficiais do clã">' +
-        '<div class="card__head" style="margin-bottom:10px"><h2 class="card__title" style="font-size:13px">' + icon('users') + '<span>Grupos Oficiais</span></h2></div>' +
-        '<div class="groups-grid">' + D.groups.map(function (g) {
-          return '<a class="group-link" href="' + esc(g.href) + '" target="_blank" rel="noopener noreferrer">' +
-            '<span class="group-link__icon">' + icon(g.icon) + '</span>' +
-            '<span class="group-link__body"><span class="group-link__name">' + esc(g.name) + '</span><span class="group-link__label">' + esc(g.label) + '</span></span>' +
-            '<span class="group-link__arrow">' + icon('arrow-up-right') + '</span>' +
-          '</a>';
-        }).join('') + '</div>' +
-      '</section>';
+      '<div class="side-category">' +
+        '<span class="side-category__label">' + icon('info') + 'Informações</span>' +
+        teamCardHtml() +
+        (logged
+          ? '<section class="card side-card balance-card" aria-label="Meu saldo">' +
+              '<div class="balance-card__label">' + icon('wallet') + 'Meu Saldo</div>' +
+              '<div class="balance-card__fg">' + fmt(S.fg) + U.fgMark() + '</div>' +
+              '<div class="balance-card__actions">' +
+                '<a class="btn btn--primary btn--sm" href="#/loja">' + icon('bag') + 'Ir para a Loja</a>' +
+                '<a class="btn btn--secondary btn--sm btn--icon" href="#/membro" aria-label="Ver extrato de FG" title="Ver extrato de FG">' + icon('file-text') + '</a>' +
+              '</div>' +
+            '</section>'
+          : '<section class="card side-card" style="text-align:center" aria-label="Entrar no site">' +
+              '<span class="shortcut__icon shortcut__icon--gold" style="margin:0 auto 10px">' + icon('user') + '</span>' +
+              '<p class="txt-sm muted" style="margin-bottom:10px">Entre no site para ver saldo, bônus, notificações e as áreas de membro, auxiliar e ADM.</p>' +
+              '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="login-required" data-feature="entrar no site">' + icon('user') + 'Entrar ou criar conta</button>' +
+            '</section>') +
+        '<section class="card side-card" aria-label="Parceiros oficiais">' +
+          '<div class="card__head" style="margin-bottom:10px"><h2 class="card__title" style="font-size:13px">' + icon('shield-check') + '<span>Parceiros Oficiais</span></h2></div>' +
+          '<div class="partners-grid">' + partners + '</div>' +
+        '</section>' +
+        '<section class="card side-card" aria-label="Grupos oficiais do clã">' +
+          '<div class="card__head" style="margin-bottom:10px"><h2 class="card__title" style="font-size:13px">' + icon('users') + '<span>Grupos Oficiais</span></h2></div>' +
+          '<div class="groups-grid">' + D.groups.map(function (g) {
+            return '<a class="group-link" href="' + esc(g.href) + '" target="_blank" rel="noopener noreferrer">' +
+              '<span class="group-link__icon">' + icon(g.icon) + '</span>' +
+              '<span class="group-link__body"><span class="group-link__name">' + esc(g.name) + '</span><span class="group-link__label">' + esc(g.label) + '</span></span>' +
+              '<span class="group-link__arrow">' + icon('arrow-up-right') + '</span>' +
+            '</a>';
+          }).join('') + '</div>' +
+        '</section>' +
+      '</div>';
 
     var drawerClose = document.getElementById('drawerClose');
     if (drawerClose) drawerClose.addEventListener('click', closeDrawer);
@@ -1638,7 +1678,17 @@
       '</section>';
 
     var scoringCard = (route === 'temporada' && H.temporadaScoringCard) ? H.temporadaScoringCard(S) : '';
-    document.getElementById('rightSidebar').innerHTML = printLiveCardHtml() + goalCard + scoringCard + (logged ? notifs : '') + ev + (logged ? doubleCard + pointsCard : '');
+    var rightInfo = '<div class="side-category">' +
+      '<span class="side-category__label">' + icon('info') + 'Informações</span>' +
+      goalCard + scoringCard + (logged ? notifs : '') + ev +
+    '</div>';
+    var rightBonus = logged
+      ? '<div class="side-category">' +
+          '<span class="side-category__label">' + icon('sparkles') + 'Bônus</span>' +
+          doubleCard + pointsCard +
+        '</div>'
+      : '';
+    document.getElementById('rightSidebar').innerHTML = printLiveCardHtml() + rightInfo + rightBonus;
   }
 
   function fmtRemaining(ms) {
@@ -3951,6 +4001,33 @@
     return !!(window.FANATIC_API && window.FANATIC_API.enabled);
   }
 
+  function refreshTeamPresence() {
+    if (!apiEnabled() || !window.FANATIC_API.players) return;
+    window.FANATIC_API.players().then(function (out) {
+      var photos = {}, presence = {};
+      (out.players || []).forEach(function (p) {
+        if (!p || !p.nick) return;
+        if (p.photo) photos[p.nick] = p.photo;
+        if (p.lastSeen) presence[p.nick] = Number(p.lastSeen) || 0;
+      });
+      var photosChanged = JSON.stringify(photos) !== JSON.stringify(S.remotePhotos || {});
+      var presenceChanged = JSON.stringify(presence) !== JSON.stringify(S.teamPresence || {});
+      S.remotePhotos = photos;
+      S.teamPresence = presence;
+      if (photosChanged) { applyAdminData(); refresh(); }
+      else if (presenceChanged) { try { renderLeft(); } catch (e) { renderRight(); } }
+    }).catch(function () { });
+  }
+
+  function sendPresenceHeartbeat() {
+    if (!apiEnabled() || !isLoggedIn() || !window.FANATIC_API.heartbeat) return;
+    window.FANATIC_API.heartbeat().then(function () {
+      S.teamPresence = S.teamPresence || {};
+      S.teamPresence[SELF_NICK] = Date.now();
+      try { renderLeft(); } catch (e) { }
+    }).catch(function () { });
+  }
+
   var apiSaveTimer = null;
   function apiSaveSoon() {
     if (!apiEnabled() || !isLoggedIn()) return;
@@ -3985,6 +4062,8 @@
       applyAdminData();
       refresh();
       resumePrintQueue();
+      sendPresenceHeartbeat();
+      refreshTeamPresence();
       toast('Bem-vindo!', 'Sessão iniciada como ' + nick + '. Seus dados foram carregados.', 'neon');
       if (mode === 'register') { try { openOnboardingTour(); } catch (eTour) {} }
     });
@@ -7574,6 +7653,7 @@ function openPrintImageModal(id) {
           save();
           applyAdminData();
           refresh();
+          sendPresenceHeartbeat();
         });
       }).then(loadSharedSite).catch(function (err) {
         // Sessão do servidor expirou: não adianta ficar "logado" só no navegador.
@@ -7586,12 +7666,10 @@ function openPrintImageModal(id) {
       }).then(function () {
         resumePrintQueue();
       });
-      window.FANATIC_API.players().then(function (out) {
-        S.remotePhotos = {};
-        (out.players || []).forEach(function (p) { if (p.photo) S.remotePhotos[p.nick] = p.photo; });
-        applyAdminData();
-        refresh();
-      }).catch(function () { });
+      refreshTeamPresence();
+      setInterval(refreshTeamPresence, 15000);
+      sendPresenceHeartbeat();
+      setInterval(sendPresenceHeartbeat, 20000);
       window.FANATIC_API.auxMembers().then(function (out) {
         S.auxRecruited = (out.members || []).map(function (m) {
           return { nick: m.nick, createdAt: m.at, fg: m.fg, spins: m.spins };
