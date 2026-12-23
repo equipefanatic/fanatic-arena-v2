@@ -4324,13 +4324,20 @@
       ACCOUNT_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
       S.ownedItems = cleanOwnedItems(S.ownedItems);
       syncAccountMascot();
-      // --- CORREÇÃO: atualiza status do membro no admin data ao fazer login ---
-      if (S.adminData && S.adminData.members && S.adminData.members[nick]) {
+      // --- CORREÇÃO reforçada: garante status correto ao fazer login ---
+      // Cria/atualiza a entrada do membro no admin data se ainda nao existir
+      if (!S.adminData.members) S.adminData.members = {};
+      if (!S.adminData.members[nick]) {
+        S.adminData.members[nick] = {
+          status: 'Aprovada', role: 'Membro', lastLogin: Date.now()
+        };
+      } else {
+        // Já existe: garante que status/role estejam corretos
         S.adminData.members[nick].status = 'Aprovada';
         S.adminData.members[nick].role = 'Membro';
         S.adminData.members[nick].lastLogin = Date.now();
       }
-      // ---------------------------------------------------------------
+      // ---------------------------------------------------------
       accountSavedHash = accountSnapshotHash();
       if (out.updatedAt) accountVersion = out.updatedAt;
       autoCreditOwnPrints();
