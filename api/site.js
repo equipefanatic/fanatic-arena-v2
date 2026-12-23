@@ -302,6 +302,10 @@ module.exports = async function handler(req, res) {
         const meta = (await sql`select updated_at from site_state where id = 1 limit 1`)[0];
         return send(res, 200, { ok: true, updatedAt: meta ? meta.updated_at : null });
       }
+      if (/[?&]reactions=1/.test(req.url || '')) {
+        const rr = (await sql`select data->'reactions' as reactions, updated_at from site_state where id = 1 limit 1`)[0];
+        return send(res, 200, { ok: true, updatedAt: rr ? rr.updated_at : null, reactions: cleanReactions(rr && rr.reactions) });
+      }
       const row = (await sql`select data, updated_at from site_state where id = 1 limit 1`)[0];
       let viewer = null;
       try { viewer = await auth.currentAccount(sql, req); } catch (eViewer) { viewer = null; }
@@ -313,6 +317,7 @@ module.exports = async function handler(req, res) {
       const deletedSet = {};
       deletedOrders.forEach(function (id) { deletedSet[id] = true; });
       data.storeOrdersDeleted = deletedOrders;
+      data.reactions = cleanReactions(data.reactions);
       if (Array.isArray(data.storeOrders)) {
         data.storeOrders = data.storeOrders.filter(function (o) {
           return o && !deletedSet[String(o.id || '')] && (master || (me && normNick(o.buyer) === me));
@@ -437,14 +442,14 @@ module.exports = async function handler(req, res) {
         update site_state set data = ${JSON.stringify(data)}::jsonb, updated_at = now()
         where id = 1 and updated_at = ${autoBase.updated_at} returning updated_at`)[0];
       if (!upd) return fail(res, 409, 'Dados desatualizados: atualize a página');
-      return send(res, 200, { ok: true, bytes: size, updatedAt: upd.updated_at });
+      return send(res, 200, { ok: true, bytes: size, updatedAt: upd.updated_at, reactions: data.reactions || {} });
     }
 
     const saved = (await sql`
       insert into site_state (id, data, updated_at) values (1, ${JSON.stringify(data)}::jsonb, now())
       on conflict (id) do update set data = excluded.data, updated_at = now()
       returning updated_at`)[0];
-    return send(res, 200, { ok: true, bytes: size, updatedAt: saved ? saved.updated_at : null });
+    return send(res, 200, { ok: true, bytes: size, updatedAt: saved ? saved.updated_at : null, reactions: data.reactions || {} });
   } catch (err) {
     return fail(res, 500, err.message || 'Erro interno');
   }

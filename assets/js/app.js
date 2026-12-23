@@ -301,19 +301,25 @@
     /* 11) Prints de partida — notificações individuais (só quem recebeu pontos/FG) */
     if (S.matchPrints && S.matchPrints.length) {
       var myNick = SELF_NICK || u.nick;
+      var myKey = reactionKey(myNick);
+      var isMineOwner = function (m) { return !!m && !!myKey && reactionKey(m.owner || '') === myKey; };
+      var isCreditedForMe = function (m) {
+        if (!m || !m.credited || typeof m.credited !== 'object') return false;
+        return Object.keys(m.credited).some(function (k) { return m.credited[k] && reactionKey(k) === myKey; });
+      };
       var myAwardsOf = function (m) {
-        return (m && Array.isArray(m.awards)) ? m.awards.filter(function (a) { return a && a.nick === myNick; }) : [];
+        return (m && Array.isArray(m.awards)) ? m.awards.filter(function (a) { return a && a.nick && reactionKey(a.nick) === myKey; }) : [];
       };
       var processingPrints = 0, pendingPrints = 0;
       var claimablePrints = [];
       S.matchPrints.forEach(function (m) {
         if (!m) return;
-        var mineOwner = (m.owner || myNick) === myNick;
+        var mineOwner = isMineOwner(m);
         if (m.status === 'processing') {
           if (mineOwner) processingPrints++;
         } else if (m.status === 'pending') {
           pendingPrints++;
-        } else if (m.status === 'approved' && mineOwner && !m.fgClaimed && !(m.credited && m.credited[myNick]) && (m.fgAmount > 0)) {
+        } else if (m.status === 'approved' && mineOwner && !m.fgClaimed && !isCreditedForMe(m) && (m.fgAmount > 0)) {
           var until = (m.approvedAt || m.at) + (m.fgWindowMin || (D.matchFg ? D.matchFg.windowMin : 60)) * 60000;
           if (until > now) claimablePrints.push({ m: m, until: until });
         }
@@ -348,7 +354,7 @@
       // Resultado dos envios (aprovado / recusado): individual, só para quem jogou/recebeu.
       var myPrintEvents = S.matchPrints.filter(function (m) {
         if (!m) return false;
-        if (m.status === 'rejected') return (m.owner || '') === myNick;
+        if (m.status === 'rejected') return isMineOwner(m);
         if (m.status === 'approved') return myAwardsOf(m).length > 0;
         return false;
       }).sort(function (a, b) {
@@ -4197,6 +4203,7 @@
   var sharedVersion = null;
   var sharedSavedHash = null;
   var sharedSaveTimer = null;
+  var reactionsVersion = null;
 
   function sharedSnapshot() {
     var o = {};
@@ -4278,12 +4285,23 @@
         if (meta.updatedAt === sharedVersion) return;
         // Não sobrescreve alterações locais ainda não salvas.
         if (sharedSavedHash && sharedHashNow() !== sharedSavedHash) return;
-        if (isBusyForReload()) return;
+        if (isBusyForReload()) {
+          // Modal aberto: atualiza só as curtidas do histórico, sem recarregar a tela.
+          if (meta.updatedAt === reactionsVersion) return;
+          return fetch('/api/site?reactions=1', { credentials: 'same-origin', cache: 'no-store' })
+            .then(function (r) { return r.json(); })
+            .then(function (out) {
+              if (!out || !out.ok) return;
+              reactionsVersion = out.updatedAt || meta.updatedAt;
+              absorbSharedReactions(out.reactions);
+            });
+        }
         return fetch('/api/site', { credentials: 'same-origin', cache: 'no-store' })
           .then(function (r) { return r.json(); })
           .then(function (out) {
             if (!out || !out.ok) return;
             sharedVersion = out.updatedAt || meta.updatedAt;
+            reactionsVersion = sharedVersion;
             applySharedSite(out.data || {});
             if (autoCreditOwnPrints()) save();
             applyAdminData();
@@ -4308,9 +4326,16 @@
         return r.json().then(function (j) { return { status: r.status, j: j }; });
       }).then(function (r) {
         if (r.status === 200 && r.j && r.j.ok) {
-          sharedSavedHash = sent;
+          var dirtyBefore = sharedHashNow() !== sent;
+          if (r.j.reactions) absorbSharedReactions(r.j.reactions);
           if (r.j.updatedAt) sharedVersion = r.j.updatedAt;
           (S.matchPrints || []).forEach(function (p) { if (p.autoPending) delete p.autoPending; });
+          if (!dirtyBefore) {
+            sharedSavedHash = sharedHashNow();
+          } else {
+            sharedSavedHash = sent;
+            maybeSaveShared();
+          }
         } else if (r.status === 409) {
           resolveAutoConflict(attempt || 0);
         }
@@ -5309,6 +5334,43 @@
         if (el) el.textContent = counts[r.id];
       });
     }
+  }
+  function mergeReactionMaps(a, b) {
+    var out = {};
+    function add(src) {
+      if (!src || typeof src !== 'object' || Array.isArray(src)) return;
+      Object.keys(src).forEach(function (t) {
+        var tKey = reactionKey(t);
+        var tv = src[t];
+        if (!tKey || !tv || typeof tv !== 'object' || Array.isArray(tv)) return;
+        Object.keys(tv).forEach(function (v) {
+          var vKey = reactionKey(v);
+          var counts = tv[v];
+          if (!vKey || !counts || typeof counts !== 'object' || Array.isArray(counts)) return;
+          var vo = out[tKey] && out[tKey][vKey];
+          MEMBER_REACTIONS.forEach(function (r) {
+            var n = Math.max(0, Math.min(9999, Math.round(Number(counts[r.id]) || 0)));
+            if (n <= 0) return;
+            if (!out[tKey]) out[tKey] = {};
+            if (!vo) vo = out[tKey][vKey] = {};
+            if (n > (Number(vo[r.id]) || 0)) vo[r.id] = n;
+          });
+        });
+      });
+    }
+    add(a);
+    add(b);
+    return out;
+  }
+  function absorbSharedReactions(serverReactions) {
+    if (!serverReactions || typeof serverReactions !== 'object' || Array.isArray(serverReactions)) return false;
+    var before = JSON.stringify(S.reactions || {});
+    var merged = mergeReactionMaps(S.reactions, serverReactions);
+    if (JSON.stringify(merged) === before) return false;
+    S.reactions = merged;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(S)); } catch (e) { /* cota cheia */ }
+    refreshReactionWidgets();
+    return true;
   }
   function reactToMember(nick, emojiId) {
     if (!requireLogin('curtir o jogador')) return;
@@ -7147,6 +7209,9 @@ function openPrintImageModal(id) {
             if (det) {
               det.open = true;
               if (det.scrollIntoView) det.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } else {
+              // Partida aprovada em print de outro membro: abre a imagem do print.
+              try { openPrintImageModal(printId); } catch (ePrint) { /* opcional */ }
             }
           }, 380);
         }
