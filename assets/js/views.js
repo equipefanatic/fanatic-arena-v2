@@ -245,6 +245,7 @@
     if (ob.dismissed) return '';
     var steps = onboardingSteps(S);
     var done = steps.filter(function (s) { return s.done; }).length;
+    if (done >= steps.length) return '';
     var pct = Math.round((done / steps.length) * 100);
     return '<article class="card onboarding-card anim-in" style="--i:1">' +
       '<div class="onboarding-card__head">' +
