@@ -622,7 +622,7 @@
       var canon = directoryOnlyNick(k) || (crestMember ? String(ovm.nick || k).trim() : null);
       if (!canon) return;
       var dm = Object.assign({
-        nick: canon, role: 'Membro', status: 'Sem conta', createdAt: '', approvedAt: '', lastLogin: null,
+        nick: canon, role: 'Membro', status: statusInit, createdAt: '', approvedAt: '', lastLogin: null,
         fg: 0, points: 0, wins: 0, losses: 0, matches: 0, kills: 0, deaths: 0, assists: 0,
         patente: null, spinsTotal: 0, bonusSpins: 0, results: 0
       }, ovm, { nick: canon });
