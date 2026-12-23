@@ -1286,11 +1286,20 @@
   }
 
   function renderNav() {
+    var achievementCount = 0;
+    if (isLoggedIn()) {
+      achievementCount = D.achievements.filter(function (a) {
+        return a && a.active !== false && U.achievementInfo(a, S).unlocked;
+      }).length;
+    }
     document.getElementById('primaryNav').innerHTML = D.tabs.filter(function (t) {
       return !(t.id === 'brasileirao' && D.sections && D.sections.brasileirao === false);
     }).map(function (t) {
       var active = t.id === route;
-      return '<a class="nav-tab' + (active ? ' is-active' : '') + '" href="#/' + t.id + '"' + (active ? ' aria-current="page"' : '') + '>' + icon(t.icon) + '<span>' + esc(t.label) + '</span></a>';
+      var badge = (t.id === 'premiacoes' && achievementCount > 0)
+        ? '<span class="nav-tab__badge" aria-label="' + achievementCount + ' conquista' + (achievementCount > 1 ? 's' : '') + ' disponível' + (achievementCount > 1 ? 'eis' : '') + ' para resgate">' + achievementCount + '</span>'
+        : '';
+      return '<a class="nav-tab' + (active ? ' is-active' : '') + '" href="#/' + t.id + '"' + (active ? ' aria-current="page"' : '') + '>' + icon(t.icon) + '<span>' + esc(t.label) + '</span>' + badge + '</a>';
     }).join('');
   }
 
