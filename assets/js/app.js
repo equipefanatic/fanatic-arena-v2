@@ -1637,7 +1637,8 @@
         '<div class="goal-card__foot"><span>' + fmt(clanState.xp) + ' XP' + (clanLv.next != null ? ' • faltam ' + fmt(clanLv.toNext) : '') + '</span><span>' + (clanState.rank ? 'TOP ' + clanState.rank : icon('rocket')) + '</span></div>' +
       '</section>';
 
-    document.getElementById('rightSidebar').innerHTML = printLiveCardHtml() + goalCard + (logged ? notifs : '') + ev + (logged ? doubleCard + pointsCard : '');
+    var scoringCard = (route === 'temporada' && H.temporadaScoringCard) ? H.temporadaScoringCard(S) : '';
+    document.getElementById('rightSidebar').innerHTML = printLiveCardHtml() + goalCard + scoringCard + (logged ? notifs : '') + ev + (logged ? doubleCard + pointsCard : '');
   }
 
   function fmtRemaining(ms) {

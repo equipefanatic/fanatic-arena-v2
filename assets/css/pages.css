@@ -2071,3 +2071,14 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
   .card.shortcut { min-height: 84px; background-position: 86% center; }
   .card.shortcut::before { background: linear-gradient(90deg, rgba(5, 8, 5, .95) 0%, rgba(5, 8, 5, .82) 48%, rgba(5, 8, 5, .42) 80%, rgba(5, 8, 5, .2) 100%); }
 }
+
+/* Como pontuar na lateral direita (somente na aba Temporada) */
+.sidebar-right .scoring-card .notice { font-size: 10.5px; line-height: 1.4; padding: 8px 9px; }
+.sidebar-right .scoring-card .adm-subhead { font-size: 9.5px; margin: 8px 0 5px; }
+.sidebar-right .scoring-card p { line-height: 1.4; }
+.scoring-table-wrap { overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none; }
+.scoring-table-wrap::-webkit-scrollbar { display: none; }
+.scoring-table { font-size: 9.5px; }
+.scoring-table th { padding: 3px 1px !important; font-size: 8px !important; letter-spacing: 0 !important; }
+.scoring-table td { padding: 3px 1px !important; }
+.scoring-table td:first-child, .scoring-table th:first-child { padding-left: 0 !important; }

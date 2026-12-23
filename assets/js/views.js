@@ -724,167 +724,11 @@
     return out;
   }
 
-  function viewTemporada(S) {
-    var pct = seasonPercent(S);
-    var sort = S.rankingSort === 'wins' || S.rankingSort === 'kills' ? S.rankingSort : 'points';
-    var key = sort;
-
-    var head = U.pageHead(
-      icon('trophy') + 'Temporada ' + D.season.number + ' • ' + D.season.year,
-      'Temporada <em>' + esc(D.season.name) + '</em>',
-      'Envie o print do placar da partida: o site lê os dados, valida a partida e credita pontos e FG automaticamente.',
-      '<button class="btn btn--gold" type="button" data-action="open-print-upload">' + icon('upload') + 'Enviar print da partida</button>'
-    );
-
-    var overview =
-      '<section class="card season-overview anim-in" style="--i:1">' +
-        '<div>' +
-          '<span class="eyebrow eyebrow--gold">' + icon('flame') + 'Temporada oficial</span>' +
-          '<h2 class="season-overview__title">' + titleWithHighlight(D.season.name, 1) + '</h2>' +
-          '<p class="season-overview__text">A temporada mais competitiva da FANATIC Arena. Cada vitória, abate e colocação soma pontos para o ranking geral e libera premiações exclusivas.</p>' +
-          U.progressBlock('Progresso da temporada', pct, Math.round(pct) + '% • ' + daysLeft(S) + ' dias restantes') +
-          '<div class="season-overview__timer" style="margin-top:14px">' +
-            '<span class="season-card__timer-label" style="margin:0">' + icon('clock') + 'Termina em</span>' +
-            U.countdown(S.deadlines.seasonEnd, { label: 'Fim da temporada' }) +
-          '</div>' +
-        '</div>' +
-        '<div class="stat-tiles">' +
-          U.statTile('users', U.fmt(D.season.participants), 'Participantes') +
-          U.statTile('gamepad', U.fmt(D.season.matches), 'Partidas') +
-          U.statTile('gift', U.fmt(D.seasonTiers.filter(function (t) { return t.active !== false; }).length), 'Faixas de prêmio', { gold: true }) +
-          U.statTile('calendar', daysLeft(S) + ' dias', 'Dias restantes', { gold: true }) +
-        '</div>' +
-      '</section>';
-
-    var mid =
-      '<div class="grid grid--2">' +
-        '<article class="card anim-in" style="--i:2">' +
-          cardHead('Pódio da Temporada', 'crown', { right: U.badge('Top 3', 'gold') }) +
-          U.podium(D.ranking.slice(0, 3)) +
-          '<div class="podium-extra">' +
-            '<div class="podium-extra__item"><span>Líder</span><strong>' + esc((D.ranking[0] || {}).nick || '—') + '</strong></div>' +
-            '<div class="podium-extra__item"><span>Pontos do líder</span><strong>' + U.fmt((D.ranking[0] || {}).points || 0) + '</strong></div>' +
-            '<div class="podium-extra__item"><span>Participantes</span><strong>' + U.fmt(D.season.participants) + '</strong></div>' +
-          '</div>' +
-          '<p class="podium-finished" style="text-align:center">Ranking atualizado em tempo real</p>' +
-        '</article>' +
-        '<article class="card anim-in" style="--i:3">' +
-          cardHead('Premiações da Temporada', 'gift', { link: { label: 'Ver todas', href: '#/premiacoes' } }) +
-          (function () {
-            var ativos = D.premiumPrizes.filter(function (p) { return p.active !== false; });
-            if (!ativos.length) return '<div class="empty">' + icon('crown') + '<strong>Nenhum prêmio em destaque ativo</strong><span>Configure em ADM • Premiações.</span></div>';
-            return PREMIUM_PLACES.map(function (place) {
-              var itens = ativos.filter(function (p) { return premiumPlace(p).id === place.id; });
-              if (!itens.length) return '';
-              return '<div class="premium-group premium-group--compact premium-group--' + place.id + '">' +
-                '<div class="premium-group__head"><span class="premium-group__rank">' + place.label + '</span>' + U.badge(itens.length + ' prêmio' + (itens.length > 1 ? 's' : ''), 'muted') + '</div>' +
-                itens.map(function (p) {
-                  return '<div class="premium-compact-row">' +
-                    '<span class="premium-compact-row__icon">' + icon(p.icon) + '</span>' +
-                    '<span class="premium-compact-row__title" title="' + esc(p.text) + '">' + esc(p.title) + '</span>' +
-                    '<span class="premium-compact-row__tag">' + U.badge(p.tag || 'Prêmio', p.badgeStyle || 'gold', null, p) + '</span>' +
-                  '</div>';
-                }).join('') +
-              '</div>';
-            }).join('');
-          })() +
-        '</article>' +
-      '</div>';
-
-    /* ---------- Ranking com filtro de período ---------- */
-    var period = S.rankingPeriod || 'season';
-    var periodChips = [
-      { id: 'season', label: 'Temporada' }, { id: 'today', label: 'Hoje' },
-      { id: 'week', label: '7 dias' }, { id: 'month', label: '30 dias' }
-    ].map(function (c) {
-      return '<button class="chip' + (period === c.id ? ' is-active' : '') + '" type="button" data-action="ranking-period" data-period="' + c.id + '" aria-pressed="' + (period === c.id) + '">' + c.label + '</button>';
-    }).join('');
-
-    var rankingList;
-    var periodNote = '';
-    if (period === 'season') {
-      rankingList = D.ranking.slice().sort(function (a, b) { return b[key] - a[key]; }).map(function (r, i) {
-        return Object.assign({}, r, { rank: i + 1 });
-      });
-    } else {
-      var now = Date.now();
-      var from = period === 'today' ? new Date().setHours(0, 0, 0, 0)
-        : period === 'week' ? now - 7 * 86400000 : now - 30 * 86400000;
-      var agg = periodStats(S, from, now + 60000);
-      rankingList = D.members.map(function (m) {
-        var o = agg[m.nick];
-        if (!o) return null;
-        return Object.assign({}, m, o, { rank: 0 });
-      }).filter(Boolean).sort(function (a, b) { return b[key] - a[key]; }).map(function (r, i) {
-        return Object.assign({}, r, { rank: i + 1 });
-      });
-      periodNote = rankingList.length
-        ? '<div class="notice" style="margin-top:10px">' + icon('info') + '<span>Período calculado a partir das <strong>partidas aprovadas pelo sistema de prints</strong> deste navegador.</span></div>'
-        : '<div class="empty" style="margin-top:10px">' + icon('gamepad') + '<strong>Nenhuma partida aprovada neste período</strong><span>Envie o print de uma partida para pontuar e aparecer aqui.</span></div>';
-    }
-
-    var rankingFull = !!S.rankingFull;
-    var rankingShown = rankingFull ? rankingList : rankingList.slice(0, 10);
-    var rankingMore = rankingList.length > 10
-      ? '<div class="adm-form-actions" style="justify-content:center;margin-top:12px">' +
-          '<button class="btn btn--secondary btn--sm" type="button" data-action="toggle-ranking-full">' +
-            icon(rankingFull ? 'chevron-up' : 'chevron-down') + (rankingFull ? 'Mostrar menos' : 'Ver todos os ' + rankingList.length + ' jogadores') +
-          '</button>' +
-        '</div>'
-      : '';
-
-    var ranking =
-      '<article class="card anim-in" style="--i:5">' +
-        '<div class="card__head" style="flex-wrap:wrap">' +
-          '<h2 class="card__title">' + icon('medal') + '<span>Ranking ' + (period === 'season' ? 'da Temporada' : (period === 'today' ? 'de Hoje' : (period === 'week' ? 'dos últimos 7 dias' : 'dos últimos 30 dias'))) + '</span></h2>' +
-          '<div class="chips" role="group" aria-label="Período do ranking">' + periodChips + '</div>' +
-        '</div>' +
-        '<div class="card__head ranking-tools" style="padding-top:0">' +
-          '<div class="chips" role="group" aria-label="Ordenar ranking">' + [
-            { id: 'points', label: 'Pontos' }, { id: 'wins', label: 'Vitórias' }, { id: 'kills', label: 'Kills' }
-          ].map(function (c) {
-            return '<button class="chip' + (sort === c.id ? ' is-active' : '') + '" type="button" data-action="sort-ranking" data-sort="' + c.id + '" aria-pressed="' + (sort === c.id) + '">' + c.label + '</button>';
-          }).join('') + '</div>' +
-          '<input class="input ranking-search" type="search" data-table-search="seasonRanking" placeholder="Buscar membro..." aria-label="Buscar membro no ranking">' +
-        '</div>' +
-        '<div data-table-scope="seasonRanking">' +
-        (rankingShown.length ? U.rankingTable(rankingShown, { season: true }) : '') +
-        '</div>' +
-        rankingMore +
-        periodNote +
-      '</article>';
-
-    var scoringOn = pointsActive(S);
+  function temporadaScoringCard(S) {
     var payoutNote = S.seasonPayout && S.seasonPayout.season === D.season.number && (S.seasonPayout.paid || S.seasonPayout.pending)
       ? '<div class="notice notice--gold anim-in" style="--i:2">' + icon('check-circle') + '<span><strong>Premiação creditada automaticamente:</strong> ' + U.fmt(S.seasonPayout.total) + ' FG distribuídos para ' + S.seasonPayout.paid + ' membro' + (S.seasonPayout.paid > 1 ? 's' : '') + ' conforme a colocação final da Temporada ' + esc(S.seasonPayout.season) + '.' + (S.seasonPayout.pending ? ' ' + S.seasonPayout.pending + ' prêmio(s) REET/PB Cash registrados para entrega.' : '') + '</span></div>'
       : '';
-    var mp = D.matchPoints || { lossPoint: 1, win: {} };
-    var mf = D.matchFg || { first: 1, others: 0.25, windowMin: 60 };
-    var posTable =
-      '<div class="table-wrap"><table class="table table--compact">' +
-        '<thead><tr><th>Equipe</th>' + [1, 2, 3, 4, 5, 6, 7, 8].map(function (p) { return '<th class="t-right">' + p + 'º</th>'; }).join('') + '</tr></thead>' +
-        '<tbody>' + [1, 2, 3, 4, 5, 6, 7, 8].map(function (size) {
-          var arr = (mp.win && mp.win[size]) || [];
-          return '<tr><td><strong>' + size + 'x' + size + '</strong></td>' + [1, 2, 3, 4, 5, 6, 7, 8].map(function (pos) {
-            return pos > size
-              ? '<td class="t-right muted">—</td>'
-              : '<td class="t-right"><strong class="gold-value">' + (arr[pos - 1] != null ? arr[pos - 1] : 0) + '</strong></td>';
-          }).join('') + '</tr>';
-        }).join('') + '</tbody>' +
-      '</table></div>';
-
-    var scoring =
-      '<article class="card anim-in" style="--i:6">' +
-        cardHead('Como pontuar', 'target', { right: U.badge('Regras da temporada', 'muted') + (scoringOn ? ' ' + U.badge('Pontos em Dobro ativo', 'gold', 'trending-up') : '') }) +
-        '<div class="notice notice--gold" style="margin-bottom:12px">' + icon('shield-check') + '<span><strong>Para receber o prêmio é obrigatório usar a TAG FANATIC ou FNTC</strong> no nick durante as partidas. A TAG é o que identifica o jogador como membro do clã na leitura do print.</span></div>' +
-        '<div class="adm-subhead" style="margin-top:0">Pontos por posição no placar da equipe FANATIC (vitória)</div>' +
-        posTable +
-        '<p class="txt-sm muted" style="margin-top:8px">' + icon('info') + ' O placar é lido de cima para baixo, na ordem original: o 1º da lista FANATIC recebe os pontos da 1ª coluna. Em caso de derrota, cada jogador elegível recebe <strong>' + (mp.lossPoint != null ? mp.lossPoint : 1) + ' ponto</strong>.</p>' +
-        '<p class="txt-sm muted" style="margin-top:6px">' + icon('coins') + ' FANATIC GOLD por partida vencida: <strong>cada jogador do 1º ao 8º recebe ' + U.fmt(mf.others) + ' FG</strong>; derrota não dá FG. O FG fica disponível para resgate por ' + U.fmt(mf.windowMin) + ' minutos.</p>' +
-        '<p class="txt-sm muted" style="margin-top:6px">' + icon('wheel') + ' A cada <strong>25 vitórias</strong> você ganha automaticamente <strong>1 giro</strong> na Roleta de FG.</p>' +
-      '</article>';
-
-    return head + overview + payoutNote + mid + ranking + scoring;
+    return head + overview + payoutNote + mid + ranking;
   }
 
   /* Linha de um print enviado (usada na Temporada e no painel ADM). */
@@ -3022,6 +2866,7 @@
     bingoCardHtml: bingoCardHtml,
     mapSummary: mapSummary,
     mapDetailHtml: mapDetailHtml,
+    temporadaScoringCard: temporadaScoringCard,
     missionBoard: missionBoard,
     weeklyHighlights: weeklyHighlights
   };
