@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" preserveAspectRatio="xMaxYMid slice"><defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#060806"/><stop offset=".55" stop-color="#0a110a"/><stop offset="1" stop-color="#0e1a0d"/></linearGradient>
+<radialGradient id="glowG" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#16c900" stop-opacity=".5"/><stop offset=".55" stop-color="#16c900" stop-opacity=".14"/><stop offset="1" stop-color="#16c900" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowY" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#f0c94b" stop-opacity=".55"/><stop offset=".5" stop-color="#d5a526" stop-opacity=".16"/><stop offset="1" stop-color="#d5a526" stop-opacity="0"/></radialGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe58a"/><stop offset=".5" stop-color="#d5a526"/><stop offset="1" stop-color="#8a6410"/></linearGradient>
+<linearGradient id="neon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8dff6a"/><stop offset=".5" stop-color="#16c900"/><stop offset="1" stop-color="#0a5f00"/></linearGradient>
+<filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+<filter id="blurS" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
+<pattern id="grid" width="46" height="46" patternUnits="userSpaceOnUse"><path d="M46 0H0V46" fill="none" stroke="#16c900" stroke-opacity=".07" stroke-width="1"/></pattern>
+</defs><rect width="1200" height="360" fill="url(#bg)"/><rect width="1200" height="360" fill="url(#grid)"/>
+<ellipse cx="920" cy="200" rx="320" ry="200" fill="url(#glowG)"/>
+<ellipse cx="1040" cy="110" rx="200" ry="140" fill="url(#glowY)"/>
+<g filter="url(#blur)" opacity=".5"><polygon points="860,250 1000,190 1090,240 950,300" fill="#16c900"/></g>
+<g>
+  <polygon points="820,170 950,120 1080,170 1080,285 950,335 820,285" fill="#0c150c" stroke="#16c900" stroke-opacity=".7" stroke-width="3"/>
+  <polygon points="950,120 1080,170 1080,285 950,335" fill="#0a120a" stroke="#16c900" stroke-opacity=".35" stroke-width="2"/>
+  <polygon points="820,170 950,220 950,335 820,285" fill="#101d10" stroke="#d5a526" stroke-opacity=".7" stroke-width="2.5"/>
+  <polygon points="820,170 950,120 1080,170 950,220" fill="#142414" stroke="#f0c94b" stroke-opacity=".6" stroke-width="2.5"/>
+  <path d="M950 120 L950 220" stroke="#0a120a" stroke-width="8" opacity=".65"/>
+  <path d="M860 205 L860 290 M900 225 L900 310" stroke="#16c900" stroke-opacity=".35" stroke-width="2"/>
+  <rect x="928" y="236" width="44" height="34" rx="6" fill="url(#gold)" stroke="#fff0b0" stroke-width="2"/>
+  <path d="M939 252 h22 M950 241 v22" stroke="#3a2a08" stroke-width="3" stroke-linecap="round"/>
+  <path d="M820 170 L950 220 L1080 170" fill="none" stroke="#f0c94b" stroke-opacity=".75" stroke-width="2"/>
+</g>
+<g>
+  <polygon points="720,120 746,145 720,170 694,145" fill="url(#neon)" opacity=".8"/>
+  <polygon points="1094,86 1112,104 1094,122 1076,104" fill="url(#gold)" opacity=".9"/>
+  <polygon points="1130,236 1146,252 1130,268 1114,252" fill="url(#neon)" opacity=".65"/>
+  <circle cx="760" cy="262" r="14" fill="url(#gold)" opacity=".85"/>
+  <circle cx="760" cy="262" r="8" fill="none" stroke="#7a5a12" stroke-width="2" opacity=".6"/>
+</g>
+<g fill="#ffe58a"><circle cx="690" cy="70" r="2.5" opacity=".65"/><circle cx="1010" cy="50" r="2" opacity=".7"/><circle cx="1160" cy="170" r="2.5" opacity=".5"/></g></svg>

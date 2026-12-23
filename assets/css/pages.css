@@ -2029,3 +2029,45 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
   .mission-admin-row__tag { grid-column: 1 / -1; }
   .mission-admin-row .field:nth-child(2) { grid-column: 1 / -1; }
 }
+
+/* Atalhos com plano de fundo temático */
+.card.shortcut {
+  position: relative;
+  overflow: hidden;
+  min-height: 92px;
+  background-color: #080d08;
+  background-image: var(--shortcut-bg, none);
+  background-repeat: no-repeat;
+  background-position: right center;
+  background-size: cover;
+  border-color: rgba(37, 37, 37, .85);
+}
+.card.shortcut::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(90deg, rgba(5, 8, 5, .94) 0%, rgba(5, 8, 5, .82) 42%, rgba(5, 8, 5, .38) 74%, rgba(5, 8, 5, .12) 100%);
+  transition: opacity .2s var(--ease);
+}
+.card.shortcut::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .05), transparent 38%, rgba(0, 0, 0, .28));
+}
+.card.shortcut > * { position: relative; z-index: 2; }
+.card.shortcut:hover { border-color: rgba(22, 201, 0, .45); }
+.card.shortcut:hover::before {
+  background: linear-gradient(90deg, rgba(5, 8, 5, .9) 0%, rgba(5, 8, 5, .74) 42%, rgba(5, 8, 5, .28) 74%, rgba(5, 8, 5, .05) 100%);
+}
+.shortcut--trophy:hover, .shortcut--wheel:hover, .shortcut--ticket:hover { border-color: rgba(240, 201, 75, .55); }
+.shortcut--bag:hover { border-color: rgba(22, 201, 0, .5); }
+.shortcut__title, .shortcut__text { text-shadow: 0 1px 6px rgba(0, 0, 0, .75); }
+.shortcut__text { color: #C4CEC2; }
+@media (max-width: 640px) {
+  .card.shortcut { min-height: 84px; background-position: 86% center; }
+  .card.shortcut::before { background: linear-gradient(90deg, rgba(5, 8, 5, .95) 0%, rgba(5, 8, 5, .82) 48%, rgba(5, 8, 5, .42) 80%, rgba(5, 8, 5, .2) 100%); }
+}

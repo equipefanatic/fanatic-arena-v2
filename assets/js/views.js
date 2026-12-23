@@ -613,7 +613,7 @@
     var shortcuts =
       '<section class="shortcuts anim-in" style="--i:1" aria-label="Atalhos rápidos">' +
         D.shortcuts.map(function (s) {
-          return '<a class="card card--hover shortcut" href="' + s.route + '">' +
+          return '<a class="card card--hover shortcut shortcut--' + esc(s.icon || 'link') + '" href="' + s.route + '"' + (s.bg ? ' style="--shortcut-bg:url(\'' + esc(s.bg) + '\')"' : '') + '>' +
             '<span class="shortcut__icon' + (s.tone === 'gold' ? ' shortcut__icon--gold' : '') + '">' + icon(s.icon) + '</span>' +
             '<span class="shortcut__body"><span class="shortcut__title">' + esc(s.title) + '</span><span class="shortcut__text">' + esc(s.text) + '</span></span>' +
             '<span class="shortcut__arrow">' + icon('chevron-right') + '</span>' +
