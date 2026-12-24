@@ -62,7 +62,7 @@
 
   function fld(label, control, opts) {
     opts = opts || {};
-    return '<div class="field' + (opts.full ? ' field--full' : '') + '"><label class="field__label"' + (opts.id ? ' for="' + opts.id + '"' : '') + '>' + esc(label) + '</label>' + control + '</div>';
+    return '<div class="field' + (opts.full ? ' field--full' : '') + '"' + (opts.style ? ' style="' + opts.style + '"' : '') + (opts.attr || '') + '><label class="field__label"' + (opts.id ? ' for="' + opts.id + '"' : '') + '>' + esc(label) + '</label>' + control + '</div>';
   }
 
   function maxPrize() {
@@ -1448,6 +1448,12 @@
     var petCls = isPet ? ' product__media--pet' : '';
     var curMark = fgMark;
     var buyCls = p.media === 'gold' ? 'btn--gold' : 'btn--primary';
+    var gainBadges = [];
+    if (isPet) gainBadges.push('<span class="product__gain product__gain--pet">' + icon('paw') + 'Mascote 3D incluído</span>');
+    if (p.effect === 'spin') gainBadges.push('<span class="product__gain product__gain--effect">' + icon('wheel') + 'Ganha +1 giro bônus na Roleta</span>');
+    else if (p.effect === 'fg-double') gainBadges.push('<span class="product__gain product__gain--effect">' + icon('sparkles') + 'Ativa FG em dobro por 24h</span>');
+    else if (p.effect === 'points-double') gainBadges.push('<span class="product__gain product__gain--effect">' + icon('trending-up') + 'Ativa Pontos em dobro por 24h</span>');
+    var gainsHtml = gainBadges.length ? '<div class="product__gains">' + gainBadges.join('') + '</div>' : '';
 
     return '<article class="card card--hover product' + (isPet ? ' product--pet' : '') + '">' +
       '<div class="product__media' + mediaCls + themeCls + petCls + '">' +
@@ -1463,6 +1469,7 @@
       '<div class="product__body">' +
         '<h3 class="product__name">' + esc(p.name) + '</h3>' +
         '<p class="product__desc">' + esc(p.desc) + '</p>' +
+        gainsHtml +
         '<div class="product__price-row">' +
           '<span class="product__price">' + U.fmt(p.price) + ' ' + curMark + '</span>' +
           (p.oldPrice ? '<span class="product__old">' + U.fmt(p.oldPrice) + '</span>' : '') +
@@ -2027,7 +2034,7 @@
     '</article>';
 
     /* ---------- Meus prêmios (Bingo, eventos, entregas do ADM e Loja) ---------- */
-    var prizeIcon = { fg: 'coins', spins: 'wheel', reet: 'zap', other: 'gift' };
+    var prizeIcon = { fg: 'coins', spins: 'wheel', reet: 'zap', cash: 'coins', mascot: 'paw', other: 'gift' };
     var myNickPrize = (S.session && S.session.nick) || '';
     var deletedPrizeIds = {};
     (S.storeOrdersDeleted || []).forEach(function (id) { deletedPrizeIds[String(id)] = true; });
@@ -2214,6 +2221,7 @@
     });
     var pendingOrders = ordersAdmin.filter(function (o) { return o && o.status !== 'delivered'; });
     var deliveredOrders = ordersAdmin.filter(function (o) { return o && o.status === 'delivered'; });
+    var pendingPrintsAll = (S.matchPrints || []).filter(function (m) { return m && m.status === 'pending'; });
     var liveLogs = [];
     var seenLogs = {};
     (S.siteLogs || []).concat(logsAdmin).forEach(function (l) {
@@ -2228,7 +2236,7 @@
     var head = U.pageHead(
       icon('dashboard') + 'Administração',
       'Painel <em>ADM</em>',
-      'Visão geral da plataforma, gestão de contas e conteúdo. Edite textos, prêmios, saldos, giros e regras — tudo fica salvo neste navegador.',
+      'Visão geral da plataforma, gestão de contas e conteúdo. Edite textos, prêmios, saldos, giros e regras — tudo é sincronizado e aparece na hora no site.',
       '<button class="btn btn--secondary" type="button" data-action="adm-export">' + icon('download') + 'Exportar relatório</button>' + U.badge('Acesso total', 'gold', 'shield-check')
     );
 
@@ -2261,17 +2269,17 @@
 
     var tabs = [
       { id: 'overview', label: 'Visão geral', icon: 'dashboard' },
-      { id: 'users', label: 'Usuários', icon: 'users' },
-      { id: 'members', label: 'Membros & saldos', icon: 'wallet' },
-      { id: 'players', label: 'Jogadores', icon: 'user' },
-      { id: 'matches', label: 'Partidas', icon: 'scan' },
       { id: 'orders', label: 'Entregas' + (pendingOrders.length ? ' (' + pendingOrders.length + ')' : ''), icon: 'send' },
+      { id: 'members', label: 'Membros & saldos', icon: 'wallet' },
+      { id: 'users', label: 'Usuários', icon: 'users' },
       { id: 'store', label: 'Loja', icon: 'bag' },
+      { id: 'matches', label: 'Partidas' + (pendingPrintsAll.length ? ' (' + pendingPrintsAll.length + ')' : ''), icon: 'scan' },
       { id: 'draws', label: 'Sorteios', icon: 'ticket' },
       { id: 'bingo', label: 'Bingo', icon: 'bingo' },
       { id: 'awards', label: 'Premiações', icon: 'gift' },
       { id: 'season', label: 'Temporada & roleta', icon: 'trophy' },
       { id: 'achievements', label: 'Conquistas', icon: 'medal' },
+      { id: 'players', label: 'Jogadores', icon: 'user' },
       { id: 'logs', label: 'Logs', icon: 'file-text' }
     ];
     var admNav = '<div class="adm-nav anim-in" style="--i:2" role="tablist" aria-label="Seções do painel ADM">' + tabs.map(function (t) {
@@ -2379,27 +2387,88 @@
         '</div>';
       };
 
+      var grantMemberOpts = D.members.slice().sort(function (a, b) {
+        return String(a.nick).localeCompare(String(b.nick), 'pt-BR');
+      }).map(function (m) {
+        return '<option value="' + esc(m.nick) + '">' + esc(m.nick) + ' • ' + esc(m.role) + '</option>';
+      }).join('');
+      var grantPetOpts = Object.keys(D.pets || {}).map(function (id) {
+        return '<option value="' + esc(id) + '">' + esc(D.pets[id].name || id) + '</option>';
+      }).join('');
+      var prizeGrantCard =
+        '<article class="card card--gold anim-in" style="--i:3">' +
+          cardHead('Adicionar prêmio à conta do membro', 'gift', { right: U.badge('FG • giros • REETFPS • PB Cash • mascotes', 'gold', 'gift') }) +
+          '<form id="adminGrantPrizeForm" data-admin-form="grantprize" novalidate>' +
+            '<div class="form-grid">' +
+              fld('Membro que receberá o prêmio', '<select class="select" id="gpNick" name="nick" required><option value="">Selecione o membro...</option>' + grantMemberOpts + '</select>', { id: 'gpNick' }) +
+              fld('Tipo de prêmio', '<select class="select" id="gpType" name="prizeType" data-grant-type>' +
+                '<option value="fg">FANATIC Gold (FG)</option>' +
+                '<option value="spins">Giros bônus na Roleta</option>' +
+                '<option value="reet">REETFPS</option>' +
+                '<option value="cash">PB Cash</option>' +
+                '<option value="mascot">Mascote 3D</option>' +
+                '<option value="other">Outro prêmio</option>' +
+              '</select>', { id: 'gpType' }) +
+              fld('Quantidade / valor', '<input class="input" id="gpQty" name="qty" type="number" min="0" step="0.25" inputmode="decimal" value="1">', { id: 'gpQty' }) +
+              fld('Mascote (quando o tipo for Mascote 3D)', '<select class="select" id="gpPet" name="petId">' + grantPetOpts + '</select>', { id: 'gpPet', style: 'display:none', attr: ' data-grant-pet' }) +
+              fld('Descrição / observação (opcional)', '<input class="input" id="gpNote" name="note" type="text" maxlength="120" placeholder="Ex.: REETFPS 1 dia, KEY/PIX, motivo do prêmio...">', { full: true, id: 'gpNote' }) +
+            '</div>' +
+            '<div class="notice" style="margin-top:12px">' + icon('info') + '<span><strong>FG</strong>, <strong>giros bônus</strong> e <strong>mascotes 3D</strong> entram automaticamente na conta do membro (o mascote já sai equipado). <strong>REETFPS</strong>, <strong>PB Cash</strong> e <strong>outros prêmios</strong> ficam registrados em <strong>Meus prêmios</strong> do membro para entrega manual. O crédito aparece quando o membro estiver com o site aberto ou entrar nele.</span></div>' +
+            '<div class="adm-form-actions"><button class="btn btn--gold btn--sm" type="submit">' + icon('gift') + 'Adicionar à conta do membro</button></div>' +
+          '</form>' +
+        '</article>';
       content =
-        '<article class="card anim-in" style="--i:3">' +
+        prizeGrantCard +
+        '<article class="card anim-in" style="--i:4">' +
           cardHead('Entregas pendentes', 'send', { right: U.badge(pendingOrders.length + ' pendente' + (pendingOrders.length === 1 ? '' : 's'), pendingOrders.length ? 'gold' : 'online', pendingOrders.length ? 'clock' : 'check') }) +
           (pendingOrders.length
             ? '<div class="adm-edit-list">' + pendingOrders.map(orderRow).join('') + '</div>'
             : '<div class="empty">' + icon('check-circle') + '<strong>Nenhuma entrega pendente</strong><span>Compras de REETFPS e PB Cash aparecem aqui para envio manual de KEY ou PIX.</span></div>') +
           '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Compras de <strong>REETFPS</strong> recebem a <strong>KEY REETFPS</strong>; compras de <strong>PB Cash</strong> recebem o <strong>PIX</strong> na chave informada pelo membro. Ao enviar, o prêmio aparece em <strong>Meus prêmios</strong> e o membro é notificado.</span></div>' +
         '</article>' +
-        '<article class="card anim-in" style="--i:4">' +
+        '<article class="card anim-in" style="--i:5">' +
           cardHead('Entregas concluídas', 'history', { right: U.badge(deliveredOrders.length + ' entregue' + (deliveredOrders.length === 1 ? '' : 's'), 'muted') }) +
           (deliveredOrders.length
             ? '<div class="adm-edit-list">' + deliveredOrders.map(orderRow).join('') + '</div>'
             : '<div class="empty">' + icon('history') + '<strong>Nenhuma entrega concluída ainda</strong><span>As KEYs e PIX enviados ficam registrados aqui e nos logs.</span></div>') +
-        '</article>';
+        '</article>' +
+        (function () {
+          var prizeIcons = { fg: 'coins', spins: 'wheel', reet: 'zap', cash: 'coins', mascot: 'paw', other: 'gift' };
+          var recent = [];
+          Object.keys((S.adminData && S.adminData.members) || {}).forEach(function (k) {
+            var ov = S.adminData.members[k];
+            if (!ov || !Array.isArray(ov.prizeQueue)) return;
+            ov.prizeQueue.forEach(function (g) {
+              if (g && typeof g === 'object') recent.push(Object.assign({ _nick: ov.nick || k }, g));
+            });
+          });
+          recent.sort(function (a, b) { return (Number(b.at) || 0) - (Number(a.at) || 0); });
+          recent = recent.slice(0, 12);
+          return '<article class="card anim-in" style="--i:6">' +
+            cardHead('Prêmios enviados pelo ADM', 'gift', { right: U.badge(recent.length ? recent.length + ' recente' + (recent.length === 1 ? '' : 's') : 'Nenhum ainda', recent.length ? 'gold' : 'muted', 'gift') }) +
+            (recent.length
+              ? '<div class="adm-edit-list">' + recent.map(function (g) {
+                  var auto = g.type === 'fg' || g.type === 'spins' || g.type === 'mascot';
+                  return '<div class="adm-edit-row">' +
+                    '<span class="shortcut__icon' + (auto ? '' : ' shortcut__icon--gold') + '">' + icon(prizeIcons[g.type] || 'gift') + '</span>' +
+                    '<div class="adm-edit-row__body">' +
+                      '<div class="adm-edit-row__title"><span>' + esc(g._nick || '—') + '</span> ' + U.badge(auto ? 'Na conta do membro' : 'Entrega manual', auto ? 'online' : 'gold', auto ? 'check' : 'clock') + '</div>' +
+                      '<div class="adm-edit-row__sub">' + esc(g.label || g.type || 'Prêmio') + (g.note ? ' • ' + esc(g.note) : '') + '</div>' +
+                      '<div class="adm-edit-row__desc">' + esc(g.source || 'Premiação do ADM') + (g.by ? ' por ' + esc(g.by) : '') + ' • ' + esc(U.timeAgo(g.at)) + '</div>' +
+                    '</div>' +
+                  '</div>';
+                }).join('') + '</div>'
+              : '<div class="empty">' + icon('gift') + '<strong>Nenhum prêmio enviado ainda</strong><span>Use o formulário acima para adicionar FG, giros, REETFPS, PB Cash ou mascotes à conta de um membro.</span></div>') +
+            '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>FG, giros bônus e mascotes entram automaticamente na conta do membro quando ele abre o site. REETFPS, PB Cash e outros prêmios ficam em <strong>Meus prêmios</strong> do membro para você entregar manualmente.</span></div>' +
+          '</article>';
+        })();
     } else if (tab === 'users') {
       content =
         '<article class="card anim-in" style="--i:3">' +
           cardHead('Contas cadastradas', 'users', { right: U.badge(D.members.length + ' contas • ' + nMembro + ' membros • ' + nAux + ' auxiliares' + (nMaster ? ' • ' + nMaster + ' master' : ''), 'muted') }) +
           searchField('users', 'Pesquisar conta por nick, cargo ou status...') +
           '<div data-table-scope="users">' + usersTable(D.members, true) + '</div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Use <strong>+ FG</strong> ou <strong>+ Giros</strong> para creditar rapidamente, ou <strong>Editar</strong> para alterar cargo, status, patente e estatísticas. A conta logada recebe o saldo/giros direto no próprio saldo; as demais ficam salvas como ajustes do ADM.</span></div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Use <strong>+ FG</strong> ou <strong>+ Giros</strong> para creditar rapidamente, ou <strong>Editar</strong> para alterar cargo, status, patente e estatísticas. A conta logada recebe o saldo/giros direto no próprio saldo; os demais membros recebem o crédito na conta quando abrirem o site (fila de prêmios). Na aba <strong>Entregas</strong> você também adiciona REETFPS, PB Cash e mascotes 3D.</span></div>' +
         '</article>' +
         '<article class="card anim-in" style="--i:4">' +
           cardHead('Top membros do ranking', 'medal', { link: { label: 'Ver temporada', href: '#/temporada' } }) +
@@ -2434,7 +2503,7 @@
             '<span class="txt-sm muted">Página ' + (balPage + 1) + ' de ' + balPages + ' • ' + balList.length + ' membro' + (balList.length === 1 ? '' : 's') + (balQ ? ' encontrados' : '') + '</span>' +
             '<button class="btn btn--secondary btn--sm" type="button" data-action="adm-members-page" data-page="' + (balPage + 1) + '"' + (balPage >= balPages - 1 ? ' disabled' : '') + '>Próxima ›</button>' +
           '</div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span><strong>+ FG</strong> credita FG no saldo do membro (com extrato para a conta logada). <strong>+ Giros</strong> adiciona giros bônus usados primeiro na Roleta. Para definir valores exatos, use <strong>Editar</strong>.</span></div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span><strong>+ FG</strong> credita FG na conta do membro (registrado em Meus prêmios). <strong>+ Giros</strong> adiciona giros bônus usados primeiro na Roleta. O crédito em outro membro entra quando ele abrir o site ou no próximo poll. Para definir valores exatos, use <strong>Editar</strong>.</span></div>' +
         '</article>' +
         '<article class="card anim-in" style="--i:4">' +
           cardHead('Carteiras de distribuição', 'life-buoy', { right: U.badge('Auxiliares e Master • renova a cada 30 dias', 'gold', 'clock') }) +
@@ -2639,19 +2708,68 @@
         '</div>';
     } else if (tab === 'store') {
       var storeActive = D.products.filter(function (p) { return p.active !== false; }).length;
-      var storeList = '<div class="adm-edit-list">' + D.products.map(function (p) {
+      var storeCat = S.admStoreCat || 'all';
+      var storeQ = String((S.admSearch || {}).store || '').trim().toLowerCase();
+      var storeCats = D.storeCategories.filter(function (c) { return c.id !== 'all'; });
+      var storeCatCounts = {};
+      D.products.forEach(function (p) {
+        var cid = p.category || 'outros';
+        storeCatCounts[cid] = (storeCatCounts[cid] || 0) + 1;
+      });
+      var storeContainsCat = storeCats.some(function (c) { return c.id === storeCat; });
+      if (storeCat !== 'all' && !storeContainsCat && !storeCatCounts[storeCat]) storeCat = 'all';
+      var storeMatch = function (p) {
+        if (storeCat !== 'all' && (p.category || 'outros') !== storeCat) return false;
+        if (!storeQ) return true;
+        return (String(p.name || '') + ' ' + String(p.desc || '') + ' ' + String(p.catLabel || '') + ' ' + String(p.id || '')).toLowerCase().indexOf(storeQ) !== -1;
+      };
+      var storeRow = function (p) {
         var off = p.active === false;
         var priceTxt = U.fmt(p.price) + ' FG';
+        var effectTxt = p.effect === 'spin' ? 'Bônus: +1 giro na Roleta'
+          : p.effect === 'fg-double' ? 'Bônus: FG em dobro por 24h'
+            : p.effect === 'points-double' ? 'Bônus: Pontos em dobro por 24h'
+              : '';
         return '<div class="adm-edit-row' + (off ? ' is-off' : '') + '">' +
           '<span class="shortcut__icon' + (p.media === 'gold' || p.media === 'art' ? ' shortcut__icon--gold' : '') + '">' + icon(p.icon) + '</span>' +
           '<div class="adm-edit-row__body">' +
-            '<div class="adm-edit-row__title"><span>' + esc(p.name) + '</span>' + (p.badge ? U.badge(p.badge, p.badgeStyle || 'gold', null, p) : '') + U.badge(p.catLabel, 'muted') + offBadge(off) + (p.custom ? U.badge('Adicionado por você', 'muted', 'plus') : '') + '</div>' +
-            '<div class="adm-edit-row__sub">' + priceTxt + (p.oldPrice ? ' • de ' + U.fmt(p.oldPrice) + ' FG' : '') + '</div>' +
+            '<div class="adm-edit-row__title"><span>' + esc(p.name) + '</span>' + (p.badge ? U.badge(p.badge, p.badgeStyle || 'gold', null, p) : '') + U.badge(p.catLabel, 'muted') + offBadge(off) + (p.custom ? U.badge('Adicionado por você', 'muted', 'plus') : '') + (p.petId ? U.badge('Mascote 3D', 'gold', 'paw') : '') + '</div>' +
+            '<div class="adm-edit-row__sub">' + priceTxt + (p.oldPrice ? ' • de ' + U.fmt(p.oldPrice) + ' FG' : '') + (effectTxt ? ' • ' + effectTxt : '') + '</div>' +
             '<div class="adm-edit-row__desc">' + esc(p.desc) + '</div>' +
           '</div>' +
           '<div class="adm-edit-row__end">' + rowActions('product', 'data-id', p.id, p.active) + '</div>' +
         '</div>';
-      }).join('') + (D.products.length ? '' : '<div class="empty">' + icon('bag') + '<strong>Nenhum item na Loja</strong><span>Use "Adicionar item" para criar o primeiro.</span></div>') + '</div>';
+      };
+      var storeChips = '<div class="chips" style="margin-bottom:10px">' +
+        '<button class="chip' + (storeCat === 'all' ? ' is-active' : '') + '" type="button" data-action="adm-store-cat" data-cat="all">' + icon('layers') + 'Todos (' + D.products.length + ')</button>' +
+        storeCats.map(function (c) {
+          return '<button class="chip' + (storeCat === c.id ? ' is-active' : '') + '" type="button" data-action="adm-store-cat" data-cat="' + esc(c.id) + '">' + icon(c.icon) + esc(c.label) + ' (' + (storeCatCounts[c.id] || 0) + ')</button>';
+        }).join('') +
+        (storeCatCounts.outros ? '<button class="chip' + (storeCat === 'outros' ? ' is-active' : '') + '" type="button" data-action="adm-store-cat" data-cat="outros">' + icon('layers') + 'Outros (' + storeCatCounts.outros + ')</button>' : '') +
+      '</div>';
+      var storeFiltered = D.products.filter(storeMatch);
+      var storeGroups = [];
+      if (storeCat === 'all' && !storeQ) {
+        storeCats.forEach(function (c) {
+          var items = storeFiltered.filter(function (p) { return (p.category || 'outros') === c.id; });
+          storeGroups.push({ id: c.id, label: c.label, icon: c.icon, items: items });
+        });
+        var extras = storeFiltered.filter(function (p) { return !storeCats.some(function (c) { return c.id === p.category; }); });
+        if (extras.length) storeGroups.push({ id: 'outros', label: 'Outros', icon: 'layers', items: extras });
+      } else {
+        var oneCat = storeCats.filter(function (c) { return c.id === storeCat; })[0] || (storeCat === 'outros' ? { id: 'outros', label: 'Outros', icon: 'layers' } : null);
+        storeGroups.push({ id: storeCat, label: storeQ ? (oneCat ? oneCat.label : 'Resultado da busca') : (oneCat ? oneCat.label : 'Itens'), icon: oneCat ? oneCat.icon : 'search', items: storeFiltered });
+      }
+      var storeList = '<div class="adm-edit-list">' + storeGroups.map(function (g) {
+        if (!g.items.length && !storeQ) return '';
+        var activeCount = g.items.filter(function (p) { return p.active !== false; }).length;
+        return '<div class="adm-subhead">' + icon(g.icon || 'bag') + ' ' + esc(g.label) + ' <span class="muted">(' + g.items.length + ' • ' + activeCount + ' ativo' + (activeCount === 1 ? '' : 's') + ')</span></div>' +
+          (g.items.length
+            ? g.items.map(storeRow).join('')
+            : (storeQ ? '' : '<div class="empty" style="margin-bottom:8px">' + icon('bag') + '<strong>Nenhum item nesta categoria</strong><span>Adicione um item ou use outra categoria.</span></div>'));
+      }).join('') +
+        (D.products.length ? (storeFiltered.length ? '' : '<div class="empty">' + icon('search') + '<strong>Nenhum item encontrado</strong><span>Tente outro nome ou limpe a busca.</span></div>') : '<div class="empty">' + icon('bag') + '<strong>Nenhum item na Loja</strong><span>Use "Adicionar item" para criar o primeiro.</span></div>') +
+      '</div>';
 
       var goalForm =
         '<form id="adminGoalForm" data-admin-form="goal" novalidate>' +
@@ -2666,8 +2784,10 @@
       content =
         '<article class="card anim-in" style="--i:3">' +
           cardHead('Itens da Loja', 'bag', { right: '<div class="adm-head-actions">' + U.badge(storeActive + ' ativos • ' + D.products.length + ' no total', 'muted') + removedBtn('product') + '<button class="btn btn--primary btn--sm" type="button" data-action="add-product">' + icon('plus') + 'Adicionar item</button></div>' }) +
+          '<div class="field" style="margin-bottom:10px"><input class="input" type="search" data-list-search="store" value="' + esc((S.admSearch || {}).store || '') + '" placeholder="Pesquisar item da Loja por nome, descrição ou categoria..."></div>' +
+          storeChips +
           storeList +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Adicione, edite, ative/desative ou remova itens. No selo, escolha o <strong>modelo</strong> (dourado, neon, verde, suave, cinza ou contorno) e as <strong>cores personalizadas</strong>. Tudo aparece na hora na Loja.</span></div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Os itens estão separados por categoria. Adicione, edite, ative/desative ou remova itens; alterações de preço e descrição aparecem na hora na Loja. No selo, escolha o <strong>modelo</strong> (dourado, neon, verde, suave, cinza ou contorno) e as <strong>cores personalizadas</strong>.</span></div>' +
         '</article>' +
         '<article class="card anim-in" style="--i:4">' +
           cardHead('Meta da Loja', 'target', { right: U.badge(U.fmt(S.storeSales) + ' / ' + U.fmt(D.storeGoal.target), 'gold') }) +
@@ -3003,6 +3123,9 @@
       }).join('') + '</div>';
 
       var adminNoticeRows = '';
+      if (pendingPrintsAll.length) {
+        adminNoticeRows += '<div class="notice" style="margin-bottom:10px">' + icon('scan') + '<span><strong>' + pendingPrintsAll.length + ' print' + (pendingPrintsAll.length > 1 ? 's' : '') + ' aguardando conferência.</strong> Revise os placares enviados pelos membros na aba Partidas. <button class="btn btn--secondary btn--sm" type="button" data-action="adm-tab" data-tab="matches" style="margin-left:6px">' + icon('scan') + 'Abrir Partidas</button></span></div>';
+      }
       if (pendingOrders.length) {
         adminNoticeRows += '<div class="notice notice--gold" style="margin-bottom:10px">' + icon('send') + '<span><strong>' + pendingOrders.length + ' pedido' + (pendingOrders.length > 1 ? 's' : '') + ' da Loja aguardando entrega.</strong> Envie a KEY REETFPS ou o PIX na aba Entregas. <button class="btn btn--gold btn--sm" type="button" data-action="adm-tab" data-tab="orders" style="margin-left:6px">' + icon('send') + 'Abrir Entregas</button></span></div>';
         adminNoticeRows += '<div class="list">' + pendingOrders.slice(0, 4).map(function (o) {
@@ -3023,7 +3146,7 @@
       }).join('');
       var adminNoticeCard =
         '<article class="card anim-in" style="--i:5">' +
-          cardHead('Notificações do ADM', 'bell', { right: U.badge(pendingOrders.length ? pendingOrders.length + ' entrega' + (pendingOrders.length > 1 ? 's' : '') + ' pendente' + (pendingOrders.length > 1 ? 's' : '') : 'Tudo em dia', pendingOrders.length ? 'gold' : 'online', pendingOrders.length ? 'send' : 'check') }) +
+          cardHead('Notificações do ADM', 'bell', { right: U.badge((pendingOrders.length + pendingPrintsAll.length) ? (pendingOrders.length + pendingPrintsAll.length) + ' pendência' + ((pendingOrders.length + pendingPrintsAll.length) > 1 ? 's' : '') : 'Tudo em dia', (pendingOrders.length + pendingPrintsAll.length) ? 'gold' : 'online', (pendingOrders.length + pendingPrintsAll.length) ? 'clock' : 'check') }) +
           (adminNoticeRows || '<div class="notice" style="margin-bottom:10px">' + icon('check-circle') + '<span>Nenhum pedido aguardando entrega. Novas compras de REETFPS/PB Cash e os últimos logs do site aparecem aqui.</span></div>') +
           (adminRecentLogs || '<div class="empty">' + icon('bell') + '<strong>Sem notificações ainda</strong><span>Logins, envios de print e compras da Loja aparecem aqui em tempo real.</span></div>') +
           '<div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">' +
@@ -3047,9 +3170,10 @@
         '<article class="card anim-in" style="--i:5">' +
           cardHead('Atalhos do editor ADM', 'settings') +
           '<div class="chips">' +
-            '<button class="chip" type="button" data-action="adm-tab" data-tab="orders">' + icon('send') + 'Entregas' + (pendingOrders.length ? ' (' + pendingOrders.length + ')' : '') + '</button>' +
+            '<button class="chip" type="button" data-action="adm-tab" data-tab="orders">' + icon('gift') + 'Adicionar prêmio / Entregas' + (pendingOrders.length ? ' (' + pendingOrders.length + ')' : '') + '</button>' +
+            '<button class="chip" type="button" data-action="adm-tab" data-tab="matches">' + icon('scan') + 'Partidas' + (pendingPrintsAll.length ? ' (' + pendingPrintsAll.length + ')' : '') + '</button>' +
             '<button class="chip" type="button" data-action="adm-tab" data-tab="members">' + icon('wallet') + 'Saldos & giros</button>' +
-            '<button class="chip" type="button" data-action="adm-tab" data-tab="store">' + icon('bag') + 'Loja</button>' +
+            '<button class="chip" type="button" data-action="adm-tab" data-tab="store">' + icon('bag') + 'Loja por categorias</button>' +
             '<button class="chip" type="button" data-action="adm-tab" data-tab="draws">' + icon('ticket') + 'Sorteios</button>' +
             '<button class="chip" type="button" data-action="adm-tab" data-tab="awards">' + icon('gift') + 'Premiações</button>' +
             '<button class="chip" type="button" data-action="adm-tab" data-tab="season">' + icon('trophy') + 'Temporada & roleta</button>' +

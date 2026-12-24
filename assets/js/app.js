@@ -1157,6 +1157,7 @@
       savedLoginId: '',
       bingoSound: true,
       myPrizes: [],
+      claimedAdminPrizes: [],
       onboarding: { tourSeen: false, dismissed: false },
       missions: {},
       reactions: {},
@@ -1329,6 +1330,7 @@
           });
         }
         merged.myPrizes = Array.isArray(merged.myPrizes) ? merged.myPrizes : [];
+        merged.claimedAdminPrizes = Array.isArray(merged.claimedAdminPrizes) ? merged.claimedAdminPrizes.map(String).slice(-200) : [];
         merged.mascots = cleanMascotsLocal(merged.mascots);
         merged.equippedPet = cleanPetId(merged.equippedPet);
         merged.siteLogs = Array.isArray(merged.siteLogs) ? merged.siteLogs : [];
@@ -3858,13 +3860,27 @@
      O pet equipado fica em S.equippedPet (conta) e é publicado para todos em
      S.mascots (nick normalizado -> petId). Só o próprio membro altera a sua
      entrada; o servidor preserva a dos demais. */
+  /* Produto de mascote pelo petId (Loja atual ou catálogo base). Não depende de
+     o item seguir ativo na Loja: quem já ganhou/comprou mantém o mascote. */
+  function mascotProductByPetId(petId) {
+    var id = cleanPetId(petId);
+    if (!id) return null;
+    var all = (D.products || []).concat(BASE.products || []);
+    for (var i = 0; i < all.length; i++) {
+      var p = all[i];
+      if (p && p.petId === id && p.consumable === false) return p;
+    }
+    return null;
+  }
   function ownedPetProductByPetId(petId) {
     var id = cleanPetId(petId);
     if (!id) return null;
-    return (D.products || []).filter(function (p) {
-      return p && p.petId === id && p.consumable === false && p.active !== false &&
-        (S.ownedItems || []).indexOf(p.id) !== -1;
-    })[0] || null;
+    var all = (D.products || []).concat(BASE.products || []);
+    for (var i = 0; i < all.length; i++) {
+      var p = all[i];
+      if (p && p.petId === id && p.consumable === false && (S.ownedItems || []).indexOf(p.id) !== -1) return p;
+    }
+    return null;
   }
   function ownMascotPet() {
     if (!isLoggedIn()) return '';
@@ -3887,6 +3903,137 @@
     S.ownedItems = cleanOwnedItems(S.ownedItems);
     S.mascots = cleanMascotsLocal(S.mascots);
     return syncOwnMascot(true);
+  }
+
+  /* ---------- Prêmios do ADM entregues à conta do membro ----------
+     O ADM grava os prêmios em S.adminData.members[nick].prizeQueue (estado
+     compartilhado). O cliente do próprio membro reconcilia a fila ao carregar
+     e no polling, aplicando FG/giros/mascotes e registrando em Meus prêmios.
+     Uma lista na conta (claimedAdminPrizes) evita aplicar o mesmo prêmio 2x. */
+  function adminMemberOv(nick) {
+    if (!S.adminData || !S.adminData.members) return null;
+    if (Object.prototype.hasOwnProperty.call(S.adminData.members, nick)) return S.adminData.members[nick];
+    var nk = nickKeyOf(nick), hitKey = null;
+    Object.keys(S.adminData.members).forEach(function (k) {
+      if (!hitKey && nickKeyOf(k) === nk) hitKey = k;
+    });
+    return hitKey ? S.adminData.members[hitKey] : null;
+  }
+
+  var adminPrizeSeq = 0;
+  function makePrizeId() {
+    adminPrizeSeq = (adminPrizeSeq + 1) % 1296;
+    return 'gp' + Date.now().toString(36) + adminPrizeSeq.toString(36) + Math.floor(Math.random() * 900 + 100);
+  }
+
+  function adminPrizeProductId(g) {
+    if (g && g.productId) return g.productId;
+    var p = g && g.petId ? mascotProductByPetId(g.petId) : null;
+    return p ? p.id : '';
+  }
+
+  function applyPrizeGrantToSelf(g) {
+    var type = String(g.type || 'other');
+    var qty = type === 'fg' ? round2(Number(g.qty) || 0) : Math.max(0, Math.round(Number(g.qty) || 0));
+    var baseLabel = String(g.label || '').trim();
+    var source = String(g.source || 'Premiação do ADM');
+    var note = String(g.note || '').trim();
+    var delivered = false;
+    var prizeType = type;
+    if (type === 'fg') {
+      if (qty > 0) {
+        S.fg = round2(S.fg + qty);
+        addLedger('admin', baseLabel || ('Crédito ADM: +' + fmt(qty) + ' FG'), qty, 'fg');
+      }
+      prizeType = 'fg';
+      delivered = true;
+    } else if (type === 'spins') {
+      if (qty > 0) {
+        S.bonusSpins = Math.round(Number(S.bonusSpins) || 0) + qty;
+        addLedger('admin', baseLabel || ('Crédito ADM: +' + qty + ' giro(s) bônus'), 0, 'fg');
+      }
+      prizeType = 'spins';
+      delivered = true;
+    } else if (type === 'mascot') {
+      var pid = adminPrizeProductId(g);
+      if (pid) {
+        S.ownedItems = cleanOwnedItems(S.ownedItems);
+        if (S.ownedItems.indexOf(pid) === -1) S.ownedItems.push(pid);
+        var prod = (D.products || []).filter(function (x) { return x.id === pid; })[0];
+        if (!baseLabel && prod) baseLabel = prod.name;
+        var petId = cleanPetId(g.petId || (prod && prod.petId) || '');
+        if (petId) {
+          S.equippedPet = petId;
+          syncOwnMascot(false);
+        }
+      }
+      prizeType = 'mascot';
+      delivered = true;
+    } else if (type === 'reet') {
+      prizeType = 'reet';
+      delivered = false;
+    } else if (type === 'cash') {
+      prizeType = 'cash';
+      delivered = false;
+    } else {
+      prizeType = 'other';
+      delivered = false;
+    }
+    if (!baseLabel) {
+      if (type === 'fg') baseLabel = '+' + fmt(qty) + ' FG';
+      else if (type === 'spins') baseLabel = '+' + qty + ' giro' + (qty === 1 ? '' : 's') + ' bônus na Roleta';
+      else if (type === 'reet') baseLabel = 'REETFPS';
+      else if (type === 'cash') baseLabel = 'PB Cash';
+      else if (type === 'mascot') baseLabel = g.petId ? ((D.pets && D.pets[g.petId] && D.pets[g.petId].name) || 'Mascote 3D') : 'Mascote 3D';
+      else baseLabel = 'Prêmio';
+    }
+    S.myPrizes = Array.isArray(S.myPrizes) ? S.myPrizes : [];
+    S.myPrizes.unshift({
+      id: 'adm-' + String(g.id || makePrizeId()),
+      type: prizeType,
+      label: baseLabel + (note ? ' • ' + note : ''),
+      qty: qty || 1,
+      at: Number(g.at) || Date.now(),
+      source: source,
+      delivered: delivered
+    });
+    if (S.myPrizes.length > 40) S.myPrizes.length = 40;
+  }
+
+  function reconcileAdminPrizes() {
+    if (!isLoggedIn() || !S.adminData || !S.adminData.members) return { changed: false, sharedChanged: false, applied: [] };
+    var ov = adminMemberOv(SELF_NICK);
+    var queue = ov && Array.isArray(ov.prizeQueue) ? ov.prizeQueue : [];
+    if (!queue.length) return { changed: false, sharedChanged: false, applied: [] };
+    S.claimedAdminPrizes = Array.isArray(S.claimedAdminPrizes) ? S.claimedAdminPrizes.slice() : [];
+    var claimed = {};
+    S.claimedAdminPrizes.forEach(function (id) { claimed[String(id)] = true; });
+    var changed = false, sharedChanged = false, applied = [];
+    queue.forEach(function (g) {
+      if (!g || typeof g !== 'object') return;
+      var gid = g.id ? String(g.id) : '';
+      if (!gid || claimed[gid]) return;
+      try {
+        applyPrizeGrantToSelf(g);
+        claimed[gid] = true;
+        S.claimedAdminPrizes.push(gid);
+        changed = true;
+        applied.push(g);
+        if (g.type === 'mascot') sharedChanged = true;
+      } catch (ePrize) { /* ignora prêmio inválido */ }
+    });
+    if (S.claimedAdminPrizes.length > 200) S.claimedAdminPrizes = S.claimedAdminPrizes.slice(-200);
+    return { changed: changed, sharedChanged: sharedChanged, applied: applied };
+  }
+
+  function notifyReconciledPrizes(result) {
+    if (!result || !result.changed || !result.applied || !result.applied.length) return;
+    var labels = result.applied.map(function (g) {
+      return String(g.label || g.type || 'prêmio');
+    }).slice(0, 3);
+    try {
+      toast('Prêmio recebido do ADM!', labels.join(' • ') + (result.applied.length > 3 ? ' +' + (result.applied.length - 3) + ' outro(s)' : '') + '. Confira em Meus prêmios.', 'gold');
+    } catch (eToast) { /* opcional */ }
   }
   function toggleEquipPet(productId) {
     if (!requireLogin('equipar o mascote')) return;
@@ -3937,21 +4084,32 @@
     var curHtml = U.fgValue(balance);
     var manual = p.category === 'reetfps' || p.category === 'pbcash';
     var isCash = p.category === 'pbcash';
-    var effectNote = manual
-      ? (isCash
+    var effectDesc = p.effect === 'spin'
+      ? 'Ganha +1 giro bônus na Roleta na hora, usado antes do saldo em FG.'
+      : p.effect === 'fg-double'
+        ? 'Ativa o multiplicador de FG em dobro por 24 horas. Pode ser comprado novamente quando expirar.'
+        : p.effect === 'points-double'
+          ? 'Ativa o multiplicador de pontos da temporada em dobro por 24 horas. Pode ser comprado novamente quando expirar.'
+          : '';
+    var permDesc = p.petId
+      ? 'Mascote 3D permanente: fica vinculado à sua conta, já sai equipado e aparece no ranking. Você pode equipar ou desequipar em "Meus itens".'
+      : p.consumable === false
+        ? 'Item permanente: ficará disponível em "Meus itens".'
+        : '';
+    var effectNote;
+    if (manual) {
+      effectNote = isCash
         ? 'Entrega manual pelo ADM: informe sua chave PIX. O PIX do prêmio será enviado pelo Painel ADM e aparecerá em "Meus prêmios".'
-        : 'Entrega manual pelo ADM: a KEY REETFPS será enviada pelo Painel ADM e aparecerá em "Meus prêmios".')
-      : p.effect === 'points-double'
-        ? 'Ativa o multiplicador de pontos da temporada por 24 horas. Pode ser comprado novamente quando expirar.'
-        : p.effect === 'fg-double'
-          ? 'Ativa o multiplicador de FG por 24 horas. Pode ser comprado novamente quando expirar.'
-          : p.effect === 'spin'
-            ? 'Entrega 1 giro bônus na roleta na hora, usado antes do saldo em FG.'
-            : p.petId
-              ? 'Mascote 3D permanente: fica vinculado à sua conta, já sai equipado e aparece no ranking. Você pode equipar ou desequipar em "Meus itens".'
-              : p.consumable
-                ? 'Item consumível: a entrega é imediata e pode ser comprado novamente quando quiser.'
-                : 'Item permanente: ficará disponível em "Meus itens".';
+        : 'Entrega manual pelo ADM: a KEY REETFPS será enviada pelo Painel ADM e aparecerá em "Meus prêmios".';
+    } else if (effectDesc && permDesc) {
+      effectNote = permDesc + ' Bônus incluso: ' + effectDesc;
+    } else if (effectDesc) {
+      effectNote = effectDesc;
+    } else if (permDesc) {
+      effectNote = permDesc;
+    } else {
+      effectNote = 'Item consumível: a entrega é imediata e pode ser comprado novamente quando quiser.';
+    }
 
     if (manual) {
       openModal({
@@ -4000,32 +4158,41 @@
       onConfirm: function () {
         S.fg = round2(S.fg - p.price);
         addLedger('loja', 'Compra: ' + p.name, -p.price, 'fg');
-        var extra = '';
-        var delivered = '';
+        var extraParts = [];
+        var deliveredParts = [];
         if (p.effect === 'spin') {
           S.bonusSpins = Math.round(Number(S.bonusSpins) || 0) + 1;
-          extra = ' Você recebeu 1 giro bônus na roleta.';
-          delivered = '+1 giro na Roleta';
+          extraParts.push('Você recebeu 1 giro bônus na Roleta.');
+          deliveredParts.push('+1 giro na Roleta');
         } else if (p.effect === 'fg-double') {
           S.goldDoubleUntil = Date.now() + 24 * HOUR;
-          extra = ' Multiplicador de FG em dobro ativo por 24 horas.';
-          delivered = 'FG em Dobro ativado';
+          extraParts.push('Multiplicador de FG em dobro ativo por 24 horas.');
+          deliveredParts.push('FG em Dobro ativado');
         } else if (p.effect === 'points-double') {
           S.pointsDoubleUntil = Date.now() + 24 * HOUR;
-          extra = ' Seus pontos em partidas serão dobrados pelas próximas 24 horas.';
-          delivered = 'Pontos em Dobro ativado';
-        } else {
+          extraParts.push('Seus pontos em partidas serão dobrados pelas próximas 24 horas.');
+          deliveredParts.push('Pontos em Dobro ativado');
+        }
+        // Efeito e item permanente são aditivos: um mascote com efeito entrega o
+        // mascote (equipado) e também aplica o benefício configurado.
+        var isPermanent = !!(p.petId || p.consumable === false);
+        if (isPermanent) {
           if (S.ownedItems.indexOf(p.id) === -1) S.ownedItems.push(p.id);
           if (p.petId) {
             S.equippedPet = p.petId;
             syncOwnMascot(false);
-            extra = ' Mascote equipado: ele já aparece ao lado do seu nick no ranking.';
-            delivered = 'Mascote equipado';
+            extraParts.push('Mascote equipado: ele já aparece ao lado do seu nick no ranking.');
+            deliveredParts.push('Mascote equipado');
           } else {
-            extra = ' Entrega imediata: o item já está na sua conta' + (p.consumable ? '' : ' e em "Meus itens"') + '.';
-            delivered = 'Entregue na hora';
+            extraParts.push('Item permanente adicionado à sua conta e disponível em "Meus itens".');
+            deliveredParts.push('Item permanente entregue');
           }
+        } else if (!p.effect) {
+          extraParts.push('Entrega imediata: o item já está na sua conta.');
+          deliveredParts.push('Entregue na hora');
         }
+        var extra = extraParts.length ? ' ' + extraParts.join(' ') : '';
+        var delivered = deliveredParts.join(' + ');
         S.storeSales += 1;
         addLedger('loja', 'Entrega automática: ' + p.name + (delivered ? ' (' + delivered + ')' : ''), 0, 'fg');
         adminLog(SELF_NICK + ' comprou ' + p.name + ' por ' + fmt(p.price) + ' FG (entrega imediata).', 'GOLD', 'gold');
@@ -4320,7 +4487,7 @@
      carregados. A identidade exibida acompanha a sessão. */
   var ACCOUNT_FIELDS = ['fg', 'bonusSpins', 'lastBonusDate', 'lastSpinBonusDate', 'lastBonusAmount', 'bonusStreak',
     'goldDoubleUntil', 'pointsDoubleUntil', 'spins', 'ledger', 'claimedAchievements', 'ownedItems', 'tickets', 'ticketNumbers', 'ticketSeq',
-    'myPrizes', 'readNotifications', 'profile', 'onboarding', 'missions', 'equippedPet'];
+    'myPrizes', 'claimedAdminPrizes', 'readNotifications', 'profile', 'onboarding', 'missions', 'equippedPet'];
 
   /* Campos COMPARTILHADOS do site (todos os visitantes veem o mesmo):
      configuração do ADM, ranking, loja, bingo, sorteios, XP do clã, etc. */
@@ -4339,13 +4506,29 @@
 
   function freshAccountData(nick) {
     var member = (D.members || []).filter(function (m) { return m.nick === nick; })[0] || null;
+    var fgInit = member ? Number(member.fg) || 0 : 0;
+    var spinsInit = member ? Number(member.bonusSpins) || 0 : 0;
+    // Prêmios do ADM ainda na fila já aparecem somados em D.members para exibição;
+    // desconta aqui porque o reconcile da fila vai creditá-los na conta.
+    try {
+      var ovP = adminMemberOv(nick);
+      var qP = ovP && Array.isArray(ovP.prizeQueue) ? ovP.prizeQueue : [];
+      var pendFg = 0, pendSpins = 0;
+      qP.forEach(function (g) {
+        if (!g || typeof g !== 'object') return;
+        if (g.type === 'fg') pendFg += Number(g.qty) || 0;
+        else if (g.type === 'spins') pendSpins += Number(g.qty) || 0;
+      });
+      fgInit = Math.max(0, round2(fgInit - pendFg));
+      spinsInit = Math.max(0, Math.round(spinsInit - pendSpins));
+    } catch (eFresh) { /* usa valores do membro */ }
     return {
-      fg: member ? Number(member.fg) || 0 : 0,
-      bonusSpins: member ? Number(member.bonusSpins) || 0 : 0,
+      fg: fgInit,
+      bonusSpins: spinsInit,
       lastBonusDate: null, lastSpinBonusDate: null, lastBonusAmount: 0, bonusStreak: 0,
       goldDoubleUntil: 0, pointsDoubleUntil: 0,
       spins: [], ledger: [], claimedAchievements: [], ownedItems: [], tickets: {}, ticketNumbers: {}, ticketSeq: 14561,
-      myPrizes: [], readNotifications: [], profile: null,
+      myPrizes: [], claimedAdminPrizes: [], readNotifications: [], profile: null,
       onboarding: { tourSeen: false, dismissed: false }, missions: {}, equippedPet: ''
     };
   }
@@ -4355,7 +4538,10 @@
     S.profiles = S.profiles || {};
     var snap = S.profiles[key] || freshAccountData(nick);
     ACCOUNT_FIELDS.forEach(function (f) {
-      if (snap[f] === undefined) return;
+      if (snap[f] === undefined) {
+        if (f === 'claimedAdminPrizes' || f === 'myPrizes') S[f] = [];
+        return;
+      }
       if (f === 'adminData' && !snap[f]) return; // mantém a configuração atual se não houver uma salva
       S[f] = snap[f];
     });
@@ -4451,6 +4637,7 @@
       syncAccountMascot();
       // --- CORREÇÃO reforçada: garante status correto ao fazer login ---
       // Cria/atualiza a entrada do membro no admin data se ainda nao existir
+      S.claimedAdminPrizes = Array.isArray(S.claimedAdminPrizes) ? S.claimedAdminPrizes.map(String) : [];
       S.adminData = normalizeAdminData(S.adminData);
       if (!S.adminData.members[nick]) {
         S.adminData.members[nick] = {
@@ -4471,6 +4658,9 @@
       save();
       closeModal();
       applyAdminData();
+      var loginReconciled = reconcileAdminPrizes();
+      if (loginReconciled.changed) { save(); saveSharedSite(); }
+      notifyReconciledPrizes(loginReconciled);
       refresh();
       resumePrintQueue();
       sendPresenceHeartbeat();
@@ -4552,8 +4742,18 @@
           return;
         }
         applySharedSite(data);
-        if (autoCreditOwnPrints()) save();
+        var credited = autoCreditOwnPrints();
         applyAdminData();
+        var reconciled = reconcileAdminPrizes();
+        // A normalização local (adminData, mascotes, pedidos) altera o snapshot
+        // compartilhado sem ser edição do usuário. A base do polling é recalculada
+        // DEPOIS dessas etapas; senão o hash fica divergente e o poll para de agir.
+        if (credited || reconciled.changed) {
+          save();
+          saveSharedSite();
+        }
+        sharedSavedHash = sharedHashNow();
+        notifyReconciledPrizes(reconciled);
         refresh();
       }).catch(function () { try { applyAdminData(); refresh(); } catch (e) {} });
   }
@@ -4585,8 +4785,15 @@
             sharedVersion = out.updatedAt || meta.updatedAt;
             reactionsVersion = sharedVersion;
             applySharedSite(out.data || {});
-            if (autoCreditOwnPrints()) save();
+            var credited = autoCreditOwnPrints();
             applyAdminData();
+            var reconciled = reconcileAdminPrizes();
+            if (credited || reconciled.changed) {
+              save();
+              saveSharedSite();
+            }
+            sharedSavedHash = sharedHashNow();
+            notifyReconciledPrizes(reconciled);
             refresh();
           });
       }).catch(function () { });
@@ -4652,6 +4859,10 @@
         });
         autoCreditOwnPrints();
         applyAdminData();
+        var reconciled = reconcileAdminPrizes();
+        if (reconciled.changed) save();
+        sharedSavedHash = sharedHashNow();
+        notifyReconciledPrizes(reconciled);
         refresh();
         saveSharedSite(attempt + 1);
       }).catch(function () { });
@@ -4724,6 +4935,13 @@
             accountSavedHash = accountSnapshotHash();
             if (mascotChanged) maybeSaveShared();
             applyAdminData();
+            var accReconciled = reconcileAdminPrizes();
+            if (accReconciled.changed) {
+              save();
+              saveSharedSite();
+              sharedSavedHash = sharedHashNow();
+            }
+            notifyReconciledPrizes(accReconciled);
             refresh();
           });
       }).catch(function () { });
@@ -4885,6 +5103,9 @@
       save();
       closeModal();
       applyAdminData();
+      var localLoginReconciled = reconcileAdminPrizes();
+      if (localLoginReconciled.changed) save();
+      notifyReconciledPrizes(localLoginReconciled);
       refresh();
       toast('Bem-vindo!', 'Sessão iniciada como ' + acc.nick + '. Seus dados foram carregados.', 'neon');
     });
@@ -6082,6 +6303,92 @@ function openPrintImageModal(id) {
     toast('Saldo adicionado!', nick + ' agora tem ' + fmt(w.fg) + ' FG e ' + fmt(w.spins) + ' giros.', 'gold');
   }
 
+  /* ADM • Entregas: adiciona um prêmio à conta de um membro.
+     FG/giros/mascotes são aplicados na conta do membro via fila compartilhada;
+     REETFPS/PB Cash/outros ficam registrados em Meus prêmios. */
+  function submitGrantPrize(form) {
+    var fd = new FormData(form);
+    var nickRaw = String(fd.get('nick') || '').trim();
+    if (!nickRaw) { toast('Selecione o membro', 'Escolha quem receberá o prêmio.', 'gold'); return; }
+    var m = getMember(nickRaw);
+    if (!m) { toast('Membro não encontrado', 'Selecione um membro da lista.', 'gold'); return; }
+    var type = String(fd.get('prizeType') || 'fg');
+    var qtyRaw = parseFloat(fd.get('qty'));
+    if (!isFinite(qtyRaw)) qtyRaw = 1;
+    var qty = type === 'fg' ? round2(Math.max(0, qtyRaw)) : Math.max(0, Math.round(qtyRaw));
+    var note = String(fd.get('note') || '').trim().slice(0, 120);
+    var petId = cleanPetId(fd.get('petId'));
+    var label = '', productId = '';
+    if (type === 'fg') {
+      if (qty <= 0) { toast('Valor inválido', 'Informe quantos FG serão adicionados.', 'gold'); return; }
+      label = '+' + fmt(qty) + ' FG';
+    } else if (type === 'spins') {
+      if (qty <= 0) { toast('Quantidade inválida', 'Informe quantos giros bônus serão adicionados.', 'gold'); return; }
+      label = '+' + fmt(qty) + ' giro' + (qty === 1 ? '' : 's') + ' bônus na Roleta';
+    } else if (type === 'mascot') {
+      if (!petId) { toast('Selecione o mascote', 'Escolha qual mascote 3D será entregue.', 'gold'); return; }
+      var prod = mascotProductByPetId(petId);
+      if (!prod) { toast('Mascote indisponível', 'Não encontrei o cadastro deste mascote 3D.', 'gold'); return; }
+      productId = prod.id;
+      label = prod.name + ' (mascote 3D)';
+      qty = 1;
+    } else if (type === 'reet') {
+      if (qty <= 0) qty = 1;
+      label = 'REETFPS' + (qty > 1 ? ' (' + fmt(qty) + 'x)' : '');
+    } else if (type === 'cash') {
+      if (qty <= 0) qty = 1;
+      label = 'PB Cash' + (qty > 1 ? ' (' + fmt(qty) + 'x)' : '');
+    } else {
+      type = 'other';
+      if (qty <= 0) qty = 1;
+      if (!note) { toast('Descreva o prêmio', 'Informe qual é o outro prêmio ou observação.', 'gold'); return; }
+      label = note;
+      note = '';
+    }
+    var grant = {
+      id: makePrizeId(),
+      type: type,
+      qty: qty,
+      label: label,
+      note: note,
+      petId: type === 'mascot' ? petId : '',
+      productId: productId,
+      source: 'Premiação do ADM',
+      by: SELF_NICK,
+      at: Date.now()
+    };
+    var describe = label + (note ? ' (' + note + ')' : '');
+    if (m.nick === SELF_NICK) {
+      applyPrizeGrantToSelf(grant);
+      adminLog('Prêmio do ADM para você: ' + describe + '.', 'GOLD', 'gold');
+      save();
+      applyAdminData();
+      refresh();
+      toast('Prêmio adicionado à sua conta!', describe + ' • confira em Meus prêmios.', 'gold');
+      return;
+    }
+    var ovKey = m.nick;
+    if (!Object.prototype.hasOwnProperty.call(S.adminData.members, ovKey)) {
+      var ovNk = nickKeyOf(m.nick);
+      Object.keys(S.adminData.members).forEach(function (k) {
+        if (ovKey === m.nick && nickKeyOf(k) === ovNk) ovKey = k;
+      });
+    }
+    var ov = Object.assign({}, S.adminData.members[ovKey] || {});
+    ov.nick = ov.nick || m.nick;
+    ov.prizeQueue = Array.isArray(ov.prizeQueue) ? ov.prizeQueue.slice() : [];
+    ov.prizeQueue.push(grant);
+    if (ov.prizeQueue.length > 60) ov.prizeQueue = ov.prizeQueue.slice(-60);
+    if (type === 'fg') ov.fg = round2((Number(m.fg) || 0) + qty);
+    if (type === 'spins') ov.bonusSpins = Math.max(0, Math.round((Number(m.bonusSpins) || 0) + qty));
+    S.adminData.members[ovKey] = ov;
+    adminLog('Prêmio do ADM para ' + m.nick + ': ' + describe + '.', 'GOLD', 'gold');
+    save();
+    applyAdminData();
+    refresh();
+    toast('Prêmio adicionado!', m.nick + ' receberá: ' + describe + '. O crédito entra na conta quando o membro abrir o site ou no próximo poll.', 'gold');
+  }
+
   /* ADM: premiar um ou vários membros com FG, giros ou outro item */
   function submitPrizeDist(form) {
     var fd = new FormData(form);
@@ -6106,6 +6413,18 @@ function openPrintImageModal(id) {
         ov.fg = round2((Number(m.fg) || 0) + fg);
         ov.bonusSpins = Math.round((Number(m.bonusSpins) || 0) + spins);
         if (item) ov.prizeNote = item;
+        ov.prizeQueue = Array.isArray(ov.prizeQueue) ? ov.prizeQueue.slice() : [];
+        var atDist = Date.now();
+        if (fg > 0) {
+          ov.prizeQueue.push({ id: makePrizeId(), type: 'fg', qty: fg, label: '+' + fmt(fg) + ' FG', source: 'Premiação do ADM', by: SELF_NICK, at: atDist });
+        }
+        if (spins > 0) {
+          ov.prizeQueue.push({ id: makePrizeId(), type: 'spins', qty: spins, label: '+' + fmt(spins) + ' giro' + (spins === 1 ? '' : 's') + ' bônus na Roleta', source: 'Premiação do ADM', by: SELF_NICK, at: atDist });
+        }
+        if (item) {
+          ov.prizeQueue.push({ id: makePrizeId(), type: 'other', qty: 1, label: item, source: 'Premiação do ADM', by: SELF_NICK, at: atDist });
+        }
+        if (ov.prizeQueue.length > 60) ov.prizeQueue = ov.prizeQueue.slice(-60);
         S.adminData.members[nick] = ov;
       }
     });
@@ -7099,6 +7418,9 @@ function openPrintImageModal(id) {
     } else {
       var ov = Object.assign({}, S.adminData.members[nick] || {});
       ov.fg = round2(m.fg + amount);
+      ov.prizeQueue = Array.isArray(ov.prizeQueue) ? ov.prizeQueue.slice() : [];
+      ov.prizeQueue.push({ id: makePrizeId(), type: 'fg', qty: amount, label: '+' + fmt(amount) + ' FG', note: reason, source: 'Crédito ADM', by: SELF_NICK, at: Date.now() });
+      if (ov.prizeQueue.length > 60) ov.prizeQueue = ov.prizeQueue.slice(-60);
       S.adminData.members[nick] = ov;
     }
     adminLog('+' + fmt(amount) + ' FG para ' + nick + ' (' + reason + ').', 'GOLD', 'gold');
@@ -7125,6 +7447,9 @@ function openPrintImageModal(id) {
     } else {
       var ov = Object.assign({}, S.adminData.members[nick] || {});
       ov.bonusSpins = Math.round(Number(m.bonusSpins) || 0) + amount;
+      ov.prizeQueue = Array.isArray(ov.prizeQueue) ? ov.prizeQueue.slice() : [];
+      ov.prizeQueue.push({ id: makePrizeId(), type: 'spins', qty: amount, label: '+' + fmt(amount) + ' giro' + (amount === 1 ? '' : 's') + ' bônus na Roleta', note: reason, source: 'Crédito ADM', by: SELF_NICK, at: Date.now() });
+      if (ov.prizeQueue.length > 60) ov.prizeQueue = ov.prizeQueue.slice(-60);
       S.adminData.members[nick] = ov;
     }
     adminLog('+' + fmt(amount) + ' giros bônus para ' + nick + ' (' + reason + ').', 'GOLD', 'gold');
@@ -7616,6 +7941,7 @@ function openPrintImageModal(id) {
       case 'recover': submitRecover(form); return;
       case 'auxsend': submitAuxSend(form); return;
       case 'auxwallet': submitAuxWallet(form); return;
+      case 'grantprize': submitGrantPrize(form); return;
       case 'prizedist': submitPrizeDist(form); return;
       case 'bingo': submitAdminBingo(form); return;
       default: return;
@@ -7945,6 +8271,10 @@ function openPrintImageModal(id) {
         S.admTab = el.dataset.tab || 'overview';
         save(); refresh();
         return;
+      case 'adm-store-cat':
+        S.admStoreCat = el.dataset.cat || 'all';
+        save(); refresh();
+        return;
       case 'ranking-period':
         S.rankingPeriod = el.dataset.period || 'season';
         S.rankingFull = false;
@@ -8080,6 +8410,22 @@ function openPrintImageModal(id) {
       var target = document.getElementById(t.dataset.drawPreset);
       if (target && t.value) target.value = t.value;
       t.value = '';
+    } else if (t.hasAttribute('data-grant-type')) {
+      var petField = document.querySelector('[data-grant-pet]');
+      if (petField) petField.style.display = t.value === 'mascot' ? '' : 'none';
+      var qtyEl = document.getElementById('gpQty');
+      if (qtyEl && qtyEl.closest) {
+        var qtyWrap = qtyEl.closest('.field');
+        if (qtyWrap) qtyWrap.style.display = (t.value === 'fg' || t.value === 'spins') ? '' : 'none';
+      }
+      var noteEl = document.getElementById('gpNote');
+      if (noteEl) {
+        noteEl.placeholder = t.value === 'reet' ? 'Ex.: REETFPS 1 dia, KEY, observação...'
+          : t.value === 'cash' ? 'Ex.: PB Cash 6.000, PIX, observação...'
+            : t.value === 'other' ? 'Descreva o prêmio (obrigatório para "Outro prêmio")'
+              : t.value === 'mascot' ? 'Observação opcional (ex.: motivo do prêmio)'
+                : 'Ex.: motivo do prêmio, evento, correção...';
+      }
     } else if (t.dataset.seloColors) {
       updateSeloPreview(t.dataset.seloColors);
     } else if (t.dataset.seloStyle) {
@@ -8500,6 +8846,9 @@ function openPrintImageModal(id) {
     applyAdminData();
     route = currentRoute();
     if (!apiEnabled()) {
+      var bootReconciled = reconcileAdminPrizes();
+      if (bootReconciled.changed) save();
+      notifyReconciledPrizes(bootReconciled);
       refresh(true);
       // Fila de análise de prints: retoma o que ficou em andamento antes de recarregar.
       resumePrintQueue();
