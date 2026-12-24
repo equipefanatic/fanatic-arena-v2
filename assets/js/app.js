@@ -61,9 +61,12 @@
      membros do clã nas partidas (pontos), mas não recebem FG/giros. */
   var BASE_MEMBER_NICKS = {};
   BASE.members.forEach(function (m) { BASE_MEMBER_NICKS[D.nickKey ? D.nickKey(m.nick) : String(m.nick).toLowerCase()] = true; });
-  var DIRECTORY_ONLY = (function () {
+  var ACTIVE_BASE_KEYS = Object.assign({}, BASE_MEMBER_NICKS);
+  var BASE_PLAYER_DIRECTORY = (D.playerDirectory || []).slice();
+  var BASE_PLAYER_ALIASES = (D.playerAliases || []).slice();
+  function buildDirectoryOnly(rows, baseKeys) {
     var list = [], byKey = {}, seen = {};
-    (D.playerDirectory || []).forEach(function (row) {
+    (rows || []).forEach(function (row) {
       var parts = String(row || '').split(';');
       var nick = parts[0];
       var origin = parts[1] || 'SEM_CONTA_CATALOGO';
@@ -71,12 +74,13 @@
       var k = D.nickKey ? D.nickKey(nick) : String(nick).trim().toLowerCase();
       if (!k || seen[k]) return;
       seen[k] = true;
-      if (BASE_MEMBER_NICKS[k]) return;
+      if (baseKeys[k]) return;
       list.push(nick);
       byKey[k] = nick;
     });
     return { list: list, byKey: byKey };
-  })();
+  }
+  var DIRECTORY_ONLY = buildDirectoryOnly(D.playerDirectory, ACTIVE_BASE_KEYS);
   function directoryOnlyNick(nick) {
     var k = D.nickKey ? D.nickKey(nick) : String(nick || '').trim().toLowerCase();
     return DIRECTORY_ONLY.byKey[k] || null;
@@ -85,7 +89,7 @@
     var canon = directoryOnlyNick(nick);
     if (!canon) return false;
     var k = D.nickKey ? D.nickKey(canon) : String(canon).toLowerCase();
-    return !BASE_MEMBER_NICKS[k];
+    return !ACTIVE_BASE_KEYS[k];
   }
   function clanMemberNicks() {
     var seen = {}, out = [];
@@ -535,13 +539,13 @@
     return {
       members: {}, products: {}, draws: {}, seasonTiers: {}, premiumPrizes: {},
       season: {}, scoring: {}, roulette: null, storeGoal: {}, achievements: {},
-      matchPoints: null, matchFg: null, missionRewards: {}, missionConfig: null, sections: {}, playerNicks: {}, rankMove: null, logs: []
+      matchPoints: null, matchFg: null, missionRewards: {}, missionConfig: null, sections: {}, playerNicks: {}, renames: {}, rankMove: null, logs: []
     };
   }
   function normalizeAdminData(a) {
     var out = emptyAdminData();
     if (!a || typeof a !== 'object') return out;
-    ['members', 'products', 'draws', 'seasonTiers', 'premiumPrizes', 'season', 'scoring', 'storeGoal', 'achievements', 'sections', 'playerNicks', 'missionRewards', 'missionConfig', 'rankMove'].forEach(function (k) {
+    ['members', 'products', 'draws', 'seasonTiers', 'premiumPrizes', 'season', 'scoring', 'storeGoal', 'achievements', 'sections', 'playerNicks', 'renames', 'missionRewards', 'missionConfig', 'rankMove'].forEach(function (k) {
       if (a[k] && typeof a[k] === 'object') out[k] = a[k];
     });
     if (a.matchPoints && typeof a.matchPoints === 'object') out.matchPoints = a.matchPoints;
@@ -586,15 +590,116 @@
     if (typeof D.rebuild === 'function') D.rebuild();
   }
 
+  function nickKeyOf(v) {
+    return D.nickKey ? D.nickKey(v) : String(v == null ? '' : v).trim().toLowerCase();
+  }
+
+  function resolveRenameWithMap(map, nick) {
+    var k = nickKeyOf(nick);
+    if (!k || !map || !Object.prototype.hasOwnProperty.call(map, k)) return nick;
+    var out = nick, seen = {};
+    while (k && map && Object.prototype.hasOwnProperty.call(map, k) && !seen[k]) {
+      seen[k] = true;
+      var to = String(map[k] == null ? '' : map[k]).trim();
+      if (!to) break;
+      out = to;
+      var nk = nickKeyOf(to);
+      if (!nk || nk === k) break;
+      k = nk;
+    }
+    return out;
+  }
+
   function applyAdminData() {
     if (!S) return;
     S.adminData = normalizeAdminData(S.adminData);
     var A = S.adminData;
 
+    /* Renomes feitos pelo ADM (nick/ID): chave antiga normalizada -> novo nick. */
+    var renameMap = {};
+    var rawRenames = (A.renames && typeof A.renames === 'object' && !Array.isArray(A.renames)) ? A.renames : {};
+    Object.keys(rawRenames).forEach(function (k) {
+      var from = nickKeyOf(k);
+      var to = String(rawRenames[k] == null ? '' : rawRenames[k]).trim();
+      if (from && to) renameMap[from] = to;
+    });
+    function renamed(nick) { return resolveRenameWithMap(renameMap, nick); }
+
+    // Se o proprio nick logado foi renomeado (inclusive em outro dispositivo), acompanha.
+    if (S.session && S.session.nick) {
+      var selfNow = renamed(S.session.nick);
+      if (selfNow && selfNow !== S.session.nick) {
+        var oldSelfKey = nickKeyOf(S.session.nick), newSelfKey = nickKeyOf(selfNow);
+        S.session.nick = selfNow;
+        SELF_NICK = selfNow;
+        if (S.savedLoginId && nickKeyOf(S.savedLoginId) === oldSelfKey) S.savedLoginId = selfNow;
+        if (S.profiles && oldSelfKey !== newSelfKey && S.profiles[oldSelfKey]) {
+          S.profiles[newSelfKey] = S.profiles[newSelfKey] || S.profiles[oldSelfKey];
+          delete S.profiles[oldSelfKey];
+        }
+        if (S.profile && S.profile.nick && nickKeyOf(S.profile.nick) === oldSelfKey) S.profile.nick = selfNow;
+      }
+    }
+
+    /* Catalogo estatico derivado com os renomes ativos (sem alterar o seed). */
+    D.playerDirectory = BASE_PLAYER_DIRECTORY.map(function (row) {
+      var parts = String(row).split(';');
+      parts[0] = renamed(parts[0]);
+      return parts.join(';');
+    });
+    var aliasRows = [];
+    var seenAlias = {};
+    function addAliasRow(left, right) {
+      left = String(left == null ? '' : left).trim();
+      right = String(right == null ? '' : right).trim();
+      if (!left || !right || left === right) return;
+      var row = left + ';' + right;
+      if (seenAlias[row]) return;
+      seenAlias[row] = true;
+      aliasRows.push(row);
+    }
+    BASE_PLAYER_ALIASES.forEach(function (row) {
+      var s = String(row), i = s.indexOf(';');
+      if (i === -1) return;
+      addAliasRow(s.slice(0, i), renamed(s.slice(i + 1)));
+    });
+    // O nick antigo continua como alias (busca de prints e referencias).
+    BASE_PLAYER_DIRECTORY.forEach(function (row) {
+      var n = String(row || '').split(';')[0];
+      var r = renamed(n);
+      if (n && r && r !== n) addAliasRow(n, r);
+    });
+    BASE.members.forEach(function (b) {
+      var r = renamed(b.nick);
+      if (b.nick && r && r !== b.nick) addAliasRow(b.nick, r);
+    });
+    D.playerAliases = aliasRows;
+
+    // Chaves-base efetivas (com os novos nicks) para reconhecer membros do cla.
+    ACTIVE_BASE_KEYS = {};
+    Object.keys(BASE_MEMBER_NICKS).forEach(function (k) { ACTIVE_BASE_KEYS[k] = true; });
+    BASE.members.forEach(function (b) { ACTIVE_BASE_KEYS[nickKeyOf(renamed(b.nick))] = true; });
+    DIRECTORY_ONLY = buildDirectoryOnly(D.playerDirectory, ACTIVE_BASE_KEYS);
+
+    var handledBaseKeys = {};
+    function findMemberOverride(nick) {
+      if (Object.prototype.hasOwnProperty.call(A.members, nick)) return A.members[nick];
+      var nk = nickKeyOf(nick), hit = null;
+      Object.keys(A.members).forEach(function (k) {
+        if (!hit && nickKeyOf(k) === nk) hit = A.members[k];
+      });
+      return hit;
+    }
+
     D.members = BASE.members.map(function (b) {
-      var ovm = A.members[b.nick];
-      if (ovm && ovm._deleted) return null;
-      var m = Object.assign({}, b, ovm || {});
+      var effNick = renamed(b.nick);
+      var oldOv = findMemberOverride(b.nick);
+      var newOv = effNick !== b.nick ? findMemberOverride(effNick) : null;
+      handledBaseKeys[nickKeyOf(b.nick)] = true;
+      handledBaseKeys[nickKeyOf(effNick)] = true;
+      var ovm = (oldOv && newOv) ? Object.assign({}, oldOv, newOv) : (newOv || oldOv);
+      if ((newOv && newOv._deleted) || (!newOv && oldOv && oldOv._deleted)) return null;
+      var m = Object.assign({}, b, ovm || {}, { nick: effNick });
       m.fg = Math.max(0, round2(m.fg));
       m.points = toInt(m.points, b.points, 0);
       m.wins = toInt(m.wins, b.wins, 0);
@@ -606,25 +711,35 @@
       m.bonusSpins = toInt(m.bonusSpins, b.bonusSpins, 0);
       m.patente = m.patente ? String(m.patente) : null;
       m.photo = validPhoto(m.photo);
-      if (!m.photo && S.remotePhotos && S.remotePhotos[b.nick]) m.photo = validPhoto(S.remotePhotos[b.nick]);
+      if (!m.photo && S.remotePhotos) {
+        m.photo = validPhoto(S.remotePhotos[effNick] || S.remotePhotos[b.nick]);
+      }
       return m;
     }).filter(Boolean);
 
     /* Membros do clã sem conta que já pontuaram em partidas (ex.: KhanabS)
        ou foram reconhecidos pelo brasão em um print (ex.: Alice4K): entram
        no ranking com pontos/estatísticas, sem FG nem giros. */
+    var addedMemberKeys = {};
     Object.keys(A.members).forEach(function (k) {
       var ovm = A.members[k];
       if (!ovm || typeof ovm !== 'object' || ovm._deleted) return;
-      var nk = D.nickKey ? D.nickKey(k) : String(k).toLowerCase();
-      if (BASE_MEMBER_NICKS[nk]) return;
+      var nk = nickKeyOf(k);
+      var disp = renamed(k);
+      var dnk = nickKeyOf(disp);
+      if (ACTIVE_BASE_KEYS[nk] || ACTIVE_BASE_KEYS[dnk]) return;
+      if (handledBaseKeys[nk] || handledBaseKeys[dnk]) return;
+      if (addedMemberKeys[nk] || addedMemberKeys[dnk]) return;
       // Conta no site (sessão atual ou lista de contas de /api/players) => "Aprovada".
-      var alreadyHasAccount = !!(S.session && S.session.nick && D.nickKey && D.nickKey(S.session.nick) === nk);
-      var hasSiteAccount = !!(S.accountNicks && S.accountNicks[nk]);
+      var alreadyHasAccount = !!(S.session && S.session.nick && (nickKeyOf(S.session.nick) === nk || nickKeyOf(S.session.nick) === dnk));
+      var hasSiteAccount = !!(S.accountNicks && (S.accountNicks[nk] || S.accountNicks[dnk]));
       var statusInit = (alreadyHasAccount || hasSiteAccount) ? 'Aprovada' : 'Sem conta';
       var crestMember = !!ovm._crestMember;
-      var canon = directoryOnlyNick(k) || (crestMember ? String(ovm.nick || k).trim() : null);
+      var canon = directoryOnlyNick(disp) || directoryOnlyNick(k) ||
+        ((alreadyHasAccount || hasSiteAccount) ? disp : (crestMember ? String(ovm.nick || disp || k).trim() : null));
       if (!canon) return;
+      addedMemberKeys[nk] = true;
+      addedMemberKeys[dnk] = true;
       var dm = Object.assign({
         nick: canon, role: 'Membro', status: statusInit, createdAt: '', approvedAt: '', lastLogin: null,
         fg: 0, points: 0, wins: 0, losses: 0, matches: 0, kills: 0, deaths: 0, assists: 0,
@@ -6228,6 +6343,7 @@ function openPrintImageModal(id) {
           '</div>' +
           photoField('am', m.initials, m.tone, validPhoto(m.photo), 'Foto exibida no pódio, no ranking, nas listas do ADM e no perfil. PNG, JPG ou WEBP até 8 MB.') +
           '<div class="form-grid" style="margin-top:12px">' +
+            adminField('Novo nick / ID (login)', '<input class="input" id="amNick" name="newNick" type="text" minlength="2" maxlength="32" value="' + esc(m.nick) + '" autocomplete="off" spellcheck="false" required>', { full: true, id: 'amNick' }) +
             adminField('Cargo', '<select class="select" id="amRole" name="role"' + (isSelf ? ' disabled' : '') + '>' + roleOpts + '</select>', { id: 'amRole' }) +
             adminField('Status da conta', '<select class="select" id="amStatus" name="status">' + statusOpts + '</select>', { id: 'amStatus' }) +
             adminField('Patente PB', '<select class="select" id="amPatente" name="patente">' + patenteOptions(m.patente) + '</select>', { full: true, id: 'amPatente' }) +
@@ -6245,6 +6361,7 @@ function openPrintImageModal(id) {
           '</div>' +
           '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>' +
             (isSelf ? 'Esta é a sua conta logada: saldo FG e giros bônus alteram diretamente o seu saldo. O cargo do Master logado não pode ser alterado. ' : 'As alterações ficam salvas como ajustes do ADM para esta conta. ') +
+            'Ao mudar o campo <strong>Novo nick / ID</strong>, o nick vira o novo login e todas as referências (histórico, prints, ranking, bônus, mascote, bingo e carteiras) passam para o novo nick; o antigo fica como alias. ' +
             'Partidas (CFs) = vitórias + derrotas e resultados = giros realizados são recalculados automaticamente.' +
           '</span></div>' +
           adminFormFoot('Salvar conta', 'check') +
@@ -6316,7 +6433,7 @@ function openPrintImageModal(id) {
     var p = (D.players || []).filter(function (x) { return x.id === playerId; })[0];
     if (!p) return;
     if (p.account) {
-      toast('Jogador com conta de acesso', 'Use "Editar conta" para alterar o nick desta conta.', 'muted');
+      openEditMemberModal(p.account);
       return;
     }
     openModal({
@@ -6552,11 +6669,262 @@ function openPrintImageModal(id) {
     });
   }
 
+  function validNewNickInput(v) {
+    var s = String(v == null ? '' : v).trim();
+    if (s.length < 2 || s.length > 32) return '';
+    if (/[;\u0000-\u001f\u007f]/.test(s)) return '';
+    return s;
+  }
+
+  function escapeRegexLocal(s) {
+    return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function replaceNickInTextLocal(text, variants, newNick) {
+    var out = String(text == null ? '' : text);
+    (variants || []).forEach(function (v) {
+      if (!v || v === newNick) return;
+      try {
+        var re = new RegExp('(?<![\\p{L}\\p{N}_])' + escapeRegexLocal(v) + '(?![\\p{L}\\p{N}_])', 'gu');
+        out = out.replace(re, function () { return newNick; });
+      } catch (err) {
+        var re2 = new RegExp('(^|[^A-Za-z0-9_])' + escapeRegexLocal(v) + '(?![A-Za-z0-9_])', 'g');
+        out = out.replace(re2, function (mt, pre) { return pre + newNick; });
+      }
+    });
+    return out;
+  }
+
+  /* Modo local (sem API): reescreve as referências ao nick nas estruturas do site. */
+  function applyLocalNickRename(oldNick, newNick) {
+    var oldKey = nickKeyOf(oldNick), newKey = nickKeyOf(newNick);
+    if (!oldKey || !newKey) return;
+    var A = S.adminData = normalizeAdminData(S.adminData);
+    var variants = [];
+    function addVar(v) { v = String(v == null ? '' : v).trim(); if (v && variants.indexOf(v) === -1) variants.push(v); }
+    addVar(oldNick);
+    var oldRow = getMember(oldNick);
+    if (oldRow) addVar(oldRow.nick);
+    Object.keys(A.members).forEach(function (k) {
+      if (nickKeyOf(k) === oldKey) addVar(k);
+      var ov = A.members[k];
+      if (ov && nickKeyOf(ov.nick) === oldKey) addVar(ov.nick);
+    });
+    Object.keys(A.playerNicks || {}).forEach(function (id) {
+      var ov = A.playerNicks[id];
+      if (ov && nickKeyOf(ov.nick) === oldKey) addVar(ov.nick);
+    });
+    if (S.learning && S.learning.nickAliases) {
+      Object.keys(S.learning.nickAliases).forEach(function (k) {
+        if (nickKeyOf(S.learning.nickAliases[k]) === oldKey) addVar(S.learning.nickAliases[k]);
+      });
+    }
+    if (S.session && nickKeyOf(S.session.nick) === oldKey) addVar(S.session.nick);
+    if (S.accounts) Object.keys(S.accounts).forEach(function (k) {
+      var acc = S.accounts[k];
+      if (acc && nickKeyOf(acc.nick) === oldKey) addVar(acc.nick);
+    });
+    function isOld(v) { return v != null && nickKeyOf(v) === oldKey; }
+    function moveKeys(obj, to, mergeFn) {
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return;
+      Object.keys(obj).forEach(function (k) {
+        if (nickKeyOf(k) !== oldKey) return;
+        var val = obj[k];
+        delete obj[k];
+        if (Object.prototype.hasOwnProperty.call(obj, to)) {
+          if (mergeFn) obj[to] = mergeFn(obj[to], val);
+        } else {
+          obj[to] = val;
+        }
+      });
+    }
+    var movedMember = null;
+    Object.keys(A.members).forEach(function (k) {
+      if (nickKeyOf(k) !== oldKey) return;
+      movedMember = movedMember ? Object.assign({}, movedMember, A.members[k]) : A.members[k];
+      delete A.members[k];
+    });
+    if (movedMember) {
+      A.members[newNick] = Object.assign({}, movedMember, A.members[newNick] && typeof A.members[newNick] === 'object' ? A.members[newNick] : {}, { nick: newNick });
+    } else if (A.members[newNick] && typeof A.members[newNick] === 'object') {
+      A.members[newNick].nick = newNick;
+    }
+    Object.keys(A.playerNicks || {}).forEach(function (id) {
+      var ov = A.playerNicks[id];
+      if (!ov || typeof ov !== 'object' || !isOld(ov.nick)) return;
+      var aliases = Array.isArray(ov.aliases) ? ov.aliases.slice() : [];
+      variants.forEach(function (v) { if (v && v !== newNick && aliases.indexOf(v) === -1) aliases.push(v); });
+      ov.nick = newNick;
+      ov.aliases = aliases;
+    });
+    if (A.rankMove && typeof A.rankMove === 'object') {
+      ['seen', 'prev'].forEach(function (k) { moveKeys(A.rankMove[k], newNick); });
+    }
+    A.renames = (A.renames && typeof A.renames === 'object' && !Array.isArray(A.renames)) ? A.renames : {};
+    Object.keys(A.renames).forEach(function (k) { if (isOld(A.renames[k])) A.renames[k] = newNick; });
+    A.renames[oldKey] = newNick;
+    if (Array.isArray(A.logs)) A.logs.forEach(function (e) { if (e && typeof e.text === 'string') e.text = replaceNickInTextLocal(e.text, variants, newNick); });
+    if (Array.isArray(S.siteLogs)) S.siteLogs.forEach(function (e) { if (e && typeof e.text === 'string') e.text = replaceNickInTextLocal(e.text, variants, newNick); });
+    S.learning = (S.learning && typeof S.learning === 'object') ? S.learning : { nickAliases: {} };
+    S.learning.nickAliases = (S.learning.nickAliases && typeof S.learning.nickAliases === 'object' && !Array.isArray(S.learning.nickAliases)) ? S.learning.nickAliases : {};
+    Object.keys(S.learning.nickAliases).forEach(function (k) { if (isOld(S.learning.nickAliases[k])) S.learning.nickAliases[k] = newNick; });
+    variants.forEach(function (v) { if (v && v !== newNick) S.learning.nickAliases[v] = newNick; });
+    if (S.reactions && typeof S.reactions === 'object' && !Array.isArray(S.reactions)) {
+      var rx = S.reactions;
+      Object.keys(rx).forEach(function (tKey) {
+        var voters = rx[tKey];
+        if (!voters || typeof voters !== 'object' || Array.isArray(voters)) {
+          if (nickKeyOf(tKey) === oldKey) { delete rx[tKey]; rx[newKey] = voters; }
+          return;
+        }
+        Object.keys(voters).forEach(function (vKey) {
+          if (nickKeyOf(vKey) !== oldKey) return;
+          var counts = voters[vKey] || {};
+          delete voters[vKey];
+          var destV = voters[newKey] && typeof voters[newKey] === 'object' ? voters[newKey] : (voters[newKey] = {});
+          Object.keys(counts).forEach(function (r) {
+            var n = Math.max(Number(destV[r]) || 0, Number(counts[r]) || 0);
+            if (n > 0) destV[r] = n;
+          });
+        });
+        if (nickKeyOf(tKey) === oldKey) {
+          delete rx[tKey];
+          var destT = rx[newKey] && typeof rx[newKey] === 'object' ? rx[newKey] : (rx[newKey] = {});
+          Object.keys(voters).forEach(function (vKey) {
+            var counts = voters[vKey] || {};
+            var curV = destT[vKey] && typeof destT[vKey] === 'object' ? destT[vKey] : (destT[vKey] = {});
+            Object.keys(counts).forEach(function (r) {
+              var n = Math.max(Number(curV[r]) || 0, Number(counts[r]) || 0);
+              if (n > 0) curV[r] = n;
+            });
+          });
+        }
+      });
+    }
+    if (S.mascots && typeof S.mascots === 'object' && !Array.isArray(S.mascots)) moveKeys(S.mascots, newKey);
+    function mergeWallet(a, b) {
+      a = a && typeof a === 'object' ? a : {}; b = b && typeof b === 'object' ? b : {};
+      return { fg: (Number(a.fg) || 0) + (Number(b.fg) || 0), spins: (Number(a.spins) || 0) + (Number(b.spins) || 0), at: Math.max(Number(a.at) || 0, Number(b.at) || 0) };
+    }
+    moveKeys(S.auxWallets, newNick, mergeWallet);
+    if (S.auxGiven && typeof S.auxGiven === 'object' && !Array.isArray(S.auxGiven)) {
+      function mergeEntry(a, b) {
+        a = a && typeof a === 'object' ? a : {}; b = b && typeof b === 'object' ? b : {};
+        return { fg: (Number(a.fg) || 0) + (Number(b.fg) || 0), spins: (Number(a.spins) || 0) + (Number(b.spins) || 0) };
+      }
+      function mergeMaps(a, b) {
+        var out = Object.assign({}, a && typeof a === 'object' ? a : {});
+        Object.keys(b && typeof b === 'object' ? b : {}).forEach(function (k) {
+          out[k] = out[k] ? mergeEntry(out[k], b[k]) : b[k];
+        });
+        return out;
+      }
+      moveKeys(S.auxGiven, newKey, mergeMaps);
+      Object.keys(S.auxGiven).forEach(function (fromKey) {
+        var inner = S.auxGiven[fromKey];
+        if (inner && typeof inner === 'object' && !Array.isArray(inner)) moveKeys(inner, newKey, mergeEntry);
+      });
+    }
+    if (Array.isArray(S.auxGrants)) S.auxGrants.forEach(function (g) {
+      if (!g || typeof g !== 'object') return;
+      if (isOld(g.from)) g.from = newNick;
+      if (isOld(g.to)) g.to = newNick;
+    });
+    if (Array.isArray(S.newPlayers)) S.newPlayers.forEach(function (p) { if (p && isOld(p.nick)) p.nick = newNick; });
+    if (Array.isArray(S.storeOrders)) S.storeOrders.forEach(function (o) { if (o && isOld(o.buyer)) o.buyer = newNick; });
+    if (S.drawResults && typeof S.drawResults === 'object' && !Array.isArray(S.drawResults)) {
+      Object.keys(S.drawResults).forEach(function (id) {
+        var r = S.drawResults[id];
+        if (r && typeof r === 'object' && isOld(r.winner)) r.winner = newNick;
+      });
+    }
+    if (S.bingo && typeof S.bingo === 'object' && !Array.isArray(S.bingo)) {
+      var b = S.bingo;
+      if (Array.isArray(b.allowed)) b.allowed = b.allowed.map(function (n) { return isOld(n) ? newNick : n; });
+      moveKeys(b.cards, newNick);
+      moveKeys(b.checksUsed, newNick, function (a, c) { return Math.max(Number(a) || 0, Number(c) || 0); });
+      if (isOld(b.winner)) b.winner = newNick;
+      if (b.pendingCheck && typeof b.pendingCheck === 'object' && isOld(b.pendingCheck.nick)) b.pendingCheck.nick = newNick;
+      if (b.lastCheck && typeof b.lastCheck === 'object' && isOld(b.lastCheck.nick)) b.lastCheck.nick = newNick;
+      if (Array.isArray(b.history)) b.history.forEach(function (h) { if (h && isOld(h.winner)) h.winner = newNick; });
+    }
+    if (Array.isArray(S.matchPrints)) S.matchPrints.forEach(function (p) {
+      if (!p || typeof p !== 'object') return;
+      if (isOld(p.owner)) p.owner = newNick;
+      if (Array.isArray(p.awards)) p.awards.forEach(function (a) { if (a && isOld(a.nick)) a.nick = newNick; });
+      if (p.credited && typeof p.credited === 'object' && !Array.isArray(p.credited)) {
+        Object.keys(p.credited).forEach(function (k) {
+          if (!isOld(k)) return;
+          var v = p.credited[k]; delete p.credited[k];
+          p.credited[newNick] = !!(p.credited[newNick] || v);
+        });
+      }
+      var an = p.analysis;
+      if (an && typeof an === 'object') {
+        if (Array.isArray(an.players)) an.players.forEach(function (pl) {
+          if (!pl || typeof pl !== 'object') return;
+          if (isOld(pl.matchedNick)) pl.matchedNick = newNick;
+          if (isOld(pl.readNick)) pl.readNick = newNick;
+        });
+        if (Array.isArray(an.issues)) an.issues = an.issues.map(function (s) { return typeof s === 'string' ? replaceNickInTextLocal(s, variants, newNick) : s; });
+        if (typeof an.signature === 'string') an.signature = replaceNickInTextLocal(an.signature, variants, newNick);
+        if (typeof an.note === 'string') an.note = replaceNickInTextLocal(an.note, variants, newNick);
+      }
+      ['statusNote', 'rejectNote', 'stage'].forEach(function (k) {
+        if (typeof p[k] === 'string') p[k] = replaceNickInTextLocal(p[k], variants, newNick);
+      });
+    });
+    if (S.accounts && typeof S.accounts === 'object') {
+      Object.keys(S.accounts).forEach(function (k) {
+        var acc = S.accounts[k];
+        if (!acc || typeof acc !== 'object') return;
+        if (nickKeyOf(acc.nick) === oldKey || nickKeyOf(k) === oldKey) {
+          delete S.accounts[k];
+          acc.nick = newNick; acc.key = newKey;
+          if (isOld(acc.aux)) acc.aux = newNick;
+          S.accounts[newKey] = acc;
+        } else if (isOld(acc.aux)) {
+          acc.aux = newNick;
+        }
+      });
+    }
+    if (S.profiles && typeof S.profiles === 'object' && oldKey !== newKey && S.profiles[oldKey]) {
+      S.profiles[newKey] = S.profiles[newKey] || S.profiles[oldKey];
+      delete S.profiles[oldKey];
+    }
+    if (S.session && isOld(S.session.nick)) S.session.nick = newNick;
+    if (nickKeyOf(SELF_NICK) === oldKey) SELF_NICK = newNick;
+    if (isOld(S.savedLoginId)) S.savedLoginId = newNick;
+    if (S.profile && typeof S.profile === 'object' && isOld(S.profile.nick)) {
+      S.profile.nick = newNick;
+      S.profile.initials = newNick.slice(0, 2).toUpperCase();
+      S.profile.tag = '@' + newNick.toLowerCase().replace(/[^a-z0-9._]/g, '');
+    }
+    if (Array.isArray(S.auxRecruited)) S.auxRecruited.forEach(function (r) { if (r && isOld(r.nick)) r.nick = newNick; });
+  }
+
+  /* Depois que o servidor renomeia, a sessão local passa a usar o novo ID. */
+  function syncSessionAfterServerRename(oldNick, newNick) {
+    var oldKey = nickKeyOf(oldNick), newKey = nickKeyOf(newNick);
+    if (S.session && nickKeyOf(S.session.nick) === oldKey) S.session.nick = newNick;
+    if (nickKeyOf(SELF_NICK) === oldKey) SELF_NICK = newNick;
+    if (S.savedLoginId && nickKeyOf(S.savedLoginId) === oldKey) S.savedLoginId = newNick;
+    if (S.profiles && typeof S.profiles === 'object' && oldKey !== newKey && S.profiles[oldKey]) {
+      S.profiles[newKey] = S.profiles[newKey] || S.profiles[oldKey];
+      delete S.profiles[oldKey];
+    }
+    if (S.profile && typeof S.profile === 'object' && S.profile.nick && nickKeyOf(S.profile.nick) === oldKey) {
+      S.profile.nick = newNick;
+      S.profile.initials = newNick.slice(0, 2).toUpperCase();
+      S.profile.tag = '@' + newNick.toLowerCase().replace(/[^a-z0-9._]/g, '');
+    }
+  }
+
   function submitAdminMember(form) {
     var nick = form.dataset.nick;
     var m = getMember(nick);
     if (!m) return;
-    var isSelf = nick === SELF_NICK;
+    if (form.dataset.busy === '1') return;
     var fd = new FormData(form);
     function numVal(name, min, intOnly) {
       var v = parseFloat(fd.get(name));
@@ -6564,6 +6932,7 @@ function openPrintImageModal(id) {
       v = Math.max(min, v);
       return intOnly ? Math.round(v) : round2(v);
     }
+    var isSelf = nick === SELF_NICK;
     var role = isSelf ? m.role : String(fd.get('role') || m.role);
     if (['Membro', 'Auxiliar', 'Master', 'Banido'].indexOf(role) === -1) role = m.role;
     var status = String(fd.get('status') || m.status);
@@ -6579,50 +6948,138 @@ function openPrintImageModal(id) {
     };
     var fg = numVal('fg', 0, false);
     var bonusSpins = numVal('bonusSpins', 0, true);
-    var A = S.adminData;
-    if (isSelf) {
-      S.fg = fg;
-      S.bonusSpins = bonusSpins;
-      if (S.profile) {
-        if (patch.photo) S.profile.photo = patch.photo;
-        else delete S.profile.photo;
-      }
-      A.members[nick] = Object.assign({}, A.members[nick] || {}, patch);
-      delete A.members[nick].fg;
-      delete A.members[nick].bonusSpins;
-      delete A.members[nick].role;
-    } else {
-      A.members[nick] = Object.assign({}, A.members[nick] || {}, patch, { role: role, fg: fg, bonusSpins: bonusSpins });
-    }
     var newPass = String(fd.get('newPassword') || '');
     var newPass2 = String(fd.get('newPassword2') || '');
     if (newPass || newPass2) {
       if (newPass.length < 6) { toast('Senha curta', 'Use pelo menos 6 caracteres.', 'gold'); return; }
       if (newPass !== newPass2) { toast('Senhas diferentes', 'Confirme a mesma senha nos dois campos.', 'gold'); return; }
-      if (apiEnabled()) {
-        window.FANATIC_API.changePassword(nick, newPass)
-          .then(function () { toast('Senha alterada!', 'A nova senha vale para ' + nick + '.', 'gold'); })
-          .catch(function (e) { toast('Não foi possível alterar a senha', e.message || 'Tente novamente.', 'gold'); });
-      } else {
-        hashPassword(newPass, null, function (h) {
-          var k = accountKey(nick);
-          S.accounts[k] = Object.assign({ key: k, nick: nick }, S.accounts[k] || {}, h);
-          save();
-        });
+    }
+
+    var oldNick = m.nick;
+    var rawNewNick = String(fd.get('newNick') == null ? oldNick : fd.get('newNick')).trim();
+    if (!rawNewNick) { toast('Informe o nick/ID', 'O campo Novo nick / ID não pode ficar vazio.', 'gold'); return; }
+    var newNick = validNewNickInput(rawNewNick);
+    if (!newNick) { toast('Nick inválido', 'Use de 2 a 32 caracteres, sem ";" ou caracteres de controle.', 'gold'); return; }
+    var oldKey = nickKeyOf(oldNick), newKey = nickKeyOf(newNick);
+    var willRename = newNick !== oldNick || newKey !== oldKey;
+    if (willRename) {
+      var conflictMember = (D.members || []).some(function (x) {
+        if (!x || nickKeyOf(x.nick) === oldKey) return false;
+        return nickKeyOf(x.nick) === newKey;
+      });
+      var conflictPlayer = (D.players || []).some(function (x) {
+        if (!x) return false;
+        if (x.key === oldKey || (x.account && nickKeyOf(x.account) === oldKey)) return false;
+        return x.key === newKey || nickKeyOf(x.nick) === newKey;
+      });
+      var conflictAdmin = Object.keys((S.adminData && S.adminData.members) || {}).some(function (k) {
+        var kk = nickKeyOf(k);
+        return kk === newKey && kk !== oldKey;
+      });
+      var conflictAlias = newKey !== oldKey && Object.keys((S.adminData && S.adminData.renames) || {}).some(function (k) {
+        return nickKeyOf(k) === newKey;
+      });
+      if (conflictMember || conflictPlayer || conflictAdmin || conflictAlias) {
+        toast('Nick já pertence a outro jogador', conflictAlias ? 'Este nick/ID foi usado por outro membro e está reservado como alias.' : 'A troca foi interrompida para conferência. Nada foi alterado.', 'gold');
+        return;
       }
-      adminLog('Senha da conta ' + nick + ' alterada pelo ADM.', 'WARN', 'gold');
     }
-    if (role === 'Auxiliar' && !S.auxWallets[nick]) {
-      // Novo auxiliar já recebe a carteira de distribuição.
-      S.auxWallets[nick] = { fg: 100, spins: 100, at: Date.now() };
-      adminLog('Carteira de distribuição criada para o novo auxiliar ' + nick + ' (100 FG + 100 giros).', 'GOLD', 'gold');
+
+    function applyEdits(targetNick) {
+      var A = S.adminData = normalizeAdminData(S.adminData);
+      var targetIsSelf = nickKeyOf(targetNick) === nickKeyOf(SELF_NICK);
+      if (targetIsSelf) {
+        S.fg = fg;
+        S.bonusSpins = bonusSpins;
+        if (S.profile) {
+          if (patch.photo) S.profile.photo = patch.photo;
+          else delete S.profile.photo;
+        }
+        A.members[targetNick] = Object.assign({}, A.members[targetNick] || {}, patch);
+        delete A.members[targetNick].fg;
+        delete A.members[targetNick].bonusSpins;
+        delete A.members[targetNick].role;
+      } else {
+        A.members[targetNick] = Object.assign({}, A.members[targetNick] || {}, patch, { role: role, fg: fg, bonusSpins: bonusSpins });
+      }
+      Object.keys(A.members).forEach(function (k) {
+        if (k !== targetNick && nickKeyOf(k) === oldKey) delete A.members[k];
+      });
+      if (newPass || newPass2) {
+        if (apiEnabled()) {
+          window.FANATIC_API.changePassword(targetNick, newPass)
+            .then(function () { toast('Senha alterada!', 'A nova senha vale para ' + targetNick + '.', 'gold'); })
+            .catch(function (e) { toast('Não foi possível alterar a senha', e.message || 'Tente novamente.', 'gold'); });
+        } else {
+          hashPassword(newPass, null, function (h) {
+            var k = accountKey(targetNick);
+            S.accounts[k] = Object.assign({ key: k, nick: targetNick }, S.accounts[k] || {}, h);
+            save();
+          });
+        }
+        adminLog('Senha da conta ' + targetNick + ' alterada pelo ADM.', 'WARN', 'gold');
+      }
+      if (role === 'Auxiliar' && !S.auxWallets[targetNick]) {
+        // Novo auxiliar já recebe a carteira de distribuição.
+        S.auxWallets[targetNick] = { fg: 100, spins: 100, at: Date.now() };
+        adminLog('Carteira de distribuição criada para o novo auxiliar ' + targetNick + ' (100 FG + 100 giros).', 'GOLD', 'gold');
+      }
+      adminLog('Conta editada: ' + targetNick + ' • ' + role + ' • ' + status + ' • ' + fmt(fg) + ' FG • ' + bonusSpins + ' giros bônus.', 'INFO', 'neon');
+      save();
+      closeModal();
+      applyAdminData();
+      refresh();
+      toast('Conta atualizada!', 'As alterações de ' + targetNick + ' já valem em todo o protótipo.', 'neon');
     }
-    adminLog('Conta editada: ' + nick + ' • ' + role + ' • ' + status + ' • ' + fmt(fg) + ' FG • ' + bonusSpins + ' giros bônus.', 'INFO', 'neon');
-    save();
-    closeModal();
-    applyAdminData();
-    refresh();
-    toast('Conta atualizada!', 'As alterações de ' + nick + ' já valem em todo o protótipo.', 'neon');
+
+    if (!willRename) {
+      applyEdits(oldNick);
+      return;
+    }
+
+    function proceedRename() {
+      form.dataset.busy = '1';
+      if (!apiEnabled() || !window.FANATIC_API.renamePlayer) {
+        applyLocalNickRename(oldNick, newNick);
+        syncSessionAfterServerRename(oldNick, newNick);
+        adminLog('Nick/ID alterado pelo ADM: ' + oldNick + ' → ' + newNick + '.', 'GOLD', 'gold');
+        applyEdits(newNick);
+        try { refreshTeamPresence(); } catch (ePresence) {}
+        return;
+      }
+      window.FANATIC_API.renamePlayer(oldNick, newNick).then(function (res) {
+        return fetch('/api/site', { credentials: 'same-origin', cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (out) {
+            if (out && out.ok && out.data) {
+              sharedVersion = out.updatedAt || null;
+              applySharedSite(out.data);
+            } else {
+              applyLocalNickRename(oldNick, newNick);
+            }
+            syncSessionAfterServerRename(oldNick, newNick);
+            applyEdits(newNick);
+            try { refreshTeamPresence(); } catch (ePresence2) {}
+          });
+      }).catch(function (err) {
+        form.dataset.busy = '';
+        toast('Não foi possível alterar o nick/ID', (err && err.message) || 'Tente novamente.', 'gold');
+      });
+    }
+
+    var selfWarning = nickKeyOf(oldNick) === nickKeyOf(SELF_NICK)
+      ? ' Você está alterando o seu próprio ID: use o novo nick para entrar da próxima vez.'
+      : '';
+    confirmModal({
+      tone: 'gold',
+      icon: 'user',
+      eyebrow: 'Trocar nick / ID',
+      title: 'Alterar nick de ' + oldNick + '?',
+      confirmLabel: 'Alterar para ' + newNick,
+      body: '<p>O nick/ID <strong>' + esc(oldNick) + '</strong> será alterado para <strong>' + esc(newNick) + '</strong>.</p>' +
+        '<p class="txt-sm muted">A conta, o login e todas as referências (histórico, prints, ranking, bônus, mascote, bingo e carteiras) passam para o novo nick. O nick antigo fica salvo como alias.' + selfWarning + '</p>',
+      onConfirm: proceedRename
+    });
   }
 
   function submitAdminAddFg(form) {

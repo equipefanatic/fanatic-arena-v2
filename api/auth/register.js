@@ -13,7 +13,7 @@ module.exports = async function handler(req, res) {
     if (nick.length < 2 || nick.length > 32) return fail(res, 400, 'ID inválido (use de 2 a 32 caracteres)');
     if (password.length < 6) return fail(res, 400, 'A senha precisa ter pelo menos 6 caracteres');
 
-    const key = auth.nickKey(nick);
+    const key = await auth.resolveNickKey(sql, auth.nickKey(nick));
 
     let player = (await sql`select id, nick from players where nick_key = ${key} limit 1`)[0] || null;
     if (player) {

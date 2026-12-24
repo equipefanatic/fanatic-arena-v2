@@ -22,9 +22,19 @@ module.exports = async function handler(req, res) {
     const newPassword = String(body.newPassword || '');
     if (!nick) return fail(res, 400, 'Informe o ID');
     if (newPassword.length < 6) return fail(res, 400, 'A senha precisa ter pelo menos 6 caracteres');
-    const rows = await sql`
+    let targetKey = auth.nickKey(nick);
+    let rows = await sql`
       select a.id from players p join accounts a on a.player_id = p.id
-      where p.nick_key = ${auth.nickKey(nick)} limit 1`;
+      where p.nick_key = ${targetKey} limit 1`;
+    if (!rows[0]) {
+      const aliasKey = await auth.resolveNickKey(sql, targetKey);
+      if (aliasKey && aliasKey !== targetKey) {
+        targetKey = aliasKey;
+        rows = await sql`
+          select a.id from players p join accounts a on a.player_id = p.id
+          where p.nick_key = ${targetKey} limit 1`;
+      }
+    }
     const target = rows[0];
     if (!target) return fail(res, 404, 'Conta não encontrada');
     const hashed = auth.hashPassword(newPassword);

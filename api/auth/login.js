@@ -11,11 +11,21 @@ module.exports = async function handler(req, res) {
     const password = String(body.password || '');
     if (!nick || !password) return fail(res, 400, 'Informe ID e senha');
 
-    const key = auth.nickKey(nick);
-    const rows = await sql`
+    let key = auth.nickKey(nick);
+    let rows = await sql`
       select a.id, a.role, a.pass_salt, a.pass_hash, p.id as player_id, p.nick
       from players p join accounts a on a.player_id = p.id
       where p.nick_key = ${key} limit 1`;
+    if (!rows[0]) {
+      const aliasKey = await auth.resolveNickKey(sql, key);
+      if (aliasKey && aliasKey !== key) {
+        key = aliasKey;
+        rows = await sql`
+          select a.id, a.role, a.pass_salt, a.pass_hash, p.id as player_id, p.nick
+          from players p join accounts a on a.player_id = p.id
+          where p.nick_key = ${key} limit 1`;
+      }
+    }
     const acc = rows[0];
     if (!acc) return fail(res, 404, 'Este ID ainda não tem conta. Crie uma conta.');
     if (!auth.verifyPassword(password, acc.pass_salt, acc.pass_hash)) {

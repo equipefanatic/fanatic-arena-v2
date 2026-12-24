@@ -10,6 +10,27 @@ function nickKey(nick) {
   return String(nick == null ? '' : nick).normalize('NFKC').trim().toLowerCase();
 }
 
+/* Resolve aliases de renomes feitos pelo ADM (nick antigo continua valendo
+   para login/recuperacao e nao pode ser reutilizado por outra conta). */
+async function resolveNickKey(sql, key) {
+  let k = nickKey(key);
+  if (!k) return k;
+  try {
+    for (let i = 0; i < 6; i++) {
+      const row = (await sql`select data->'adminData'->'renames' as renames from site_state where id = 1 limit 1`)[0];
+      const renames = row && row.renames && typeof row.renames === 'object' && !Array.isArray(row.renames) ? row.renames : null;
+      if (!renames) break;
+      let next = null;
+      Object.keys(renames).forEach(function (from) {
+        if (next == null && nickKey(from) === k && renames[from]) next = nickKey(renames[from]);
+      });
+      if (!next || next === k) break;
+      k = next;
+    }
+  } catch (e) { /* site_state ainda sem renames */ }
+  return k;
+}
+
 function hashPassword(password, salt) {
   const s = salt || crypto.randomBytes(16).toString('hex');
   const hash = crypto.scryptSync(String(password), s, 64).toString('hex');
@@ -70,5 +91,5 @@ async function startSession(sql, res, accountId) {
 
 module.exports = {
   COOKIE, SESSION_DAYS, nickKey, hashPassword, verifyPassword, sha256,
-  newToken, sessionCookie, clearCookie, readToken, currentAccount, startSession
+  newToken, sessionCookie, clearCookie, readToken, currentAccount, startSession, resolveNickKey
 };

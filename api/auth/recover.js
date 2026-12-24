@@ -24,9 +24,19 @@ module.exports = async function handler(req, res) {
       return fail(res, 401, 'Código de recuperação inválido');
     }
 
-    const rows = await sql`
+    let targetKey = auth.nickKey(nick);
+    let rows = await sql`
       select a.id, p.nick from players p join accounts a on a.player_id = p.id
-      where p.nick_key = ${auth.nickKey(nick)} limit 1`;
+      where p.nick_key = ${targetKey} limit 1`;
+    if (!rows[0]) {
+      const aliasKey = await auth.resolveNickKey(sql, targetKey);
+      if (aliasKey && aliasKey !== targetKey) {
+        targetKey = aliasKey;
+        rows = await sql`
+          select a.id, p.nick from players p join accounts a on a.player_id = p.id
+          where p.nick_key = ${targetKey} limit 1`;
+      }
+    }
     const acc = rows[0];
     if (!acc) return fail(res, 404, 'ID não encontrado');
 

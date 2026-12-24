@@ -15,6 +15,311 @@ function canManage(acc) {
    pontos/FG, nem apagar prints de outros; o ADM continua decidindo o status. */
 function normNick(v) { return String(v || '').normalize('NFKC').trim().toLowerCase(); }
 
+/* ---------- Renomear membro (nick + ID/login + referências) ---------- */
+function cleanNewNick(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (s.length < 2 || s.length > 32) return '';
+  if (/[;\u0000-\u001f\u007f]/.test(s)) return '';
+  return s;
+}
+function escapeRegExp(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+function replaceOldNickText(text, variants, newNick) {
+  let out = String(text == null ? '' : text);
+  if (!out) return out;
+  variants.forEach(function (v) {
+    if (!v || v === newNick) return;
+    try {
+      const re = new RegExp('(?<![\\p{L}\\p{N}_])' + escapeRegExp(v) + '(?![\\p{L}\\p{N}_])', 'gu');
+      out = out.replace(re, function () { return newNick; });
+    } catch (e) {
+      const re2 = new RegExp('(^|[^A-Za-z0-9_])' + escapeRegExp(v) + '(?![A-Za-z0-9_])', 'g');
+      out = out.replace(re2, function (m, pre) { return pre + newNick; });
+    }
+  });
+  return out;
+}
+function mergeAuxWallet(a, b) {
+  a = a && typeof a === 'object' ? a : {};
+  b = b && typeof b === 'object' ? b : {};
+  return {
+    fg: (Number(a.fg) || 0) + (Number(b.fg) || 0),
+    spins: (Number(a.spins) || 0) + (Number(b.spins) || 0),
+    at: Math.max(Number(a.at) || 0, Number(b.at) || 0)
+  };
+}
+function mergeGivenEntry(a, b) {
+  a = a && typeof a === 'object' ? a : {};
+  b = b && typeof b === 'object' ? b : {};
+  return { fg: (Number(a.fg) || 0) + (Number(b.fg) || 0), spins: (Number(a.spins) || 0) + (Number(b.spins) || 0) };
+}
+function mergeGivenMaps(a, b) {
+  const out = Object.assign({}, a && typeof a === 'object' ? a : {});
+  Object.keys(b && typeof b === 'object' ? b : {}).forEach(function (k) {
+    out[k] = out[k] ? mergeGivenEntry(out[k], b[k]) : b[k];
+  });
+  return out;
+}
+
+/* Reescreve todas as referências do nick antigo no estado compartilhado. */
+function applyRenameToSite(site, oldKey, oldVariants, newNick, newKey) {
+  const out = site && typeof site === 'object' && !Array.isArray(site) ? site : {};
+  const oldSet = {};
+  (oldVariants || []).forEach(function (v) { if (v) oldSet[String(v)] = true; });
+  const isOld = function (v) { return v != null && (normNick(v) === oldKey || oldSet[String(v)] === true); };
+  function moveKeys(obj, to, merge) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj;
+    Object.keys(obj).forEach(function (k) {
+      if (normNick(k) !== oldKey) return;
+      const val = obj[k];
+      delete obj[k];
+      if (Object.prototype.hasOwnProperty.call(obj, to)) {
+        if (merge) obj[to] = merge(obj[to], val);
+      } else {
+        obj[to] = val;
+      }
+    });
+    return obj;
+  }
+  const A = (out.adminData && typeof out.adminData === 'object' && !Array.isArray(out.adminData)) ? out.adminData : null;
+  if (A) {
+    if (A.members && typeof A.members === 'object' && !Array.isArray(A.members)) {
+      let moved = null;
+      Object.keys(A.members).forEach(function (k) {
+        if (normNick(k) !== oldKey) return;
+        moved = moved ? Object.assign({}, moved, A.members[k]) : A.members[k];
+        delete A.members[k];
+      });
+      if (moved) {
+        A.members[newNick] = Object.assign({}, moved, A.members[newNick] && typeof A.members[newNick] === 'object' ? A.members[newNick] : {}, { nick: newNick });
+      } else if (A.members[newNick] && typeof A.members[newNick] === 'object') {
+        A.members[newNick].nick = newNick;
+      }
+    }
+    if (A.playerNicks && typeof A.playerNicks === 'object' && !Array.isArray(A.playerNicks)) {
+      Object.keys(A.playerNicks).forEach(function (id) {
+        const ov = A.playerNicks[id];
+        if (!ov || typeof ov !== 'object') return;
+        if (isOld(ov.nick)) {
+          const aliases = Array.isArray(ov.aliases) ? ov.aliases.slice() : [];
+          (oldVariants || []).forEach(function (v) { if (v && v !== newNick && aliases.indexOf(v) === -1) aliases.push(v); });
+          ov.nick = newNick;
+          ov.aliases = aliases;
+        }
+      });
+    }
+    if (A.rankMove && typeof A.rankMove === 'object') {
+      ['seen', 'prev'].forEach(function (k) { moveKeys(A.rankMove[k], newNick); });
+    }
+    const renames = (A.renames && typeof A.renames === 'object' && !Array.isArray(A.renames)) ? A.renames : {};
+    Object.keys(renames).forEach(function (k) { if (normNick(renames[k]) === oldKey) renames[k] = newNick; });
+    renames[oldKey] = newNick;
+    A.renames = renames;
+    if (Array.isArray(A.logs)) A.logs.forEach(function (e) { if (e && typeof e.text === 'string') e.text = replaceOldNickText(e.text, oldVariants, newNick); });
+  }
+  if (Array.isArray(out.siteLogs)) out.siteLogs.forEach(function (e) { if (e && typeof e.text === 'string') e.text = replaceOldNickText(e.text, oldVariants, newNick); });
+
+  const learning = (out.learning && typeof out.learning === 'object' && !Array.isArray(out.learning)) ? out.learning : null;
+  if (learning) {
+    const aliases = (learning.nickAliases && typeof learning.nickAliases === 'object' && !Array.isArray(learning.nickAliases)) ? learning.nickAliases : {};
+    Object.keys(aliases).forEach(function (k) { if (isOld(aliases[k])) aliases[k] = newNick; });
+    (oldVariants || []).forEach(function (v) { if (v && v !== newNick) aliases[v] = newNick; });
+    learning.nickAliases = aliases;
+    out.learning = learning;
+  }
+
+  if (out.reactions && typeof out.reactions === 'object' && !Array.isArray(out.reactions)) {
+    const rx = out.reactions;
+    Object.keys(rx).forEach(function (tKey) {
+      const voters = rx[tKey];
+      if (!voters || typeof voters !== 'object' || Array.isArray(voters)) {
+        if (normNick(tKey) === oldKey) delete rx[tKey];
+        return;
+      }
+      Object.keys(voters).forEach(function (vKey) {
+        if (normNick(vKey) !== oldKey) return;
+        const counts = voters[vKey] || {};
+        delete voters[vKey];
+        const dest = voters[newKey] && typeof voters[newKey] === 'object' ? voters[newKey] : (voters[newKey] = {});
+        Object.keys(counts).forEach(function (r) {
+          const n = Math.max(Number(dest[r]) || 0, Number(counts[r]) || 0);
+          if (n > 0) dest[r] = n;
+        });
+      });
+      if (normNick(tKey) === oldKey) {
+        delete rx[tKey];
+        const dest = rx[newKey] && typeof rx[newKey] === 'object' ? rx[newKey] : (rx[newKey] = {});
+        Object.keys(voters).forEach(function (vKey) {
+          const counts = voters[vKey] || {};
+          const cur = dest[vKey] && typeof dest[vKey] === 'object' ? dest[vKey] : (dest[vKey] = {});
+          Object.keys(counts).forEach(function (r) {
+            const n = Math.max(Number(cur[r]) || 0, Number(counts[r]) || 0);
+            if (n > 0) cur[r] = n;
+          });
+        });
+      }
+    });
+  }
+
+  if (out.mascots && typeof out.mascots === 'object' && !Array.isArray(out.mascots)) moveKeys(out.mascots, newKey);
+  if (out.auxWallets && typeof out.auxWallets === 'object' && !Array.isArray(out.auxWallets)) moveKeys(out.auxWallets, newNick, mergeAuxWallet);
+  if (out.auxGiven && typeof out.auxGiven === 'object' && !Array.isArray(out.auxGiven)) {
+    moveKeys(out.auxGiven, newKey, mergeGivenMaps);
+    Object.keys(out.auxGiven).forEach(function (fromKey) {
+      const inner = out.auxGiven[fromKey];
+      if (inner && typeof inner === 'object' && !Array.isArray(inner)) moveKeys(inner, newKey, mergeGivenEntry);
+    });
+  }
+  if (Array.isArray(out.auxGrants)) out.auxGrants.forEach(function (g) {
+    if (!g || typeof g !== 'object') return;
+    if (isOld(g.from)) g.from = newNick;
+    if (isOld(g.to)) g.to = newNick;
+  });
+  if (Array.isArray(out.newPlayers)) out.newPlayers.forEach(function (p) { if (p && isOld(p.nick)) p.nick = newNick; });
+  if (Array.isArray(out.storeOrders)) out.storeOrders.forEach(function (o) { if (o && isOld(o.buyer)) o.buyer = newNick; });
+  if (out.drawResults && typeof out.drawResults === 'object' && !Array.isArray(out.drawResults)) {
+    Object.keys(out.drawResults).forEach(function (id) { const r = out.drawResults[id]; if (r && isOld(r.winner)) r.winner = newNick; });
+  }
+  if (out.bingo && typeof out.bingo === 'object' && !Array.isArray(out.bingo)) {
+    const b = out.bingo;
+    if (Array.isArray(b.allowed)) b.allowed = b.allowed.map(function (n) { return isOld(n) ? newNick : n; });
+    if (b.cards && typeof b.cards === 'object' && !Array.isArray(b.cards)) moveKeys(b.cards, newNick);
+    if (b.checksUsed && typeof b.checksUsed === 'object' && !Array.isArray(b.checksUsed)) moveKeys(b.checksUsed, newNick, function (a, c) { return Math.max(Number(a) || 0, Number(c) || 0); });
+    if (isOld(b.winner)) b.winner = newNick;
+    if (b.pendingCheck && typeof b.pendingCheck === 'object' && isOld(b.pendingCheck.nick)) b.pendingCheck.nick = newNick;
+    if (b.lastCheck && typeof b.lastCheck === 'object' && isOld(b.lastCheck.nick)) b.lastCheck.nick = newNick;
+    if (Array.isArray(b.history)) b.history.forEach(function (h) { if (h && isOld(h.winner)) h.winner = newNick; });
+  }
+  if (Array.isArray(out.matchPrints)) out.matchPrints.forEach(function (p) {
+    if (!p || typeof p !== 'object') return;
+    if (isOld(p.owner)) p.owner = newNick;
+    if (Array.isArray(p.awards)) p.awards.forEach(function (a) { if (a && isOld(a.nick)) a.nick = newNick; });
+    if (p.credited && typeof p.credited === 'object' && !Array.isArray(p.credited)) {
+      Object.keys(p.credited).forEach(function (k) {
+        if (!isOld(k)) return;
+        const v = p.credited[k];
+        delete p.credited[k];
+        const mergedCredit = !!(p.credited[newNick] || v);
+        p.credited[newNick] = mergedCredit;
+      });
+    }
+    const an = p.analysis;
+    if (an && typeof an === 'object') {
+      if (Array.isArray(an.players)) an.players.forEach(function (pl) {
+        if (!pl || typeof pl !== 'object') return;
+        if (isOld(pl.matchedNick)) pl.matchedNick = newNick;
+        if (isOld(pl.readNick)) pl.readNick = newNick;
+      });
+      if (Array.isArray(an.issues)) an.issues = an.issues.map(function (s) { return typeof s === 'string' ? replaceOldNickText(s, oldVariants, newNick) : s; });
+      if (typeof an.signature === 'string') an.signature = replaceOldNickText(an.signature, oldVariants, newNick);
+      if (typeof an.note === 'string') an.note = replaceOldNickText(an.note, oldVariants, newNick);
+    }
+    ['statusNote', 'rejectNote', 'stage'].forEach(function (k) {
+      if (typeof p[k] === 'string') p[k] = replaceOldNickText(p[k], oldVariants, newNick);
+    });
+  });
+  return out;
+}
+
+async function renameMemberRecord(rawOldNick, rawNewNick) {
+  const oldInput = String(rawOldNick == null ? '' : rawOldNick).trim();
+  const newNick = cleanNewNick(rawNewNick);
+  if (!oldInput) return { ok: false, status: 400, error: 'Informe o nick/ID atual' };
+  if (!newNick) return { ok: false, status: 400, error: 'Nick inválido: use de 2 a 32 caracteres, sem ";"' };
+  const oldKey = normNick(oldInput);
+  const newKey = normNick(newNick);
+  if (!oldKey) return { ok: false, status: 400, error: 'Nick atual inválido' };
+  if (oldKey === newKey && oldInput === newNick) return { ok: false, status: 400, error: 'O novo nick é igual ao atual' };
+
+  const player = (await sql`select id, nick, nick_key from players where nick_key = ${oldKey} limit 1`)[0] || null;
+  let conflict = null;
+  if (player) conflict = (await sql`select id, nick from players where nick_key = ${newKey} and id <> ${player.id} limit 1`)[0] || null;
+  else conflict = (await sql`select id, nick from players where nick_key = ${newKey} limit 1`)[0] || null;
+  if (conflict) return { ok: false, status: 409, error: 'Este nick/ID já pertence a outro jogador' };
+
+  const row = (await sql`select data from site_state where id = 1 limit 1`)[0];
+  const site = row && row.data && typeof row.data === 'object' ? JSON.parse(JSON.stringify(row.data)) : {};
+  const A = site.adminData && typeof site.adminData === 'object' && !Array.isArray(site.adminData) ? site.adminData : null;
+  const adminMatchKeys = (A && A.members && typeof A.members === 'object') ? Object.keys(A.members).filter(function (k) { return normNick(k) === oldKey; }) : [];
+  const adminNewExists = (A && A.members && typeof A.members === 'object') ? Object.keys(A.members).some(function (k) { return normNick(k) === newKey && normNick(k) !== oldKey; }) : false;
+  if (adminNewExists) return { ok: false, status: 409, error: 'Já existe um membro com este nick' };
+  // Nicks antigos continuam como alias de login/busca e ficam reservados.
+  if (newKey !== oldKey && A && A.renames && typeof A.renames === 'object' && !Array.isArray(A.renames)) {
+    const reserved = Object.keys(A.renames).some(function (k) { return normNick(k) === newKey; });
+    if (reserved) return { ok: false, status: 409, error: 'Este nick/ID foi usado por outro membro e está reservado como alias' };
+  }
+  if (!player && !adminMatchKeys.length) {
+    return { ok: false, status: 404, error: 'Nick/ID não encontrado' };
+  }
+
+  const variants = [];
+  const addVariant = function (v) { v = String(v == null ? '' : v).trim(); if (v && variants.indexOf(v) === -1) variants.push(v); };
+  addVariant(oldInput);
+  if (player) addVariant(player.nick);
+  if (A && A.members) Object.keys(A.members).forEach(function (k) { if (normNick(k) === oldKey) addVariant(k); });
+  if (A && A.playerNicks) Object.keys(A.playerNicks).forEach(function (id) { const ov = A.playerNicks[id]; if (ov && normNick(ov.nick) === oldKey) addVariant(ov.nick); });
+  if (A && A.renames) Object.keys(A.renames).forEach(function (k) { if (normNick(A.renames[k]) === oldKey) addVariant(A.renames[k]); });
+
+  applyRenameToSite(site, oldKey, variants, newNick, newKey);
+
+  // Registro de auditoria no painel e no histórico público.
+  const now = Date.now();
+  const d = new Date(now);
+  const entry = {
+    id: 'log-rename-' + now.toString(36) + '-' + Math.floor(Math.random() * 900 + 100),
+    at: now, time: ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2),
+    level: 'GOLD', tone: 'gold',
+    text: 'Nick/ID alterado pelo ADM: ' + oldInput + ' → ' + newNick + '.'
+  };
+  if (A) {
+    A.logs = Array.isArray(A.logs) ? A.logs : [];
+    A.logs.unshift(entry);
+    if (A.logs.length > 30) A.logs.length = 30;
+  }
+  site.siteLogs = Array.isArray(site.siteLogs) ? site.siteLogs : [];
+  site.siteLogs.unshift(entry);
+  if (site.siteLogs.length > 150) site.siteLogs.length = 150;
+
+  if (player) {
+    try {
+      await sql`update players set nick = ${newNick}, nick_key = ${newKey} where id = ${player.id}`;
+    } catch (err) {
+      if (err && err.code === '23505') return { ok: false, status: 409, error: 'Este nick/ID já pertence a outro jogador' };
+      throw err;
+    }
+  }
+  // Quem foi recrutado por este nick continua vinculado ao auxiliar renomeado.
+  const recruited = await sql`select id, aux_nick from accounts where aux_nick is not null limit 1000`;
+  for (let i = 0; i < recruited.length; i++) {
+    if (normNick(recruited[i].aux_nick) === oldKey) {
+      await sql`update accounts set aux_nick = ${newNick} where id = ${recruited[i].id}`;
+    }
+  }
+  const saved = (await sql`
+    insert into site_state (id, data, updated_at) values (1, ${JSON.stringify(site)}::jsonb, now())
+    on conflict (id) do update set data = excluded.data, updated_at = now()
+    returning updated_at`)[0];
+  return { ok: true, nick: newNick, oldNick: variants[0] || oldInput, account: !!player, updatedAt: saved ? saved.updated_at : null };
+}
+
+/* Migração única pedida pelo cliente: OrDepFANATIC vira OrDepFNTC. */
+const LEGACY_RENAME = { from: 'OrDepFANATIC', to: 'OrDepFNTC', marker: 'renameOrDepFNTC' };
+let legacyRenameChecked = false;
+async function runLegacyRename() {
+  if (legacyRenameChecked) return;
+  try {
+    const row = (await sql`select data from site_state where id = 1 limit 1`)[0];
+    const data = row && row.data && typeof row.data === 'object' ? row.data : {};
+    if (data.__migrations && data.__migrations[LEGACY_RENAME.marker]) { legacyRenameChecked = true; return; }
+    const res = await renameMemberRecord(LEGACY_RENAME.from, LEGACY_RENAME.to);
+    if (res && res.ok === false && res.status !== 404) return;
+    const upd = (await sql`select data from site_state where id = 1 limit 1`)[0];
+    const d2 = upd && upd.data && typeof upd.data === 'object' ? JSON.parse(JSON.stringify(upd.data)) : {};
+    d2.__migrations = Object.assign({}, d2.__migrations || {}, { [LEGACY_RENAME.marker]: Date.now() });
+    await sql`update site_state set data = ${JSON.stringify(d2)}::jsonb where id = 1`;
+    legacyRenameChecked = true;
+  } catch (e) { /* não bloqueia o site */ }
+}
+
 /* Logs compartilhados (visíveis a todos): só entram novos registros; nunca
    sobrescrevem nem apagam entradas já gravadas no servidor. */
 function cleanLogEntry(e) {
@@ -184,7 +489,7 @@ function mergeReactions(serverRaw, incomingRaw, onlyVoter) {
 
 /* Mascotes 3D equipados: mapa nick normalizado -> petId. Membro só altera o
    próprio nick (valor vazio remove); o Master sincroniza a união sanitizada. */
-const MASCOT_IDS = ['dragon3d'];
+const MASCOT_IDS = ['dragon3d', 'fenix', 'lobo', 'ursinho', 'elefante', 'pinguim', 'gato', 'ourico', 'coelho', 'raposa', 'pegaso'];
 function cleanMascots(raw) {
   const out = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
@@ -327,7 +632,7 @@ async function ensureTable() {
 }
 
 module.exports = async function handler(req, res) {
-  if (!allowMethods(req, res, ['GET', 'PUT'])) return;
+  if (!allowMethods(req, res, ['GET', 'PUT', 'POST'])) return;
   try {
     if (req.method === 'GET' && /[?&]health=1/.test(req.url || '')) {
       // Diagnóstico seguro: nomes das variáveis de banco (nunca os valores).
@@ -340,6 +645,7 @@ module.exports = async function handler(req, res) {
       return send(res, 200, { ok: true, connected: connected, error: error, envNames: names });
     }
     await ensureTable();
+    await runLegacyRename();
     if (req.method === 'GET') {
       if (/[?&]meta=1/.test(req.url || '')) {
         const meta = (await sql`select updated_at from site_state where id = 1 limit 1`)[0];
@@ -372,6 +678,16 @@ module.exports = async function handler(req, res) {
 
     const acc = await auth.currentAccount(sql, req);
     if (!acc) return fail(res, 401, 'Entre no site para alterar');
+
+    if (req.method === 'POST') {
+      const postBody = await readBody(req);
+      if (!canManage(acc)) return fail(res, 403, 'Somente o Master pode alterar nick/ID');
+      const action = String((postBody && postBody.action) || '');
+      if (action !== 'rename-player') return fail(res, 400, 'Ação inválida');
+      const renameRes = await renameMemberRecord(postBody && postBody.nick, postBody && postBody.newNick);
+      if (!renameRes.ok) return fail(res, renameRes.status || 400, renameRes.error || 'Não foi possível alterar o nick');
+      return send(res, 200, renameRes);
+    }
 
     const body = await readBody(req);
     let data = body && body.data;
