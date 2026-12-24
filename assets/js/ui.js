@@ -146,6 +146,13 @@
     var size = Math.max(16, Math.min(220, Math.round(Number(opts.size) || 34)));
     var label = opts.label || (info.name + (opts.owner ? ' de ' + opts.owner : ''));
     var cls = 'pet pet--' + safeId + ' pet--' + anim + (opts.cls ? ' ' + opts.cls : '');
+    if (opts.roam) {
+      /* No ranking o mascote fica solto pelo card inteiro: o wrapper segura o
+         espaco do layout e o sprite viaja por dentro (pets3d.js). */
+      return '<span class="pet-roam pet-roam--' + anim + (opts.cls ? ' ' + opts.cls : '') + '" data-pet-roam="' + anim + '" style="--pet-size:' + size + 'px">' +
+        '<span class="pet pet--' + safeId + ' pet--' + anim + '" data-pet="' + safeId + '" role="img" aria-label="' + esc(label) + '" title="' + esc(label) + '"></span>' +
+      '</span>';
+    }
     return '<span class="' + cls + '" style="--pet-size:' + size + 'px" data-pet="' + safeId + '" role="img" aria-label="' + esc(label) + '" title="' + esc(label) + '"></span>';
   }
 
@@ -211,7 +218,7 @@
           '<td><div class="cell-user">' +
             avatar(r.initials, r.tone, { size: 26, photo: r.photo || null }) +
             '<div class="cell-user__meta"><button type="button" class="cell-user__name cell-user__namebtn' + memberNameClass(r) + '" data-action="open-member" data-nick="' + esc(r.nick) + '">' + esc(r.nick) + '</button>' + fntcSeal(r) + '<span class="cell-user__tag">' + esc(r.tag) + '</span></div>' +
-            (r.pet ? petMarkup(r.pet, { size: 60, owner: r.nick, cls: 'cell-user__pet' }) : '') +
+            (r.pet ? petMarkup(r.pet, { size: 60, owner: r.nick, cls: 'cell-user__pet', roam: true }) : '') +
           '</div></td>' +
           '<td class="t-right"><strong class="gold-value">' + fmt(r.points) + '</strong></td>' +
           '<td class="t-right hide-sm">' + fmt(r.kills || 0) + '</td>' +
@@ -226,7 +233,7 @@
         '<td><div class="cell-user">' +
           avatar(r.initials, r.tone, { size: compact ? 28 : 30, photo: r.photo || null }) +
           '<div class="cell-user__meta"><button type="button" class="cell-user__name cell-user__namebtn' + memberNameClass(r) + '" data-action="open-member" data-nick="' + esc(r.nick) + '">' + esc(r.nick) + '</button>' + fntcSeal(r) + (compact ? '' : '<span class="cell-user__tag">' + esc(r.tag) + '</span>') + '</div>' +
-          (r.pet ? petMarkup(r.pet, { size: compact ? 52 : 60, owner: r.nick, cls: 'cell-user__pet' }) : '') +
+          (r.pet ? petMarkup(r.pet, { size: compact ? 52 : 60, owner: r.nick, cls: 'cell-user__pet', roam: true }) : '') +
         '</div></td>' +
         (compact ? '' : '<td class="t-right hide-sm">' + fmt(r.matches) + '</td><td class="t-right hide-xs">' + fmt(r.wins) + '</td>') +
         '<td class="t-right"><strong class="gold-value">' + fmt(r.points) + '</strong></td>' +

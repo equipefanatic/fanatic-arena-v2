@@ -1275,16 +1275,46 @@
     return c;
   }
 
-  /* ---------- Movimento extra do mascote dentro do card ---------- */
+  /* ---------- Movimento dos mascotes ----------
+     O sprite (pet3d-<id>) roda em background-position; o "movimento" no lugar
+     (pet3d-motion-*) e a caminhada pelo card do ranking (pet3d-roam-*) usam
+     propriedades de transformação separadas: `transform` para o balanço/pulo e
+     `translate` para o deslocamento horizontal. Assim as três animações rodam
+     juntas sem disputar a mesma propriedade. */
   var MOTION_CSS_ID = 'pet3d-motion-style';
   function injectMotionCss() {
     if (document.getElementById(MOTION_CSS_ID)) return;
     var css = [
+      /* Movimento no lugar (loja, podio, modal, Meus itens) */
       '@keyframes pet3d-motion-fly{0%,100%{transform:translate3d(0,0,0)}25%{transform:translate3d(-4px,-5px,0)}50%{transform:translate3d(4px,-8px,0)}75%{transform:translate3d(-3px,-3px,0)}}',
       '@keyframes pet3d-motion-walk{0%,100%{transform:translate3d(0,0,0)}25%{transform:translate3d(-9px,-1px,0)}75%{transform:translate3d(9px,-1px,0)}}',
       '@keyframes pet3d-motion-run{0%,100%{transform:translate3d(0,0,0)}25%{transform:translate3d(-7px,-2px,0)}50%{transform:translate3d(0,0,0)}75%{transform:translate3d(7px,-2px,0)}}',
       '@keyframes pet3d-motion-idle{0%,100%{transform:scale(1)}50%{transform:scale(1.07) translateY(-1px)}}',
       '@keyframes pet3d-motion-jump{0%,100%{transform:translateY(0) scaleY(1)}30%{transform:translateY(-7px) scaleY(1.05)}60%{transform:translateY(0) scaleY(0.95)}}',
+      /* Passeio pelo card do membro no ranking: vai de uma ponta a outra,
+         pausa, volta e repete. As posições vem do JS (--roam-x0/--roam-x1). */
+      '@keyframes pet3d-roam-travel{0%,8%{translate:var(--roam-x0,0px) 0;animation-timing-function:linear}46%,54%{translate:var(--roam-x1,0px) 0;animation-timing-function:linear}92%,100%{translate:var(--roam-x0,0px) 0}}',
+      '@keyframes pet3d-roam-fly{0%,100%{transform:translate3d(0,-5px,0) rotate(0deg)}25%{transform:translate3d(0,-11px,0) rotate(-2.5deg)}50%{transform:translate3d(0,-5px,0) rotate(0deg)}75%{transform:translate3d(0,-12px,0) rotate(2.5deg)}}',
+      '@keyframes pet3d-roam-walk{0%,100%{transform:translate3d(0,0,0) rotate(0deg)}12%{transform:translate3d(0,-3px,0) rotate(1.6deg)}25%{transform:translate3d(0,0,0) rotate(0deg)}37%{transform:translate3d(0,-3px,0) rotate(-1.6deg)}50%{transform:translate3d(0,0,0) rotate(0deg)}62%{transform:translate3d(0,-3px,0) rotate(1.6deg)}75%{transform:translate3d(0,0,0) rotate(0deg)}84%{transform:translate3d(0,-10px,0) rotate(0deg)}92%{transform:translate3d(0,0,0) scaleY(0.95)}100%{transform:translate3d(0,0,0) scaleY(1)}}',
+      '@keyframes pet3d-roam-run{0%,100%{transform:translate3d(0,0,0) rotate(0deg)}20%{transform:translate3d(0,-6px,0) rotate(2deg)}40%{transform:translate3d(0,0,0) rotate(0deg)}60%{transform:translate3d(0,-6px,0) rotate(-2deg)}80%{transform:translate3d(0,0,0) rotate(0deg)}}',
+      '@keyframes pet3d-roam-jump{0%,100%{transform:translate3d(0,0,0) scaleY(1) rotate(0deg)}10%{transform:translate3d(0,0,0) scaleY(0.9) scaleX(1.05)}34%{transform:translate3d(0,-18px,0) scaleY(1.05) scaleX(0.97) rotate(-3deg)}58%{transform:translate3d(0,0,0) scaleY(1) rotate(0deg)}70%{transform:translate3d(0,0,0) scaleY(0.93) scaleX(1.04)}84%{transform:translate3d(0,-9px,0) scaleY(1.02) rotate(2deg)}94%{transform:translate3d(0,0,0) scaleY(1) rotate(0deg)}}',
+      '@keyframes pet3d-roam-idle{0%,100%{transform:translate3d(0,0,0) rotate(0deg)}30%{transform:translate3d(0,-2px,0) rotate(-1.6deg)}50%{transform:translate3d(0,0,0) rotate(0deg)}68%{transform:translate3d(0,-9px,0) rotate(1.6deg)}82%{transform:translate3d(0,0,0) scaleY(0.95)}92%{transform:translate3d(0,0,0) scaleY(1)}}',
+      /* Base: quadros do sprite (variaveis por mascote) + movimento no lugar */
+      '.pet{animation-name:var(--pet-frames-name,none),var(--pet-motion-name,pet3d-motion-idle);animation-duration:var(--pet-frames-dur,900ms),var(--pet-motion-dur,2.8s);animation-timing-function:var(--pet-frames-ease,linear),ease-in-out;animation-iteration-count:infinite,infinite;animation-delay:0s,var(--pet-delay,0s);}',
+      '.pet--fly{--pet-motion-name:pet3d-motion-fly;--pet-motion-dur:3.6s;}',
+      '.pet--walk{--pet-motion-name:pet3d-motion-walk;--pet-motion-dur:2.8s;}',
+      '.pet--run{--pet-motion-name:pet3d-motion-run;--pet-motion-dur:1.1s;}',
+      '.pet--idle{--pet-motion-name:pet3d-motion-idle;--pet-motion-dur:2.8s;}',
+      '.pet--jump{--pet-motion-name:pet3d-motion-jump;--pet-motion-dur:1.2s;}',
+      /* Ranking: mascote solto pelo card inteiro */
+      '.pet-roam{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--pet-size,54px);height:var(--pet-size,54px);position:relative;vertical-align:middle;z-index:2;pointer-events:none;}',
+      '.pet-roam>.pet{pointer-events:none;}',
+      '.pet-roam[data-pet-roam]>.pet{animation-name:var(--pet-frames-name),var(--pet-roam-motion,pet3d-roam-idle),pet3d-roam-travel;animation-duration:var(--pet-frames-dur),var(--pet-roam-motion-dur,2.4s),var(--roam-dur,12s);animation-timing-function:var(--pet-frames-ease),ease-in-out,linear;animation-iteration-count:infinite,infinite,infinite;animation-delay:0s,0s,var(--roam-delay,0s);}',
+      '.pet-roam--fly>.pet{--pet-roam-motion:pet3d-roam-fly;--pet-roam-motion-dur:3.4s;}',
+      '.pet-roam--walk>.pet{--pet-roam-motion:pet3d-roam-walk;--pet-roam-motion-dur:2.4s;}',
+      '.pet-roam--run>.pet{--pet-roam-motion:pet3d-roam-run;--pet-roam-motion-dur:0.9s;}',
+      '.pet-roam--jump>.pet{--pet-roam-motion:pet3d-roam-jump;--pet-roam-motion-dur:1.35s;}',
+      '.pet-roam--idle>.pet{--pet-roam-motion:pet3d-roam-idle;--pet-roam-motion-dur:2.6s;}',
       '@media (prefers-reduced-motion: reduce){.pet{animation:none!important;}}'
     ].join('\n');
     var st = document.createElement('style');
@@ -1292,13 +1322,6 @@
     st.textContent = css;
     (document.head || document.documentElement).appendChild(st);
   }
-  var MOTION_ANIM = {
-    fly: 'pet3d-motion-fly 3.6s ease-in-out infinite',
-    walk: 'pet3d-motion-walk 2.8s ease-in-out infinite',
-    run: 'pet3d-motion-run 1.1s ease-in-out infinite',
-    idle: 'pet3d-motion-idle 2.8s ease-in-out infinite',
-    jump: 'pet3d-motion-jump 1.2s ease-in-out infinite'
-  };
 
   /* Fallback emoji para cada mascote (escondido quando o sprite 3D fica pronto). */
   function injectFallbackCss(id, def) {
@@ -1315,14 +1338,15 @@
   function injectSpriteCss(id, def, url) {
     var styleId = 'pet3d-style-' + id;
     if (document.getElementById(styleId)) return;
-    var motion = MOTION_ANIM[def.animation] || '';
     var css =
       '.pet--' + id + '{' +
         'background-image:url("' + url + '");' +
         'background-repeat:no-repeat;' +
         'background-size:calc(var(--pet-size,38px) * ' + def.frames + ') var(--pet-size,38px);' +
         'background-position:0 50%;' +
-        'animation:pet3d-' + id + ' ' + def.duration + 'ms steps(' + def.frames + ') infinite' + (motion ? ', ' + motion : '') + ';' +
+        '--pet-frames-name:pet3d-' + id + ';' +
+        '--pet-frames-dur:' + def.duration + 'ms;' +
+        '--pet-frames-ease:steps(' + def.frames + ');' +
       '}' +
       '@keyframes pet3d-' + id + '{' +
         'from{background-position-x:0;}' +
@@ -1442,6 +1466,72 @@
     return true;
   }
 
+  /* ---------- Passeio pelo card no ranking ----------
+     Mede a linha (<tr>) e define, em pixels, o ponto de partida e o de chegada
+     do mascote dentro do card visível. O CSS cuida da animação (translate). */
+  function hashText(s) {
+    var h = 0, i;
+    s = String(s || '');
+    for (i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+    return Math.abs(h);
+  }
+  var roamRaf = 0;
+  function layoutRoam() {
+    roamRaf = 0;
+    var nodes = document.querySelectorAll('.pet-roam[data-pet-roam]');
+    for (var i = 0; i < nodes.length; i++) {
+      var wrap = nodes[i];
+      var row = wrap.closest ? wrap.closest('tr') : null;
+      if (!row) continue;
+      var wr = wrap.getBoundingClientRect();
+      if (!wr.width || !wr.height) continue;
+      var rr = row.getBoundingClientRect();
+      var left = rr.left, right = rr.right;
+      var sw = wrap.closest('.table-wrap');
+      if (sw) {
+        var sr = sw.getBoundingClientRect();
+        left = Math.max(left, sr.left);
+        right = Math.min(right, sr.right);
+      }
+      var pad = 6;
+      var x0 = Math.round(left + pad - wr.left);
+      var x1 = Math.round(right - pad - wr.width - wr.left);
+      if (x1 - x0 < 24) {
+        x1 = x0 = Math.round((left + right) / 2 - wr.width / 2 - wr.left);
+      }
+      var type = wrap.getAttribute('data-pet-roam') || 'walk';
+      var dist = Math.abs(x1 - x0);
+      var speed = type === 'fly' ? 95 : (type === 'run' ? 112 : (type === 'jump' ? 62 : 70)); // px/s durante o trecho de ida/volta (38% do ciclo cada)
+      var dur = Math.max(7.5, Math.min(26, dist / (speed * 0.38)));
+      var nameEl = row.querySelector('.cell-user__name');
+      var nick = (nameEl && nameEl.textContent) || String(i);
+      var delay = -((hashText(nick) % 1000) / 1000) * dur;
+      var key = x0 + ',' + x1 + ',' + dur.toFixed(2);
+      if (wrap.getAttribute('data-roam-key') === key) continue;
+      wrap.setAttribute('data-roam-key', key);
+      wrap.style.setProperty('--roam-x0', x0 + 'px');
+      wrap.style.setProperty('--roam-x1', x1 + 'px');
+      wrap.style.setProperty('--roam-dur', dur.toFixed(2) + 's');
+      wrap.style.setProperty('--roam-delay', delay.toFixed(2) + 's');
+    }
+  }
+  function scheduleRoam() {
+    if (roamRaf) return;
+    var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 60); };
+    roamRaf = raf(function () { try { layoutRoam(); } catch (err) { roamRaf = 0; } });
+  }
+  function bootRoam() {
+    scheduleRoam();
+    window.addEventListener('resize', scheduleRoam, { passive: true });
+    window.addEventListener('hashchange', scheduleRoam);
+    if (document.fonts && document.fonts.ready) { try { document.fonts.ready.then(scheduleRoam); } catch (err) {} }
+    if (window.MutationObserver && document.body) {
+      try { new MutationObserver(scheduleRoam).observe(document.body, { childList: true, subtree: true }); } catch (err) {}
+    }
+    setTimeout(scheduleRoam, 600);
+    setTimeout(scheduleRoam, 1800);
+  }
+
   injectMotionCss();
   var queue = Object.keys(PET_DEFS);
   queue.forEach(function (id) { injectFallbackCss(id, PET_DEFS[id]); });
@@ -1458,12 +1548,15 @@
     if (queue.length) setTimeout(pump, 12);
   }
   setTimeout(pump, 0);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootRoam);
+  else bootRoam();
 
   window.FANATIC_PETS = {
     defs: PET_DEFS,
     has: function (id) { return !!PET_DEFS[id]; },
     ready: function (id) { return !!(PET_DEFS[id] && readyMap[id]); },
     sprite: function (id) { return spriteMap[id] ? spriteMap[id].url : ''; },
+    refreshLayout: function () { try { layoutRoam(); } catch (err) {} },
     generate: function (id) {
       try { return generate(id); } catch (err) { pendingMap[id] = false; return false; }
     }
