@@ -619,6 +619,212 @@ function mergeMemberPrints(serverList, incoming, nick, autoIds) {
   return finalList.slice(0, 60);
 }
 
+/* ---------- Imagens dos prints (thumbs) fora do estado compartilhado ----------
+   Cada thumb (~75KB) fica na tabela print_images e e servida sob
+   demanda (/api/site?printImage=<id>). Assim o payload de
+   GET/PUT de /api/site fica bem abaixo do limite de 4.000.000 bytes. */
+let printImagesTableEnsured = false;
+async function ensurePrintImagesTable() {
+  if (printImagesTableEnsured) return;
+  try {
+    await sql`create table if not exists print_images (id text primary key, image text not null, updated_at timestamptz not null default now())`;
+  } catch (e) { /* segue sem a tabela */ }
+  printImagesTableEnsured = true;
+}
+function isThumbDataUrl(v) {
+  return typeof v === 'string' && /^data:image\/(png|jpeg|jpg|webp);base64,/.test(v) && v.length <= 600000;
+}
+function collectThumbItems(list) {
+  const items = [];
+  const seen = {};
+  (Array.isArray(list) ? list : []).forEach(function (p) {
+    if (!p || typeof p !== 'object') return;
+    if (!p.id) return;
+    const id = String(p.id).slice(0, 60);
+    if (seen[id]) return;
+    if (typeof p.thumb === 'string' && isThumbDataUrl(p.thumb)) { seen[id] = true; items.push({ id: id, thumb: p.thumb }); }
+  });
+  return items;
+}
+async function storePrintImages(items) {
+  if (!items || !items.length) return;
+  await ensurePrintImagesTable();
+  const rows = items.map(function (x) { return { id: x.id, image: x.thumb }; });
+  await sql`insert into print_images (id, image, updated_at) select t.id, t.image, now() from jsonb_to_recordset(${JSON.parse(JSON.stringify(rows))}::jsonb) as t(id text, image text) on conflict (id) do update set image = excluded.image, updated_at = now()`;
+}
+async function listPrintImageIds() {
+  try {
+    await ensurePrintImagesTable();
+    const rows = (await sql`select id from print_images`) || [];
+    const set = {};
+    rows.forEach(function (r) { if (r && r.id) set[String(r.id).slice(0, 60)] = true; });
+    return set;
+  } catch (e) { return {}; }
+}
+/* Remove os thumb de data.matchPrints, grava-os em print_images e marca
+   hasThumb nos registros conforme o banco. */
+async function stripPrintThumbFields(data) {
+  if (!data || typeof data !== 'object' || !Array.isArray(data.matchPrints)) return;
+  const items = collectThumbItems(data.matchPrints);
+  if (items.length) await storePrintImages(items);
+  data.matchPrints.forEach(function (p) {
+    if (p && typeof p === 'object' && p.thumb) delete p.thumb;
+  });
+  const ids = await listPrintImageIds();
+  data.matchPrints.forEach(function (p) {
+    if (p && p.id && ids[String(p.id).slice(0, 60)]) p.hasThumb = true;
+  });
+}
+async function migratePrintThumbRow(row) {
+  const raw = (row && row.data) || {};
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.matchPrints)) return false;
+  const items = collectThumbItems(raw.matchPrints);
+  if (!items.length) return false;
+  await storePrintImages(items);
+  raw.matchPrints.forEach(function (p) { if (p && typeof p === 'object') delete p.thumb; });
+  const upd = (await sql`
+    insert into site_state (id, data, updated_at) values (1, ${JSON.stringify(raw)}::jsonb, now())
+    on conflict (id) do update set data = excluded.data, updated_at = now()
+    returning updated_at`)[0];
+  return true;
+}
+
+/* ---------- Bingo compartilhado: merge que nao deixa um snapshot
+   antigo (ex.: telefone carregado antes da abertura no PC) sobrescrever
+   o estado mais recente do bingo e dos sorteios. ---------- */
+function normBingoState(b) {
+  b = b && typeof b === 'object' ? b : {};
+  const statusOk = ['idle', 'open', 'running', 'paused', 'finished'].indexOf(String(b.status || 'idle')) !== -1;
+  return {
+    mode: String(b.mode || 'auto'),
+    status: statusOk ? b.status : 'idle',
+    round: Math.max(1, Number(b.round) || 1),
+    edition: b.edition && typeof b.edition === 'object' ? b.edition : {},
+    allowed: Array.isArray(b.allowed) ? b.allowed.slice() : null,
+    drawn: Array.isArray(b.drawn) ? b.drawn.slice() : [],
+    cards: b.cards && typeof b.cards === 'object' && !Array.isArray(b.cards) ? b.cards : {},
+    checksUsed: b.checksUsed && typeof b.checksUsed === 'object' && !Array.isArray(b.checksUsed) ? b.checksUsed : {},
+    pendingCheck: b.pendingCheck && typeof b.pendingCheck === 'object' ? b.pendingCheck : null,
+    lastCheck: b.lastCheck && typeof b.lastCheck === 'object' ? b.lastCheck : null,
+    winner: b.winner || null,
+    history: Array.isArray(b.history) ? b.history.slice() : [],
+    animating: !!b.animating,
+    animBall: b.animBall != null ? b.animBall : null,
+    animUntil: Number(b.animUntil) || 0,
+    ballEvery: Math.max(1, Number(b.ballEvery) || 5),
+    nextBallAt: Number(b.nextBallAt) || 0
+  };
+}
+
+function bingoDrawnPrefix(a, b) {
+  if (a.length > b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+function bingoHistoryIsPrefix(older, newer) {
+  const n = Math.min(older.length, newer.length);
+  for (let i = 0; i < n; i++) if (JSON.stringify(older[i]) !== JSON.stringify(newer[i])) return false;
+  return true;
+}
+function mergeBingo(serverRaw, incomingRaw, isMaster, writerNick) {
+  const server = normBingoState(serverRaw);
+  const incoming = normBingoState(incomingRaw);
+  if (Number(incoming.round) < server.round) return server;
+  if (Number(incoming.round) > server.round) return incoming;
+  const out = normBingoState(server);
+  const writer = normNick(writerNick);
+  // Controles de configuracao: apenas o Master.
+  if (isMaster) {
+    out.edition = incoming.edition;
+    if (Array.isArray(incoming.allowed) && incoming.allowed.length) out.allowed = incoming.allowed.slice();
+    out.mode = incoming.mode;
+    out.ballEvery = incoming.ballEvery;
+  }
+  // Status.
+  if (isMaster) {
+    // O Master controla, mas nao regressa um encerramento da mesma rodada
+    // por um snapshot antigo.
+    if (out.status !== 'finished' || incoming.status === 'finished') out.status = incoming.status;
+  } else if (incoming.status === 'finished' && incoming.winner) {
+    out.status = 'finished';
+  }
+  // Sorteio das bolas e animacao.
+  if (bingoDrawnPrefix(out.drawn, incoming.drawn) && incoming.drawn.length >= out.drawn.length) {
+    out.drawn = incoming.drawn.slice();
+    if (incoming.animating !== out.animating || incoming.animBall !== out.animBall || Number(incoming.animUntil) > 0) {
+      out.animating = !!incoming.animating;
+      out.animBall = incoming.animBall != null ? incoming.animBall : null;
+      out.animUntil = Number(incoming.animUntil) || 0;
+    }
+    if (Number(incoming.nextBallAt) > 0) out.nextBallAt = Number(incoming.nextBallAt);
+  } else if (out.animating && !incoming.animating && out.drawn.length === incoming.drawn.length) {
+    out.animating = false; out.animBall = null; out.animUntil = 0;
+  }
+  // Conferencia de BINGO: um pedido novo (pendente) pausa a rodada;
+  // a resolucao dele (lastCheck) volta para o sorteio.
+  if (incoming.pendingCheck) {
+    if (!out.pendingCheck || Number(incoming.pendingCheck.at) > Number(out.pendingCheck.at)) {
+      out.pendingCheck = incoming.pendingCheck;
+      if (out.status !== 'finished') out.status = 'paused';
+    }
+  }
+  if (incoming.lastCheck) {
+    if (!out.lastCheck || Number(incoming.lastCheck.at) > Number(out.lastCheck.at)) out.lastCheck = incoming.lastCheck;
+    if (out.pendingCheck && out.lastCheck && Number(out.lastCheck.at) > Number(out.pendingCheck.at)) {
+      out.pendingCheck = null;
+      if (out.status === 'paused') out.status = 'running';
+    }
+  }
+  // Premio e fechamento da rodada.
+  if (incoming.winner) { out.winner = incoming.winner; if (out.status !== 'finished') out.status = 'finished'; }
+  // Cartelas: membro so altera a propria; Master mantem as dos outros,
+  // adicionando entradas novas do Master.
+  if (isMaster) {
+    const cards = {};
+    Object.keys(out.cards || {}).forEach(function (k) { cards[k] = out.cards[k]; });
+    Object.keys(incoming.cards || {}).forEach(function (k) { if (!cards[k]) cards[k] = incoming.cards[k]; });
+    if (writer && incoming.cards && typeof incoming.cards === 'object' && incoming.cards[writer]) cards[writer] = incoming.cards[writer];
+    out.cards = cards;
+  } else if (writer && incoming.cards && typeof incoming.cards === 'object' && incoming.cards[writer]) {
+    out.cards[writer] = incoming.cards[writer];
+  }
+  // Marcacoes/consultas: para o membro, apenas o proprio nick.
+  if (isMaster) {
+    const checks = {};
+    Object.keys(out.checksUsed || {}).forEach(function (k) { checks[k] = out.checksUsed[k]; });
+    Object.keys(incoming.checksUsed || {}).forEach(function (k) {
+      const prev = checks[k];
+      if (!prev) checks[k] = incoming.checksUsed[k];
+      else checks[k] = Math.max(Number(prev) || 0, Number(incoming.checksUsed[k]) || 0);
+    });
+    out.checksUsed = checks;
+  } else if (writer && incoming.checksUsed && typeof incoming.checksUsed === 'object' && incoming.checksUsed[writer] !== undefined) {
+    out.checksUsed[writer] = incoming.checksUsed[writer];
+  }
+  // Historico de rodadas: adotar se o prefixo do servidor esta no incoming.
+  if (incoming.history && bingoHistoryIsPrefix(out.history, incoming.history) && incoming.history.length >= out.history.length) {
+    out.history = incoming.history.slice();
+  }
+  return out;
+}
+function mergeDrawResults(serverRaw, incomingRaw) {
+  const out = {};
+  const server = (serverRaw && typeof serverRaw === 'object' && !Array.isArray(serverRaw)) ? serverRaw : {};
+  const incoming = (incomingRaw && typeof incomingRaw === 'object' && !Array.isArray(incomingRaw)) ? incomingRaw : {};
+  Object.keys(server).forEach(function (k) { out[k] = server[k]; });
+  Object.keys(incoming).forEach(function (k) { if (!out[k]) out[k] = incoming[k]; });
+  return out;
+}
+function mergeLearningAliases(serverRaw, incomingRaw) {
+  const server = (serverRaw && typeof serverRaw === 'object' && !Array.isArray(serverRaw)) ? serverRaw : {};
+  const incoming = (incomingRaw && typeof incomingRaw === 'object' && !Array.isArray(incomingRaw)) ? incomingRaw : {};
+  const serverAliases = (server && server.nickAliases && typeof server.nickAliases === 'object' && !Array.isArray(server.nickAliases)) ? server.nickAliases : {};
+  const incomingAliases = (incoming && incoming.nickAliases && typeof incoming.nickAliases === 'object' && !Array.isArray(incoming.nickAliases)) ? incoming.nickAliases : {};
+  const merged = Object.assign({}, serverAliases);
+  Object.keys(incomingAliases).forEach(function (k) { merged[k] = incomingAliases[k]; });
+  return { nickAliases: merged };
+}
+
 let tableEnsured = false;
 async function ensureTable() {
   if (tableEnsured) return;
@@ -647,6 +853,15 @@ module.exports = async function handler(req, res) {
     await ensureTable();
     await runLegacyRename();
     if (req.method === 'GET') {
+      if (/[?&]printImage=/.test(req.url || '')) {
+        await ensurePrintImagesTable();
+        const m = /[?&]printImage=([^&]*)/.exec(req.url || '');
+        let id = m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : '';
+        if (!id) return fail(res, 404, 'Imagem do print nao informada');
+        const rows = (await sql`select image from print_images where id = ${id} limit 1`) || [];
+        if (!rows[0] || !rows[0].image) return fail(res, 404, 'Print nao encontrado');
+        return send(res, 200, { ok: true, id: id, image: rows[0].image });
+      }
       if (/[?&]meta=1/.test(req.url || '')) {
         const meta = (await sql`select updated_at from site_state where id = 1 limit 1`)[0];
         return send(res, 200, { ok: true, updatedAt: meta ? meta.updated_at : null });
@@ -656,6 +871,8 @@ module.exports = async function handler(req, res) {
         return send(res, 200, { ok: true, updatedAt: rr ? rr.updated_at : null, reactions: cleanReactions(rr && rr.reactions) });
       }
       const row = (await sql`select data, updated_at from site_state where id = 1 limit 1`)[0];
+      // Migração: thumbs existentes vao para a tabela print_images.
+      try { await migratePrintThumbRow(row); } catch (e) { /* segue */ }
       let viewer = null;
       try { viewer = await auth.currentAccount(sql, req); } catch (eViewer) { viewer = null; }
       const rawData = (row && row.data) || {};
@@ -673,6 +890,7 @@ module.exports = async function handler(req, res) {
           return o && !deletedSet[String(o.id || '')] && (master || (me && normNick(o.buyer) === me));
         });
       }
+      try { await stripPrintThumbFields(data); } catch (e) { /* segue */ }
       return send(res, 200, { ok: true, data: data, updatedAt: row ? row.updated_at : null });
     }
 
@@ -693,17 +911,22 @@ module.exports = async function handler(req, res) {
     let data = body && body.data;
     if (!data || typeof data !== 'object' || Array.isArray(data)) return fail(res, 400, 'Dados inválidos');
 
+    // Thumbs dos prints (se houver) vao para print_images; o estado
+    // compartilhado nao carrega mais as imagens.
+    try { await stripPrintThumbFields(data); } catch (err) { return fail(res, 500, 'Falha ao salvar imagens dos prints'); }
     const rowNow = (await sql`select data, updated_at from site_state where id = 1 limit 1`)[0];
     const currentNow = (rowNow && rowNow.data) || {};
 
     let autoBase = null;
     if (!canManage(acc)) {
-      // Membros comuns só podem alterar o andamento dos jogos, não a configuração.
+      // Membros comuns so alteram o andamento dos jogos (bingo proprio,
+      // marcacoes, consultas) e o aprendizado; drawResults, status do bingo
+      // e configuração vêm sempre do servidor mais recente.
       const row = rowNow;
       const current = currentNow;
-      const MEMBER_WRITABLE = ['bingo', 'drawResults', 'learning'];
       const next = Object.assign({}, current);
-      MEMBER_WRITABLE.forEach(function (k) { if (data[k] !== undefined) next[k] = data[k]; });
+      if (data.bingo !== undefined) next.bingo = mergeBingo(current.bingo, data.bingo, false, acc.nick);
+      if (data.learning !== undefined) next.learning = mergeLearningAliases(current.learning, data.learning);
       // Logs: membros só acrescentam registros novos; o servidor preserva o histórico.
       next.siteLogs = mergeSiteLogs(current.siteLogs, data.siteLogs);
       // Pedidos da Loja: membro só cria pedido pendente em nome próprio.
@@ -783,6 +1006,9 @@ module.exports = async function handler(req, res) {
     } else {
       // Master: preserva logs/pedidos criados por membros em snapshots antigos.
       data = Object.assign({}, data);
+      if (data.bingo !== undefined) data.bingo = mergeBingo(currentNow.bingo, data.bingo, true, acc.nick);
+      if (data.drawResults !== undefined) data.drawResults = mergeDrawResults(currentNow.drawResults, data.drawResults);
+      if (data.learning !== undefined) data.learning = mergeLearningAliases(currentNow.learning, data.learning);
       data.siteLogs = mergeSiteLogs(currentNow.siteLogs, data.siteLogs);
       data.reactions = mergeReactions(currentNow.reactions, data.reactions, null);
       data.mascots = mergeMascots(currentNow.mascots, data.mascots, null);

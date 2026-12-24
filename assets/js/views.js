@@ -512,7 +512,7 @@
         '<span class="feed-item__icon ' + (isWin ? 'is-win' : (isLoss ? 'is-loss' : '')) + '">' + icon(isWin ? 'trophy' : (isLoss ? 'x-circle' : 'scan')) + '</span>' +
         '<span class="feed-item__body"><span class="feed-item__title">' + esc(f.map || 'Partida') + ' <em>' + esc(score) + '</em> — ' + (isWin ? 'Vitória' : (isLoss ? 'Derrota' : 'Partida')) + ' aprovada</span>' +
           '<span class="feed-item__meta">' + U.timeAgo(it.at) + (nAwards ? ' • ' + nAwards + ' jogador' + (nAwards > 1 ? 'es' : '') + ' pontuaram' : '') + (top ? ' • destaque ' + esc(top) : '') + '</span></span>' +
-        (m.thumb ? '<button class="icon-btn" type="button" data-action="view-print-image" data-id="' + esc(m.id) + '" aria-label="Ver print" title="Ver print">' + icon('image') + '</button>' : '') +
+        ((m.thumb || m.hasThumb) ? '<button class="icon-btn" type="button" data-action="view-print-image" data-id="' + esc(m.id) + '" aria-label="Ver print" title="Ver print">' + icon('image') + '</button>' : '') +
       '</div>';
     }).join('') + '</div>';
   }
@@ -712,7 +712,7 @@
                   '<div class="home-recent__meta">' + U.timeAgo(m.approvedAt || m.at) + (nAwards ? ' • ' + nAwards + ' jogador' + (nAwards > 1 ? 'es' : '') + ' pontuaram' : '') + (top ? ' • destaque ' + esc(top) : '') + '</div>' +
                 '</div>' +
                 '<span class="mh-result ' + (isWin ? 'is-win' : (isLoss ? 'is-loss' : '')) + '">' + (isWin ? 'Vitória' : (isLoss ? 'Derrota' : 'Partida')) + '</span>' +
-                (m.thumb ? '<button class="icon-btn" type="button" data-action="view-print-image" data-id="' + esc(m.id) + '" aria-label="Ver print" title="Ver print">' + icon('image') + '</button>' : '') +
+                ((m.thumb || m.hasThumb) ? '<button class="icon-btn" type="button" data-action="view-print-image" data-id="' + esc(m.id) + '" aria-label="Ver print" title="Ver print">' + icon('image') + '</button>' : '') +
               '</div>';
             }).join('') + '</div>'
           : '<div class="empty">' + icon('scan') + '<strong>Nenhuma partida aprovada ainda</strong><span>Envie o print da partida pela Temporada para ver o histórico aqui.</span><a class="btn btn--primary btn--sm" style="margin-top:8px" href="#/temporada">' + icon('upload') + 'Enviar print</a></div>') +
@@ -1045,7 +1045,7 @@
     }
 
     return '<div class="print-row">' +
-      '<span class="print-row__thumb">' + (m.thumb ? '<img src="' + m.thumb + '" alt="Miniatura do print enviado" loading="lazy" decoding="async">' : icon('image')) + '</span>' +
+      '<span class="print-row__thumb">' + ((m.thumb || m.hasThumb) ? (m.thumb ? '<img src="' + m.thumb + '" alt="Miniatura do print enviado" loading="lazy" decoding="async">' : '<img src="" alt="Miniatura do print enviado" data-print-thumb="' + esc(m.id) + '" loading="lazy" decoding="async">') : icon('image')) + '</span>' +
       '<div class="print-row__body">' +
         '<div class="print-row__title"><span>' + title + '</span>' + matchStatusBadge(m.status) + (a.confidence != null && m.status !== 'processing' ? U.badge('Leitura ' + a.confidence + '%', a.confidence >= 70 ? 'online' : 'muted', 'scan') : '') + (m.review && m.review.by ? U.badge('Conferida pelo ADM', 'gold', 'shield-check') : '') + '</div>' +
         '<div class="print-row__sub">' + sub.join(' • ') + '</div>' +

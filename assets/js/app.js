@@ -1314,8 +1314,9 @@
         merged.bingo.history = Array.isArray(merged.bingo.history) ? merged.bingo.history : [];
         merged.bingo.cards = merged.bingo.cards && typeof merged.bingo.cards === 'object' ? merged.bingo.cards : {};
         merged.bingo.checksUsed = merged.bingo.checksUsed && typeof merged.bingo.checksUsed === 'object' ? merged.bingo.checksUsed : {};
-        // Nada de bingo rodando sozinho ao abrir o site: só o Master inicia.
-        if (merged.bingo.status === 'running' || merged.bingo.status === 'open') {
+        // Com a API ligada, o estado do site compartilhado é a fonte da
+        // verdade; só localmente (sem API) reinicia rodando/aberto.
+        if (!apiEnabled() && (merged.bingo.status === 'running' || merged.bingo.status === 'open')) {
           merged.bingo.status = 'paused';
           merged.bingo.animating = false;
           merged.bingo.animBall = null;
@@ -1796,7 +1797,7 @@
         U.badge(Math.max(processing.length, printQueue.length) + ' na fila', 'gold', 'cpu') +
       '</div>' +
       (cur
-        ? '<div class="print-live-card__thumb">' + (cur.thumb ? '<img src="' + cur.thumb + '" alt="Print em análise">' : icon('image')) + '</div>' +
+        ? '<div class="print-live-card__thumb">' + ((cur.thumb || cur.hasThumb) ? '<img src="' + (cur.thumb || '') + '" alt="Print em análise" data-print-thumb="' + esc(cur.id) + '">' : icon('image')) + '</div>' +
           '<div class="print-live-card__name">' + esc(cur.fileName || ('Print ' + String(cur.id || '').slice(-4).toUpperCase())) + '</div>' +
           '<div class="scan-bar">' +
             '<span class="scan-bar__txt" data-print-card-txt="' + esc(cur.id) + '">' + Math.round(cur.progress || 0) + '%</span>' +
@@ -1973,6 +1974,7 @@
     renderNotifPanel();
     renderUserPanel();
     renderView(!!animate);
+    hydratePrintThumbImgs();
     if (autoFg > 0) toast('Conquistas entregues automaticamente!', '+' + fmt(autoFg) + ' FG creditados no seu saldo.', 'gold');
     checkCelebrations();
   }
@@ -3636,7 +3638,7 @@
       size: 'xl',
       body:
         '<div class="print-review-layout">' +
-        '<div class="print-review-layout__media"><div class="print-preview print-zoom"><img src="' + (m.preview || m.image || m.thumb) + '" alt="Print enviado pelo membro" data-zoom-src="' + (m.preview || m.image || m.thumb) + '"><span class="print-zoom__hint">' + icon('zoom-in') + ' Passe o mouse para ampliar</span>' +
+        '<div class="print-review-layout__media"><div class="print-preview print-zoom"><img src="' + esc(m.preview || m.image || m.thumb || '') + '" alt="Print enviado pelo membro" data-zoom-src="' + esc(m.preview || m.image || m.thumb || '') + '"' + (m.hasThumb && !(m.preview || m.image || m.thumb) ? ' data-print-thumb="' + esc(m.id) + '"' : '') + '><span class="print-zoom__hint">' + icon('zoom-in') + ' Passe o mouse para ampliar</span>' +
           '<div class="print-preview__bar"><span>' + esc(m.fileName || 'print.png') + ' • ' + (m.imgW || '?') + '×' + (m.imgH || '?') + '</span><span>' + esc(m.statusNote || '') + '</span></div>' +
         '</div></div>' +
         '<div class="print-review-layout__form"><form id="adminPrintForm" data-admin-form="printreview" data-id="' + esc(m.id) + '" novalidate>' +
@@ -3660,6 +3662,7 @@
         '</form></div></div>',
       foot: foot
     });
+    hydratePrintThumbImgs();
   }
 
   function submitPrintReview(form) {
@@ -4674,6 +4677,7 @@
   var sharedVersion = null;
   var sharedSavedHash = null;
   var sharedSaveTimer = null;
+  var saveSharedWarned = false;
   var reactionsVersion = null;
 
   function sharedSnapshot() {
@@ -4687,6 +4691,52 @@
     return (h >>> 0).toString(16);
   }
   function sharedHashNow() { return hashText(JSON.stringify(sharedSnapshot())); }
+
+  /* Thumbs dos prints: gravados no servidor (tabela print_images) e
+     carregados sob demanda para exibir miniaturas/imagens. */
+  var printThumbCache = {};
+  function loadPrintThumb(id) {
+    if (printThumbCache[id]) return Promise.resolve(printThumbCache[id]);
+    var p = (S.matchPrints || []).filter(function (x) { return x && x.id === id; })[0];
+    if (p && typeof p.thumb === 'string') {
+      printThumbCache[id] = p.thumb;
+      return Promise.resolve(p.thumb);
+    }
+    if (p && p.hasThumb) {
+      return fetch('/api/site?printImage=' + encodeURIComponent(id), { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (j && j.ok && j.image) { printThumbCache[id] = j.image; return j.image; }
+          return null;
+        })
+        .catch(function () { return null; });
+    }
+    return Promise.resolve(null);
+  }
+  function hydratePrintThumbImgs() {
+    var els = document.querySelectorAll('img[data-print-thumb]');
+    var todo = [];
+    for (var hi = 0; hi < els.length; hi++) {
+      var el = els[hi];
+      if (el.getAttribute('src')) continue;
+      todo.push(el);
+    }
+    if (!todo.length) return;
+    var byId = {};
+    todo.forEach(function (el) {
+      var id = el.getAttribute('data-print-thumb');
+      if (printThumbCache[id]) { el.setAttribute('src', printThumbCache[id]); return; }
+      if (!byId[id]) byId[id] = [];
+      byId[id].push(el);
+    });
+    var ids = Object.keys(byId);
+    Promise.all(ids.map(function (id) {
+      return loadPrintThumb(id).then(function (src) {
+        var list = byId[id] || [];
+        list.forEach(function (el) { if (src) el.setAttribute('src', src); else el.remove(); });
+      });
+    })).catch(function () { });
+  }
 
   function applySharedSite(data) {
     if (!data || typeof data !== 'object') return;
@@ -4767,17 +4817,6 @@
         if (meta.updatedAt === sharedVersion) return;
         // Não sobrescreve alterações locais ainda não salvas.
         if (sharedSavedHash && sharedHashNow() !== sharedSavedHash) return;
-        if (isBusyForReload()) {
-          // Modal aberto: atualiza só as curtidas do histórico, sem recarregar a tela.
-          if (meta.updatedAt === reactionsVersion) return;
-          return fetch('/api/site?reactions=1', { credentials: 'same-origin', cache: 'no-store' })
-            .then(function (r) { return r.json(); })
-            .then(function (out) {
-              if (!out || !out.ok) return;
-              reactionsVersion = out.updatedAt || meta.updatedAt;
-              absorbSharedReactions(out.reactions);
-            });
-        }
         return fetch('/api/site', { credentials: 'same-origin', cache: 'no-store' })
           .then(function (r) { return r.json(); })
           .then(function (out) {
@@ -4819,6 +4858,17 @@
           if (r.j.reactions) absorbSharedReactions(r.j.reactions);
           if (r.j.updatedAt) sharedVersion = r.j.updatedAt;
           (S.matchPrints || []).forEach(function (p) { if (p.autoPending) delete p.autoPending; });
+          // Thumbs enviados ja foram gravados no servidor (tabela print_images):
+          // cache no navegador e remoção do thumb do estado compartilhado.
+          var sentIds = {};
+          (data.matchPrints || []).forEach(function (p) { if (p && p.id) sentIds[p.id] = true; });
+          (S.matchPrints || []).forEach(function (p) {
+            if (p && p.id && sentIds[p.id] && typeof p.thumb === 'string') {
+              printThumbCache[p.id] = p.thumb;
+              delete p.thumb;
+              p.hasThumb = true;
+            }
+          });
           if (!dirtyBefore) {
             sharedSavedHash = sharedHashNow();
           } else {
@@ -4827,8 +4877,18 @@
           }
         } else if (r.status === 409) {
           resolveAutoConflict(attempt || 0);
+        } else if (r.status !== 200) {
+          if (!saveSharedWarned) {
+            saveSharedWarned = true;
+            try { toast('Não foi possível salvar os dados no servidor', 'A sincronização do site pode não ter chegado.', 'gold'); } catch (e) {}
+          }
         }
-      }).catch(function () { });
+      }).catch(function () {
+        if (!saveSharedWarned) {
+          saveSharedWarned = true;
+          try { toast('Não foi possível salvar os dados no servidor', 'A sincronização do site pode não ter chegado.', 'gold'); } catch (e) {}
+        }
+      });
     }, 1800);
   }
 
@@ -5936,7 +5996,8 @@
 function openPrintImageModal(id) {
     var m = (S.matchPrints || []).filter(function (x) { return x && x.id === id; })[0];
     var img = m && (m.preview || m.image || m.thumb);
-    if (!m || !img) return;
+    if (!m) return;
+    if (!img && !(m.hasThumb)) return;
     var f = (m.analysis && m.analysis.fields) || {};
     var title = f.map ? f.map : 'Print da partida';
     if (f.scoreFanatic != null && f.scoreEnemy != null) title += ' ' + f.scoreFanatic + 'x' + f.scoreEnemy;
@@ -5945,8 +6006,9 @@ function openPrintImageModal(id) {
       eyebrow: 'Print enviado',
       icon: 'image',
       size: 'xl',
-      body: '<div class="mh-print-view"><img src="' + img + '" alt="Print da partida" style="width:100%;height:auto;border-radius:10px;display:block;image-rendering:auto"></div>'
+      body: '<div class="mh-print-view"><img src="' + esc(img || '') + '" alt="Print da partida" style="width:100%;height:auto;border-radius:10px;display:block;image-rendering:auto"' + (img ? '' : ' data-print-thumb="' + esc(m.id) + '"') + '></div>'
     });
+    hydratePrintThumbImgs();
   }
 
 
@@ -6061,7 +6123,7 @@ function openPrintImageModal(id) {
             '<span class="mh-reward mh-reward--pts"><small>Pontos</small><strong>+' + U.fmt(pts) + '</strong></span>' +
             '<span class="mh-reward mh-reward--fg"><small>FG</small><strong>+' + U.fmt(fgGain) + '</strong></span>' +
           '</div>' +
-          (m.thumb ? '<button class="btn btn--secondary btn--sm" type="button" data-action="view-print-image" data-id="' + esc(m.id) + '">' + icon('image') + 'Ver print</button>' : '') +
+          ((m.thumb || m.hasThumb) ? '<button class="btn btn--secondary btn--sm" type="button" data-action="view-print-image" data-id="' + esc(m.id) + '">' + icon('image') + 'Ver print</button>' : '') +
         '</div>' +
       '</div>';
         }).join('');
