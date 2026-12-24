@@ -158,7 +158,7 @@
           (p.rank === 1 ? '<span class="podium__crown">' + icon('crown') + '</span>' : '') +
           avatar(p.initials, p.tone || 'green', { size: size, ring: 'gold', photo: p.photo || null }) +
         '</div>' +
-        (p.pet ? petMarkup(p.pet, { size: 50, owner: p.nick, cls: 'podium__pet' }) : '') +
+        (p.pet ? petMarkup(p.pet, { size: 84, owner: p.nick, cls: 'podium__pet' }) : '') +
         '<div class="podium__name" title="' + esc(p.nick) + '">' + esc(p.nick) + fntcSeal(p) + '</div>' +
         '<div class="podium__pts">' + fmt(p.points) + ' pts</div>' +
         '<div class="podium__base"><span class="podium__rank">' + p.rank + '</span>' + (function(){ var mv=(window.FANATIC_DATA&&window.FANATIC_DATA.rankMove&&window.FANATIC_DATA.rankMove[p.nick])||'same'; var mi=mv==='up'?'<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3M3.5 5.5 6 3l2.5 2.5"/></svg>':(mv==='down'?'<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v6M3.5 6.5 6 9l2.5-2.5"/></svg>':'<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h6"/></svg>'); var ml=mv==='up'?'Subiu':(mv==='down'?'Desceu':'Mesma posição'); return '<span class="rank-move rank-move--'+mv+'" title="'+ml+'" aria-label="'+ml+'">'+mi+'</span>'; })() + '<span class="podium__place">' + places[p.rank] + '</span></div>' +
@@ -211,7 +211,7 @@
           '<td><div class="cell-user">' +
             avatar(r.initials, r.tone, { size: 26, photo: r.photo || null }) +
             '<div class="cell-user__meta"><button type="button" class="cell-user__name cell-user__namebtn' + memberNameClass(r) + '" data-action="open-member" data-nick="' + esc(r.nick) + '">' + esc(r.nick) + '</button>' + fntcSeal(r) + '<span class="cell-user__tag">' + esc(r.tag) + '</span></div>' +
-            (r.pet ? petMarkup(r.pet, { size: 38, owner: r.nick, cls: 'cell-user__pet' }) : '') +
+            (r.pet ? petMarkup(r.pet, { size: 60, owner: r.nick, cls: 'cell-user__pet' }) : '') +
           '</div></td>' +
           '<td class="t-right"><strong class="gold-value">' + fmt(r.points) + '</strong></td>' +
           '<td class="t-right hide-sm">' + fmt(r.kills || 0) + '</td>' +
@@ -226,7 +226,7 @@
         '<td><div class="cell-user">' +
           avatar(r.initials, r.tone, { size: compact ? 28 : 30, photo: r.photo || null }) +
           '<div class="cell-user__meta"><button type="button" class="cell-user__name cell-user__namebtn' + memberNameClass(r) + '" data-action="open-member" data-nick="' + esc(r.nick) + '">' + esc(r.nick) + '</button>' + fntcSeal(r) + (compact ? '' : '<span class="cell-user__tag">' + esc(r.tag) + '</span>') + '</div>' +
-          (r.pet ? petMarkup(r.pet, { size: compact ? 32 : 38, owner: r.nick, cls: 'cell-user__pet' }) : '') +
+          (r.pet ? petMarkup(r.pet, { size: compact ? 52 : 60, owner: r.nick, cls: 'cell-user__pet' }) : '') +
         '</div></td>' +
         (compact ? '' : '<td class="t-right hide-sm">' + fmt(r.matches) + '</td><td class="t-right hide-xs">' + fmt(r.wins) + '</td>') +
         '<td class="t-right"><strong class="gold-value">' + fmt(r.points) + '</strong></td>' +

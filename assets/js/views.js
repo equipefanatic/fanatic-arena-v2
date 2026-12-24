@@ -1452,7 +1452,7 @@
     return '<article class="card card--hover product' + (isPet ? ' product--pet' : '') + '">' +
       '<div class="product__media' + mediaCls + themeCls + petCls + '">' +
         (isPet
-          ? '<span class="product__pet-preview" aria-hidden="true">' + U.petMarkup(p.petId, { size: 86 }) + '</span>'
+          ? '<span class="product__pet-preview" aria-hidden="true">' + U.petMarkup(p.petId, { size: 144 }) + '</span>'
           : (p.image ? '<img src="' + esc(p.image) + '" alt="" width="440" height="236" loading="lazy">' : '') +
             (p.category === 'reetfps' ? '<img class="product__logo" src="assets/img/logo-reet.png" alt="" aria-hidden="true" loading="lazy">' : '') +
             '<span class="product__watermark" aria-hidden="true">' + icon(p.icon) + '</span>' +
@@ -1995,7 +1995,7 @@
       if (p.petId) {
         var equipped = S.equippedPet === p.petId;
         return '<div class="list-row list-row--pet">' +
-          '<span class="list-row__pet">' + U.petMarkup(p.petId, { size: 46 }) + '</span>' +
+          '<span class="list-row__pet">' + U.petMarkup(p.petId, { size: 66 }) + '</span>' +
           '<div class="list-row__body"><div class="list-row__title">' + esc(p.name) + '</div><div class="list-row__sub">Mascote 3D • ' + (equipped ? 'equipado no seu nick no ranking' : 'guardado na sua conta') + '</div></div>' +
           '<button class="btn ' + (equipped ? 'btn--secondary' : 'btn--gold') + ' btn--sm" type="button" data-action="equip-pet" data-id="' + esc(p.id) + '">' + icon(equipped ? 'check' : 'paw') + (equipped ? 'Desequipar' : 'Equipar') + '</button>' +
         '</div>';
