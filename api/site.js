@@ -650,7 +650,7 @@ async function storePrintImages(items) {
   if (!items || !items.length) return;
   await ensurePrintImagesTable();
   const rows = items.map(function (x) { return { id: x.id, image: x.thumb }; });
-  await sql`insert into print_images (id, image, updated_at) select t.id, t.image, now() from jsonb_to_recordset(${JSON.parse(JSON.stringify(rows))}::jsonb) as t(id text, image text) on conflict (id) do update set image = excluded.image, updated_at = now()`;
+  await sql`insert into print_images (id, image, updated_at) select t.id, t.image, now() from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as t(id text, image text) on conflict (id) do update set image = excluded.image, updated_at = now()`;
 }
 async function listPrintImageIds() {
   try {
