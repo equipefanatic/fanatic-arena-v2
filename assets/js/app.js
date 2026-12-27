@@ -4947,13 +4947,18 @@
   function autoCreditOwnPrints() {
     if (!isLoggedIn()) return false;
     var changed = false;
+    var selfCanon = D.canonicalNick(D.user.nick);
     (S.matchPrints || []).forEach(function (m) {
       if (m.status !== 'approved' || !Array.isArray(m.awards)) return;
       m.credited = m.credited || {};
-      if (m.credited[SELF_NICK]) return;
+      // Usa nick canônico para comparar (deeppfntc → DéeppFNTC, HiggsFANATIC → HiggSFANATIC, etc.)
+      var creditedKey = m.credited[selfCanon] || m.credited[SELF_NICK] || {};
+      if (creditedKey[selfCanon]) return;
       // Print já resgatado antes da premiação automática: não credita de novo.
-      if (m.owner === SELF_NICK && m.fgClaimed) { m.credited[SELF_NICK] = true; changed = true; return; }
-      var mine = m.awards.filter(function (a) { return a.nick === SELF_NICK; });
+      var ownerCanon = D.canonicalNick(m.owner || '');
+      if (ownerCanon === selfCanon && m.fgClaimed) { creditedKey[selfCanon] = true; changed = true; return; }
+      // Busca awards pelo nick canônico do dono
+      var mine = m.awards.filter(function (a) { return D.canonicalNick(a.nick) === selfCanon; });
       if (!mine.length) return;
       var fg = 0, spins = 0;
       mine.forEach(function (a) { fg += Number(a.fg) || 0; if (a.spinBonus) spins += 1; });
@@ -4963,7 +4968,9 @@
         addLedger('sistema', 'FG de partida aprovada (print)', fg, 'fg');
       }
       if (spins > 0) S.bonusSpins = (Number(S.bonusSpins) || 0) + spins;
-      m.credited[SELF_NICK] = true;
+      // Marca crédito usando o nick canônico
+      creditedKey[selfCanon] = true;
+      m.credited = Object.assign({}, m.credited, creditedKey);
       changed = true;
     });
     return changed;

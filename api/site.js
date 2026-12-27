@@ -548,6 +548,11 @@ function validAutoPrint(p, serverPrints) {
   const dup = serverPrints.some(function (q) {
     if (!q || q.id === p.id || q.status !== 'approved') return false;
     if (p.imageSig && q.imageSig === p.imageSig) return true;
+    // adicional: mesma owner + mesma assinatura de análise bloqueia duplicidade
+    if (p.analysis && q.analysis && p.analysis.fields.result === q.analysis.fields.result &&
+        p.analysis.fields.clanCrest === q.analysis.fields.clanCrest &&
+        p.analysis.fields.result === q.analysis.fields.result &&
+        normNick(p.owner) === normNick(q.owner)) return true;
     return !!(sig && q.analysis && q.analysis.signature === sig);
   });
   return !dup;
