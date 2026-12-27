@@ -4728,23 +4728,37 @@
   function apiApplyAccount(res, mode) {
     snapshotAccount();
     var nick = res && res.player ? res.player.nick : null;
-    if (!nick) { toast('Dados de login inválidos', 'Resposta do servidor incompleta.', 'gold'); closeModal(); return; }
+    if (!nick) { toast('Dados de login invalidos', 'Resposta do servidor incompleta.', 'gold'); closeModal(); return Promise.resolve(); }
     loadAccountData(nick);
+    function finishLogin() {
+      try { save(); } catch (eSave) {}
+      closeModal();
+      try { applyAdminData(); } catch (e) {}
+      var loginReconciled = { changed: false, count: 0 };
+      try { loginReconciled = reconcileAdminPrizes(); } catch (e) {}
+      try { if (loginReconciled.changed) { save(); saveSharedSite(); } } catch (e) {}
+      try { notifyReconciledPrizes(loginReconciled); } catch (e) {}
+      refresh();
+      try { resumePrintQueue(); } catch (e) {}
+      try { sendPresenceHeartbeat(); } catch (e) {}
+      try { refreshTeamPresence(); } catch (e) {}
+      toast('Bem-vindo!', 'Sessao iniciada como ' + nick + '. Seus dados foram carregados.', 'neon');
+      if (mode === 'register') { try { openOnboardingTour(); } catch (eTour) {} }
+    }
     return window.FANATIC_API.getState().then(function (out) {
       try {
         var data = out && out.data ? out.data : {};
         if (typeof data !== 'object' || Array.isArray(data)) data = {};
         ACCOUNT_FIELDS.forEach(function (f) {
-          try { if (data[f] !== undefined) S[f] = data[f]; } catch (e) { /* ignora atribuição problemática */ }
+          try { if (data[f] !== undefined) S[f] = data[f]; } catch (e) { /* ignora atribuicao problematica */ }
         });
         try { S.ownedItems = cleanOwnedItems(S.ownedItems); } catch (e) {}
         syncAccountMascot();
-        // --- CORREÇÃO reforçada: garante status correto ao fazer login ---
-        // Cria/atualiza a entrada do membro no admin data se ainda nao existir
+        // --- CORRECAO reforcada: garante status correto ao fazer login ---
         S.claimedAdminPrizes = Array.isArray(S.claimedAdminPrizes) ? S.claimedAdminPrizes.map(String) : [];
         S.adminData = normalizeAdminData(S.adminData);
         // Role no login: preserva a hierarquia (NUNCA rebaixar Master/Auxiliar
-        // para Membro — foi isso que escondia os painéis ADM/Auxiliar).
+        // para Membro - foi isso que escondia os paineis ADM/Auxiliar).
         var loginBaseRole = null;
         try {
           var lk = nickKeyOf(nick);
@@ -4753,7 +4767,7 @@
           })[0];
           if (lk === 'neghajufntc') loginBaseRole = 'Master';
           else if (brow && (brow.role === 'Master' || brow.role === 'Auxiliar')) loginBaseRole = brow.role;
-        } catch (eRole) { /* mantém o role atual */ }
+        } catch (eRole) { /* mantem o role atual */ }
         if (!S.adminData.members[nick]) {
           S.adminData.members[nick] = {
             status: 'Aprovada', role: loginBaseRole || 'Membro', lastLogin: Date.now()
@@ -4778,29 +4792,19 @@
         autoCreditOwnPrints();
         if (mode === 'register') adminLog('Nova conta criada e conectada: ' + nick + '.', 'GOLD', 'gold');
         else adminLog('Membro ' + nick + ' entrou no site.', 'INFO', 'neon');
-        save();
-        closeModal();
-        applyAdminData();
-        var loginReconciled = reconcileAdminPrizes();
-        if (loginReconciled.changed) { save(); saveSharedSite(); }
-        notifyReconciledPrizes(loginReconciled);
-        refresh();
-        resumePrintQueue();
-        sendPresenceHeartbeat();
-        refreshTeamPresence();
-        toast('Bem-vindo!', 'Sessão iniciada como ' + nick + '. Seus dados foram carregados.', 'neon');
-        if (mode === 'register') { try { openOnboardingTour(); } catch (eTour) {} }
-      } catch (eTop) { /* erro crítico no fluxo de login */ }
+      } catch (eTop) { console.warn('[login] erro pos-login:', eTop); }
+      finishLogin();
+    }).catch(function (err) {
+      // getState falhou, mas o login no servidor ja foi feito (sessao ok).
+      console.warn('[login] getState falhou:', err);
+      try {
+        S.adminData = normalizeAdminData(S.adminData);
+        if (!S.adminData.members[nick]) S.adminData.members[nick] = { status: 'Aprovada', role: 'Membro', lastLogin: Date.now() };
+        accountSavedHash = accountSnapshotHash();
+      } catch (e) {}
+      finishLogin();
     });
   }
-
-  /* ---------- Estado compartilhado do site ---------- */
-  var sharedVersion = null;
-  var sharedSavedHash = null;
-  var sharedSaveTimer = null;
-  var saveSharedWarned = false;
-  var reactionsVersion = null;
-
   function sharedSnapshot() {
     var o = {};
     SHARED_FIELDS.forEach(function (f) { o[f] = S[f]; });
