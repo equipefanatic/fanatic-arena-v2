@@ -700,6 +700,10 @@
       var ovm = (oldOv && newOv) ? Object.assign({}, oldOv, newOv) : (newOv || oldOv);
       if ((newOv && newOv._deleted) || (!newOv && oldOv && oldOv._deleted)) return null;
       var m = Object.assign({}, b, ovm || {}, { nick: effNick });
+      // Hierarquia do clã não rebaixa por override antigo: o login gravava 'Membro'
+      // em todos (Master/Auxiliar incluídos), o que escondia os painéis ADM/Auxiliar.
+      if (nickKeyOf(effNick) === 'neghajufntc' || b.role === 'Master') m.role = 'Master';
+      else if (b.role === 'Auxiliar' && m.role !== 'Master') m.role = 'Auxiliar';
       m.fg = Math.max(0, round2(m.fg));
       m.points = toInt(m.points, b.points, 0);
       m.wins = toInt(m.wins, b.wins, 0);
@@ -747,6 +751,7 @@
       }, ovm, { nick: canon });
       // Um status antigo gravado como "Sem conta" não vale se o nick tem conta.
       if (dm.status === 'Sem conta' && (alreadyHasAccount || hasSiteAccount)) dm.status = 'Aprovada';
+      if (nickKeyOf(canon) === 'neghajufntc') dm.role = 'Master';
       if (crestMember) dm._crestMember = true;
       dm.fg = 0; dm.bonusSpins = 0; dm.spinsTotal = 0; dm.results = 0;
       dm.points = toInt(dm.points, 0, 0);
@@ -1084,6 +1089,10 @@
       });
     }
     if (S.profile) D.user = Object.assign(D.user, S.profile);
+    // S.profile antigo não pode rebaixar o cargo resolvido pela linha de membro.
+    if (selfRow && selfRow.role === 'Master') { D.user.role = 'master'; D.user.plan = 'Master'; }
+    else if (selfRow && selfRow.role === 'Auxiliar' && D.user.role !== 'master') { D.user.role = 'auxiliar'; D.user.plan = 'Auxiliar'; }
+    if (nickKeyOf(SELF_NICK) === 'neghajufntc') { D.user.role = 'master'; D.user.plan = 'Master'; }
     D.user.photo = validPhoto(D.user.photo);
     var selfRankRow = D.ranking.filter(function (r) { return r.nick === SELF_NICK; })[0];
     D.user.rank = selfRankRow ? selfRankRow.rank : null;
@@ -1458,12 +1467,21 @@
   var MASTER_ROUTES = ['auxiliar', 'adm'];
 
   function isMaster() {
-    return getUser().role === 'master';
+    if (getUser().role === 'master') return true;
+    // Master do clã por nick (mesma regra do backend MASTER_NICK).
+    try { return !!(isLoggedIn() && nickKeyOf(SELF_NICK) === 'neghajufntc'); } catch (e) { return false; }
   }
 
   function canAccessAux() {
     var r = getUser().role;
-    return r === 'master' || r === 'auxiliar';
+    if (r === 'master' || r === 'auxiliar') return true;
+    if (isMaster()) return true;
+    // Cargo pela linha de membro (protege contra override/profile antigo rebaixado).
+    try {
+      var k = nickKeyOf(SELF_NICK);
+      var row = (D.members || []).filter(function (mm) { return mm && nickKeyOf(mm.nick) === k; })[0];
+      return !!(row && (row.role === 'Master' || row.role === 'Auxiliar'));
+    } catch (e) { return false; }
   }
 
   function currentRoute() {
@@ -4674,14 +4692,33 @@
         // Cria/atualiza a entrada do membro no admin data se ainda nao existir
         S.claimedAdminPrizes = Array.isArray(S.claimedAdminPrizes) ? S.claimedAdminPrizes.map(String) : [];
         S.adminData = normalizeAdminData(S.adminData);
+        // Role no login: preserva a hierarquia (NUNCA rebaixar Master/Auxiliar
+        // para Membro — foi isso que escondia os painéis ADM/Auxiliar).
+        var loginBaseRole = null;
+        try {
+          var lk = nickKeyOf(nick);
+          var brow = (BASE.members || []).filter(function (x) {
+            return nickKeyOf(x.nick) === lk || (D.canonicalNick && nickKeyOf(D.canonicalNick(x.nick)) === lk);
+          })[0];
+          if (lk === 'neghajufntc') loginBaseRole = 'Master';
+          else if (brow && (brow.role === 'Master' || brow.role === 'Auxiliar')) loginBaseRole = brow.role;
+        } catch (eRole) { /* mantém o role atual */ }
         if (!S.adminData.members[nick]) {
           S.adminData.members[nick] = {
-            status: 'Aprovada', role: 'Membro', lastLogin: Date.now()
+            status: 'Aprovada', role: loginBaseRole || 'Membro', lastLogin: Date.now()
           };
         } else {
-          // Já existe: garante que status/role estejam corretos
           try { S.adminData.members[nick].status = 'Aprovada'; } catch (e) {}
-          try { S.adminData.members[nick].role = 'Membro'; } catch (e) {}
+          try {
+            var curRole = S.adminData.members[nick].role;
+            if (loginBaseRole === 'Master') {
+              S.adminData.members[nick].role = 'Master';
+            } else if (loginBaseRole === 'Auxiliar' && curRole !== 'Master') {
+              S.adminData.members[nick].role = 'Auxiliar';
+            } else if (!curRole) {
+              S.adminData.members[nick].role = loginBaseRole || 'Membro';
+            }
+          } catch (e) {}
           try { S.adminData.members[nick].lastLogin = Date.now(); } catch (e) {}
         }
         // ---------------------------------------------------------
