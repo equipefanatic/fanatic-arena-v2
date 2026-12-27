@@ -197,3 +197,15 @@ table { border-collapse: collapse; border-spacing: 0; width: 100%; }
     transition-duration: .01ms !important;
   }
 }
+
+/* Versao discreta no rodape */
+.site-version {
+  padding: 10px 16px 18px;
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.4;
+  letter-spacing: .04em;
+  color: rgba(255,255,255,.28);
+  user-select: none;
+}
+.site-version span { opacity: .9; }

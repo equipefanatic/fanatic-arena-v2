@@ -9087,6 +9087,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
+  var SITE_BUILD = { version: '2.1', date: '27/12/2026 16:10' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {
@@ -9158,6 +9159,7 @@ function openPrintImageModal(id) {
      INICIALIZAÇÃO
      ========================================================================== */
   function init() {
+    var sv = document.getElementById('siteVersion'); if (sv) sv.innerHTML = '<span>Versão atualizada ' + SITE_BUILD.version + ' • ' + SITE_BUILD.date + ' • sincronizado</span>';
     var menuBtn = document.getElementById('menuBtn');
     menuBtn.innerHTML = icon('menu');
     menuBtn.addEventListener('click', function () {
