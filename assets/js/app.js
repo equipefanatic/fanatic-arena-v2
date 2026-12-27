@@ -1410,19 +1410,25 @@
     // Espelha o saldo da conta logada no registro compartilhado do membro,
     // para o ranking público mostrar o valor real mesmo sem sessão.
     try {
+      if (typeof S !== 'object' || S === null) return;
       if (isLoggedIn() && S.adminData && S.adminData.members) {
         // Busca o membro pelo nick canônico (deeppfntc → DéeppFNTC, HiggsFANATIC → HiggSFANATIC, etc.)
-        var selfKey = Object.keys(S.adminData.members).find(function (k) { return D.canonicalNick(k) === SELF_NICK; }) || SELF_NICK;
-        var selfOv = S.adminData.members[selfKey] || {};
-        if (Number(selfOv.fg) !== Number(S.fg)) {
-          selfOv.fg = round2(S.fg);
-          S.adminData.members[selfKey] = selfOv;
-        }
+        try {
+          var selfKey = Object.keys(S.adminData.members).find(function (k) { return D && D.canonicalNick && D.canonicalNick(k) === SELF_NICK; }) || SELF_NICK;
+          var selfOv = S.adminData.members[selfKey] || {};
+          if (Number(selfOv.fg) !== Number(S.fg)) {
+            selfOv.fg = round2(S.fg);
+            S.adminData.members[selfKey] = selfOv;
+          }
+        } catch (e) { /* ignora fallback */ }
       }
     } catch (eMirror) { /* segue */ }
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(S));
-      save.warned = false;
+      // Proteção Safari/iOS: tenta stringificar apenas se S for um objeto simples válido
+      if (typeof S === 'object' && S !== null) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(S));
+        save.warned = false;
+      }
     } catch (err) {
       // Cota cheia / modo privado: avisa uma única vez em vez de falhar em silêncio.
       if (!save.warned) {
@@ -4554,21 +4560,25 @@
 
   function loadAccountData(nick) {
     var key = accountKey(nick);
+    // Garante que S seja um objeto válido antes de prosseguir (proteção Safari/iOS)
+    if (typeof S !== 'object' || S === null) { S = freshAccountData(nick); }
     S.profiles = S.profiles || {};
     var snap = S.profiles[key] || freshAccountData(nick);
     ACCOUNT_FIELDS.forEach(function (f) {
-      if (snap[f] === undefined) {
-        if (f === 'claimedAdminPrizes' || f === 'myPrizes') S[f] = [];
-        return;
-      }
-      if (f === 'adminData' && !snap[f]) return; // mantém a configuração atual se não houver uma salva
-      S[f] = snap[f];
+      try {
+        if (snap[f] === undefined) {
+          if (f === 'claimedAdminPrizes' || f === 'myPrizes') S[f] = [];
+          return;
+        }
+        if (f === 'adminData' && !snap[f]) return; // mantém a configuração atual se não houver uma salva
+        S[f] = snap[f];
+      } catch (e) { /* ignora atribuição problemática */ }
     });
-    S.ownedItems = cleanOwnedItems(S.ownedItems);
-    S.onboarding = (snap && snap.onboarding) || { tourSeen: false, dismissed: false };
-    S.missions = (snap && snap.missions) || {};
+    try { S.ownedItems = cleanOwnedItems(S.ownedItems); } catch (e) {}
+    try { S.onboarding = (snap && snap.onboarding) || { tourSeen: false, dismissed: false }; } catch (e) {}
+    try { S.missions = (snap && snap.missions) || {}; } catch (e) {}
     SELF_NICK = nick;
-    S.session = { nick: nick, at: Date.now() };
+    try { S.session = { nick: nick, at: Date.now() }; } catch (e) {}
   }
 
   /* ---------- Integração com o backend (opcional) ----------
@@ -4647,45 +4657,51 @@
 
   function apiApplyAccount(res, mode) {
     snapshotAccount();
-    var nick = res.player.nick;
+    var nick = res && res.player ? res.player.nick : null;
+    if (!nick) { toast('Dados de login inválidos', 'Resposta do servidor incompleta.', 'gold'); closeModal(); return; }
     loadAccountData(nick);
     return window.FANATIC_API.getState().then(function (out) {
-      var data = out.data || {};
-      ACCOUNT_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
-      S.ownedItems = cleanOwnedItems(S.ownedItems);
-      syncAccountMascot();
-      // --- CORREÇÃO reforçada: garante status correto ao fazer login ---
-      // Cria/atualiza a entrada do membro no admin data se ainda nao existir
-      S.claimedAdminPrizes = Array.isArray(S.claimedAdminPrizes) ? S.claimedAdminPrizes.map(String) : [];
-      S.adminData = normalizeAdminData(S.adminData);
-      if (!S.adminData.members[nick]) {
-        S.adminData.members[nick] = {
-          status: 'Aprovada', role: 'Membro', lastLogin: Date.now()
-        };
-      } else {
-        // Já existe: garante que status/role estejam corretos
-        S.adminData.members[nick].status = 'Aprovada';
-        S.adminData.members[nick].role = 'Membro';
-        S.adminData.members[nick].lastLogin = Date.now();
-      }
-      // ---------------------------------------------------------
-      accountSavedHash = accountSnapshotHash();
-      if (out.updatedAt) accountVersion = out.updatedAt;
-      autoCreditOwnPrints();
-      if (mode === 'register') adminLog('Nova conta criada e conectada: ' + nick + '.', 'GOLD', 'gold');
-      else adminLog('Membro ' + nick + ' entrou no site.', 'INFO', 'neon');
-      save();
-      closeModal();
-      applyAdminData();
-      var loginReconciled = reconcileAdminPrizes();
-      if (loginReconciled.changed) { save(); saveSharedSite(); }
-      notifyReconciledPrizes(loginReconciled);
-      refresh();
-      resumePrintQueue();
-      sendPresenceHeartbeat();
-      refreshTeamPresence();
-      toast('Bem-vindo!', 'Sessão iniciada como ' + nick + '. Seus dados foram carregados.', 'neon');
-      if (mode === 'register') { try { openOnboardingTour(); } catch (eTour) {} }
+      try {
+        var data = out && out.data ? out.data : {};
+        if (typeof data !== 'object' || Array.isArray(data)) data = {};
+        ACCOUNT_FIELDS.forEach(function (f) {
+          try { if (data[f] !== undefined) S[f] = data[f]; } catch (e) { /* ignora atribuição problemática */ }
+        });
+        try { S.ownedItems = cleanOwnedItems(S.ownedItems); } catch (e) {}
+        syncAccountMascot();
+        // --- CORREÇÃO reforçada: garante status correto ao fazer login ---
+        // Cria/atualiza a entrada do membro no admin data se ainda nao existir
+        S.claimedAdminPrizes = Array.isArray(S.claimedAdminPrizes) ? S.claimedAdminPrizes.map(String) : [];
+        S.adminData = normalizeAdminData(S.adminData);
+        if (!S.adminData.members[nick]) {
+          S.adminData.members[nick] = {
+            status: 'Aprovada', role: 'Membro', lastLogin: Date.now()
+          };
+        } else {
+          // Já existe: garante que status/role estejam corretos
+          try { S.adminData.members[nick].status = 'Aprovada'; } catch (e) {}
+          try { S.adminData.members[nick].role = 'Membro'; } catch (e) {}
+          try { S.adminData.members[nick].lastLogin = Date.now(); } catch (e) {}
+        }
+        // ---------------------------------------------------------
+        accountSavedHash = accountSnapshotHash();
+        if (out && out.updatedAt) accountVersion = out.updatedAt;
+        autoCreditOwnPrints();
+        if (mode === 'register') adminLog('Nova conta criada e conectada: ' + nick + '.', 'GOLD', 'gold');
+        else adminLog('Membro ' + nick + ' entrou no site.', 'INFO', 'neon');
+        save();
+        closeModal();
+        applyAdminData();
+        var loginReconciled = reconcileAdminPrizes();
+        if (loginReconciled.changed) { save(); saveSharedSite(); }
+        notifyReconciledPrizes(loginReconciled);
+        refresh();
+        resumePrintQueue();
+        sendPresenceHeartbeat();
+        refreshTeamPresence();
+        toast('Bem-vindo!', 'Sessão iniciada como ' + nick + '. Seus dados foram carregados.', 'neon');
+        if (mode === 'register') { try { openOnboardingTour(); } catch (eTour) {} }
+      } catch (eTop) { /* erro crítico no fluxo de login */ }
     });
   }
 
