@@ -25,6 +25,25 @@ function canonicalDisplayNick(v) {
   return CANONICAL_NICK_ALIASES[normNick(s)] || s;
 }
 
+/* Auxiliares do clã: podem conferir/aprovar prints pendentes no painel deles
+   (nunca desfazer aprovação nem excluir). Vale pelo cargo na conta, pelo nick
+   conhecido da equipe ou pelo cargo gravado no estado compartilhado. */
+const AUX_NICKS = ['DéeppFNTC', 'GrowllarFNTC', 'KevinFANATIC', 'OrDepFNTC', 'OrDepFANATIC', 'RockLeeFANATIC'];
+function isAuxStaff(acc, siteData) {
+  if (!acc) return false;
+  const role = String(acc.role || '').toLowerCase();
+  if (role === 'auxiliar' || role === 'master') return true;
+  const key = normNick(canonicalDisplayNick(acc.nick));
+  if (!key) return false;
+  if (AUX_NICKS.some(function (n) { return normNick(canonicalDisplayNick(n)) === key; })) return true;
+  const members = siteData && siteData.adminData && siteData.adminData.members;
+  if (members && typeof members === 'object' && !Array.isArray(members)) {
+    const hit = Object.keys(members).filter(function (k) { return normNick(canonicalDisplayNick(k)) === key; })[0];
+    if (hit && String(members[hit].role || '').toLowerCase() === 'auxiliar') return true;
+  }
+  return false;
+}
+
 /* ---------- Renomear membro (nick + ID/login + referências) ---------- */
 function cleanNewNick(v) {
   const s = String(v == null ? '' : v).trim();
@@ -567,6 +586,62 @@ function validAutoPrint(p, serverPrints) {
     return !!(sig && q.analysis && q.analysis.signature === sig);
   });
   return !dup;
+}
+
+/* Decisão do auxiliar sobre print PENDENTE (conferência/reanálise), já validada:
+   - reanálise: atualiza só a leitura, continua pendente e sem prêmios;
+   - recusa: motivo registrado, sem prêmios;
+   - aprovação: mesmas travas da auto-aprovação (sem duplicidade) e prêmios
+     somente dos jogadores marcados na análise. Retorna null para ignorar. */
+function auxPrintDecision(serverPrint, incoming, serverPrints) {
+  if (!serverPrint || serverPrint.status !== 'pending') return null;
+  if (!incoming || typeof incoming !== 'object' || String(incoming.id || '') !== String(serverPrint.id || '')) return null;
+
+  if (incoming.status === 'pending') {
+    const an = incoming.analysis;
+    if (!an || typeof an !== 'object' || !Array.isArray(an.players)) return null;
+    const out = Object.assign({}, serverPrint, { status: 'pending' });
+    out.analysis = an;
+    if (incoming.serverSig) out.serverSig = String(incoming.serverSig).slice(0, 120);
+    out.statusNote = String(incoming.statusNote || 'Reanálise concluída • confira').slice(0, 160);
+    if (incoming.stage) out.stage = String(incoming.stage).slice(0, 80);
+    delete out.awards; delete out.review; delete out.spinsOwed;
+    out.fgAmount = 0; out.fgClaimed = false; out.fgCredited = false;
+    return out;
+  }
+
+  if (incoming.status === 'rejected') {
+    const out = Object.assign({}, serverPrint, {
+      status: 'rejected',
+      rejectNote: String(incoming.rejectNote || 'Recusada pelo Auxiliar').slice(0, 160),
+      statusNote: 'Recusada pelo Auxiliar',
+      reviewedAt: Date.now(),
+      review: { by: 'Auxiliar', at: Date.now() }
+    });
+    delete out.awards; delete out.spinsOwed;
+    out.fgAmount = 0; out.fgClaimed = false; out.fgCredited = false;
+    return out;
+  }
+
+  if (incoming.status !== 'approved') return null;
+  const f = incoming.analysis && incoming.analysis.fields;
+  if (!f || (f.result !== 'win' && f.result !== 'loss')) return null;
+  if (!validAutoPrint(incoming, serverPrints)) return null;
+  const matchedKeys = {};
+  ((incoming.analysis && incoming.analysis.players) || []).forEach(function (p) {
+    if (p && p.matchedNick) matchedKeys[normNick(canonicalDisplayNick(p.matchedNick))] = true;
+  });
+  const awards = Array.isArray(incoming.awards) ? incoming.awards : [];
+  if (!awards.length || !awards.every(function (a) { return matchedKeys[normNick(canonicalDisplayNick(a && a.nick))] === true; })) return null;
+  const out = Object.assign({}, incoming, {
+    status: 'approved',
+    approvedAt: Date.now(),
+    statusNote: 'Aprovada pelo Auxiliar',
+    review: { by: 'Auxiliar', at: Date.now() }
+  });
+  out.fgAmount = Math.round(awards.reduce(function (s, a) { return s + (Number(a.fg) || 0); }, 0) * 100) / 100;
+  out.fgClaimed = false; out.fgCredited = false; out.fgClaimedAt = null;
+  return out;
 }
 
 /* Crédito de premiação: cada membro só marca o próprio nick como creditado. */
@@ -1129,6 +1204,42 @@ module.exports = async function handler(req, res) {
         return q;
       });
       next.matchPrints = mergeMemberPrints(baseList, incomingPrints, acc.nick, autoIds);
+      // Auxiliar confere prints pendentes (conferência/reanálise de terceiros):
+      // a decisão só vale validada aqui e com a base na mesma versão.
+      if (isAuxStaff(acc, currentNow)) {
+        const incomingById = {};
+        incomingPrints.forEach(function (p) { if (p && p.id && !incomingById[p.id]) incomingById[p.id] = p; });
+        const decidedApproved = [];
+        const decisions = {};
+        let hasDecision = false;
+        (Array.isArray(next.matchPrints) ? next.matchPrints : []).forEach(function (q) {
+          if (!q || q.status !== 'pending') return;
+          const dec = auxPrintDecision(q, incomingById[q.id], serverPrints.concat(decidedApproved));
+          if (dec) {
+            decisions[q.id] = dec;
+            hasDecision = true;
+            if (dec.status === 'approved') decidedApproved.push(dec);
+          }
+        });
+        if (hasDecision) {
+          const sameVersion = !!(rowNow && body.baseVersion && new Date(body.baseVersion).getTime() === new Date(rowNow.updated_at).getTime());
+          if (!sameVersion) return fail(res, 409, 'Dados desatualizados: atualize a página');
+          next.matchPrints = next.matchPrints.map(function (q) { return (q && decisions[q.id]) || q; });
+          if (decidedApproved.length) {
+            const nicks = {};
+            decidedApproved.forEach(function (p) { (p.awards || []).forEach(function (a) { nicks[a.nick] = true; }); });
+            const incomingAdm = (data.adminData && data.adminData.members) || {};
+            const adm = Object.assign({}, currentNow.adminData || {});
+            const members = Object.assign({}, adm.members || {});
+            Object.keys(nicks).forEach(function (n) {
+              if (incomingAdm[n] && typeof incomingAdm[n] === 'object') members[n] = incomingAdm[n];
+            });
+            adm.members = members;
+            next.adminData = adm;
+          }
+          autoBase = rowNow;
+        }
+      }
       // Reações do histórico: membro só grava as próprias curtidas; preserva as dos outros.
       next.reactions = mergeReactions(current.reactions, data.reactions, me);
       // Mascote equipado: membro só altera o próprio nick; preserva os dos outros.

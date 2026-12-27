@@ -3630,6 +3630,7 @@
   function openPrintReviewModal(id) {
     var m = findPrint(id);
     if (!m) return;
+    if (!isMaster() && !canAccessAux()) { toast('Acesso restrito', 'Somente Master e Auxiliares conferem prints.', 'gold'); return; }
     var a = m.analysis || {};
     var f = a.fields || {};
     var pending = m.status === 'pending';
@@ -3699,6 +3700,7 @@
   function submitPrintReview(form) {
     var m = findPrint(form.dataset.id);
     if (!m || m.status !== 'pending') return;
+    if (!isMaster() && !canAccessAux()) { toast('Acesso restrito', 'Somente Master e Auxiliares conferem prints.', 'gold'); return; }
     var fd = new FormData(form);
     var map = String(fd.get('map') || '').trim() || null;
     var result = String(fd.get('result') || '');
@@ -3755,7 +3757,7 @@
     m.analysis.players = players;
     m.status = 'approved';
     m.statusNote = 'Aprovada pelo ADM';
-    m.review = { by: 'Master', at: Date.now() };
+    m.review = { by: isMaster() ? 'Master' : 'Auxiliar', at: Date.now() };
     applyPrintAwards(m);
     adminLog('Partida ' + String(m.id).toUpperCase() + ' enviada por ' + (m.owner || SELF_NICK) + ' aprovada pelo ADM. Pontos: ' + (printAwardsLogText(m) || 'sem jogadores') + (m.fgAmount > 0 ? ' • FG liberado: ' + fmt(m.fgAmount) : '') + '.', 'GOLD', 'gold');
     save();
@@ -3768,6 +3770,7 @@
   function askRejectPrint(id) {
     var m = findPrint(id);
     if (!m) return;
+    if (!isMaster() && !canAccessAux()) { toast('Acesso restrito', 'Somente Master e Auxiliares conferem prints.', 'gold'); return; }
     openModal({
       title: 'Recusar print',
       eyebrow: 'Painel ADM • ' + esc(String(m.id).toUpperCase()),
@@ -3784,12 +3787,13 @@
   function submitRejectPrint(form) {
     var m = findPrint(form.dataset.id);
     if (!m) return;
+    if (!isMaster() && !canAccessAux()) { toast('Acesso restrito', 'Somente Master e Auxiliares conferem prints.', 'gold'); return; }
     var reason = String(new FormData(form).get('reason') || '').trim().slice(0, 160);
     m.status = 'rejected';
     m.rejectNote = reason || 'Recusada pelo ADM';
     m.statusNote = 'Recusada pelo ADM';
     m.reviewedAt = Date.now();
-    m.review = { by: 'Master', at: Date.now() };
+    m.review = { by: isMaster() ? 'Master' : 'Auxiliar', at: Date.now() };
     adminLog('Partida ' + String(m.id).toUpperCase() + ' enviada por ' + (m.owner || SELF_NICK) + ' recusada pelo ADM: ' + (m.rejectNote || 'não aceita') + '.', 'WARN', 'gold');
     save();
     closeModal();
@@ -3853,6 +3857,7 @@
   function approvePrintQuick(id) {
     var m = findPrint(id);
     if (!m || m.status !== 'pending') return;
+    if (!isMaster() && !canAccessAux()) { toast('Acesso restrito', 'Somente Master e Auxiliares conferem prints.', 'gold'); return; }
     var matched = ((m.analysis && m.analysis.players) || []).filter(function (p) { return p.matchedNick; }).length;
     if (!matched) {
       openPrintReviewModal(id);
@@ -3861,13 +3866,59 @@
     }
     m.status = 'approved';
     m.statusNote = 'Aprovada pelo ADM';
-    m.review = { by: 'Master', at: Date.now() };
+    m.review = { by: isMaster() ? 'Master' : 'Auxiliar', at: Date.now() };
     applyPrintAwards(m);
     adminLog('Partida ' + String(m.id).toUpperCase() + ' enviada por ' + (m.owner || SELF_NICK) + ' aprovada pelo ADM. Pontos: ' + (printAwardsLogText(m) || 'sem jogadores') + (m.fgAmount > 0 ? ' • FG liberado: ' + fmt(m.fgAmount) : '') + '.', 'GOLD', 'gold');
     save();
     applyAdminData();
     refresh();
     toast('Partida aprovada!', matched + ' jogador(es) pontuaram' + (m.fgAmount > 0 ? ' • +' + fmt(m.fgAmount) + ' FG liberados' : '') + '.', 'gold');
+  }
+
+  /* Reanálise no servidor de print pendente (leitura interrompida/sem jogadores):
+     relê a imagem salva, grava a nova análise e abre a conferência. */
+  function reanalyzePrint(id) {
+    var m = findPrint(id);
+    if (!m || m.status !== 'pending') return;
+    if (!isMaster() && !canAccessAux()) { toast('Acesso restrito', 'Somente Master e Auxiliares conferem prints.', 'gold'); return; }
+    if (!apiEnabled() || !window.FANATIC_API || !window.FANATIC_API.analyzePrint) {
+      toast('Reanálise indisponível', 'A leitura no servidor exige o site publicado com a API ligada.', 'gold');
+      return;
+    }
+    toast('Reanalisando print...', 'Lendo o placar no servidor.', 'muted');
+    function got(image) {
+      if (!image) {
+        toast('Sem imagem salva', 'Este print não tem imagem no servidor. Peça para o membro reenviar.', 'gold');
+        return;
+      }
+      window.FANATIC_API.analyzePrint(image, clanMemberNicks()).then(function (r) {
+        if (r && r.duplicate) {
+          toast('Imagem duplicada', 'Esta imagem já foi analisada/enviada antes. Confira a duplicidade antes de aprovar.', 'gold');
+          return;
+        }
+        if (!r || !r.fields) throw new Error('Resposta vazia da leitura');
+        var cur = findPrint(id);
+        if (!cur || cur.status !== 'pending') return;
+        var analysis = buildServerAnalysis(r.fields);
+        cur.analysis = analysis;
+        if (r.sig) cur.serverSig = r.sig;
+        cur.statusNote = 'Reanálise concluída • confira antes de aprovar';
+        cur.stage = 'Em conferência';
+        save();
+        applyAdminData();
+        refresh();
+        toast('Reanálise concluída', (analysis.players || []).length + ' jogador(es) FANATIC reconhecido(s). Confira a imagem antes de aprovar.', 'neon');
+        openPrintReviewModal(id);
+      }).catch(function (err) {
+        toast('Falha na reanálise', (err && err.message) || 'Tente conferir manualmente.', 'gold');
+      });
+    }
+    var direct = m.thumb || m.preview || m.image || '';
+    if (direct) { got(direct); return; }
+    fetch('/api/site?printImage=' + encodeURIComponent(id), { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { got(j && j.image ? j.image : ''); })
+      .catch(function () { got(''); });
   }
 
   function resetLearning() {
@@ -8386,11 +8437,18 @@ function openPrintImageModal(id) {
      DESPACHO DE AÇÕES
      ========================================================================== */
   /* Ações exclusivas do painel ADM: exigem sessão + cargo Master. */
-  var ADMIN_ONLY = /^(adm-|view-user|edit-member|add-fg|add-spins|edit-product|toggle-product|delete-product|restore-removed|add-product|edit-draw|add-draw|run-draw|delete-draw|edit-tier|toggle-tier|delete-tier|add-tier|edit-premium|toggle-premium|delete-premium|add-premium|edit-achievement|toggle-achievement|delete-achievement|add-achievement|rename-player|delete-order|bingo-open|bingo-start|bingo-stop|bingo-cancel|bingo-mode|bingo-next-ball|delete-bingo-history|clear-bingo-history|auto-check-bingo)/;
+  var ADMIN_ONLY = /^(adm-|view-user|edit-member|add-fg|add-spins|edit-product|toggle-product|delete-product|restore-removed|add-product|edit-draw|add-draw|run-draw|delete-draw|edit-tier|toggle-tier|delete-tier|add-tier|edit-premium|toggle-premium|delete-premium|add-premium|edit-achievement|toggle-achievement|delete-achievement|add-achievement|rename-player|delete-order|bingo-open|bingo-start|bingo-stop|bingo-cancel|bingo-mode|bingo-next-ball|delete-bingo-history|clear-bingo-history|auto-check-bingo|revoke-print|delete-print)/;
 
   function handleAction(action, el, event) {
     if (ADMIN_ONLY.test(action) && (!isMaster() || !isLoggedIn())) {
       toast('Acesso restrito', 'Entre com uma conta Master para usar o painel de administração.', 'gold');
+      return;
+    }
+    /* Conferência de prints pendentes: Master e Auxiliar (no painel deles). */
+    var PRINT_REVIEW_ACTIONS = /^(review-print|approve-print|reject-print|reanalyze-print|add-print-player)$/;
+    if (PRINT_REVIEW_ACTIONS.test(action) && (!isLoggedIn() || !(isMaster() || canAccessAux()))) {
+      if (!isLoggedIn()) requireLogin('conferir prints');
+      else toast('Acesso restrito', 'Somente Master e Auxiliares conferem prints.', 'gold');
       return;
     }
     switch (action) {
@@ -8575,6 +8633,7 @@ function openPrintImageModal(id) {
         return;
       case 'open-print-upload': openPrintUploadModal(); return;
       case 'review-print': openPrintReviewModal(el.dataset.id); return;
+      case 'reanalyze-print': reanalyzePrint(el.dataset.id); return;
       case 'delete-print': deletePrintRecord(el.dataset.id); return;
       case 'delete-order': deleteStoreOrder(el.dataset.id); return;
       case 'adm-print-page':

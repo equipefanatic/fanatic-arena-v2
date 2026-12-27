@@ -988,15 +988,17 @@
       end = U.badge('Prazo de resgate encerrado', 'muted', 'clock');
     }
     if (withReview) {
+      var auxMode = !!(opts && opts.aux);
       end = '<div class="adm-actions">' +
         '<button class="btn btn--secondary btn--sm" type="button" data-action="review-print" data-id="' + esc(m.id) + '">' + icon('eye') + (m.status === 'pending' ? 'Conferir' : 'Abrir') + '</button>' +
         (m.status === 'pending'
           ? '<button class="btn btn--primary btn--sm" type="button" data-action="approve-print" data-id="' + esc(m.id) + '">' + icon('check-circle') + 'Aprovar</button>' +
+            '<button class="btn btn--ghost btn--sm" type="button" data-action="reanalyze-print" data-id="' + esc(m.id) + '" title="Ler o print de novo no servidor e conferir em seguida">' + icon('scan') + 'Reanalisar</button>' +
             '<button class="btn btn--ghost btn--sm" type="button" data-action="reject-print" data-id="' + esc(m.id) + '">' + icon('x-circle') + 'Recusar</button>'
-          : (m.status === 'approved'
+          : (m.status === 'approved' && !auxMode
               ? '<button class="btn btn--ghost btn--sm" type="button" data-action="revoke-print" data-id="' + esc(m.id) + '">' + icon('rotate-ccw') + 'Desfazer</button>'
               : '')) +
-        '<button class="btn btn--ghost btn--sm" type="button" data-action="delete-print" data-id="' + esc(m.id) + '" title="Excluir este envio">' + icon('trash') + 'Excluir</button>' +
+        (auxMode ? '' : '<button class="btn btn--ghost btn--sm" type="button" data-action="delete-print" data-id="' + esc(m.id) + '" title="Excluir este envio">' + icon('trash') + 'Excluir</button>') +
       '</div>';
     }
 
@@ -1048,7 +1050,7 @@
     return '<div class="print-row">' +
       '<span class="print-row__thumb">' + ((m.thumb || m.hasThumb) ? (m.thumb ? '<img src="' + m.thumb + '" alt="Miniatura do print enviado" loading="lazy" decoding="async">' : '<img src="" alt="Miniatura do print enviado" data-print-thumb="' + esc(m.id) + '" loading="lazy" decoding="async">') : icon('image')) + '</span>' +
       '<div class="print-row__body">' +
-        '<div class="print-row__title"><span>' + title + '</span>' + matchStatusBadge(m.status) + (a.confidence != null && m.status !== 'processing' ? U.badge('Leitura ' + a.confidence + '%', a.confidence >= 70 ? 'online' : 'muted', 'scan') : '') + (m.review && m.review.by ? U.badge('Conferida pelo ADM', 'gold', 'shield-check') : '') + '</div>' +
+        '<div class="print-row__title"><span>' + title + '</span>' + matchStatusBadge(m.status) + (a.confidence != null && m.status !== 'processing' ? U.badge('Leitura ' + a.confidence + '%', a.confidence >= 70 ? 'online' : 'muted', 'scan') : '') + (m.review && m.review.by ? U.badge(m.review.by === 'Auxiliar' ? 'Conferida pelo Auxiliar' : 'Conferida pelo ADM', 'gold', 'shield-check') : '') + '</div>' +
         '<div class="print-row__sub">' + sub.join(' • ') + '</div>' +
         (m.status === 'rejected' && m.rejectNote ? '<div class="print-row__desc">Motivo: ' + esc(m.rejectNote) + '</div>' : '') +
         (m.status === 'approved' && m.awards && m.awards.length ? '<div class="print-row__desc">' + m.awards.length + ' jogador' + (m.awards.length > 1 ? 'es' : '') + ' FANATIC pontuado' + (m.awards.length > 1 ? 's' : '') + ' nesta partida.</div>' : '') +
@@ -2209,7 +2211,17 @@
         : '<div class="empty">' + icon('wallet') + '<strong>Nenhum saldo para mostrar</strong><span>Os membros recrutados aparecem aqui com o saldo de cada um.</span></div>') +
     '</article>';
 
-    return head + stats + '<div class="grid grid--2">' + membersCard + grantsCard + '</div>' + '<div class="grid grid--2">' + rules + balancesCard + '</div>';
+    var pendingPrints = (S.matchPrints || []).filter(function (m) { return m && m.status === 'pending'; })
+      .slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+    var printsCard = '<article class="card anim-in" style="--i:2">' +
+      cardHead('Prints pendentes (conferência)', 'scan', { right: U.badge(pendingPrints.length + ' pendente' + (pendingPrints.length === 1 ? '' : 's'), pendingPrints.length ? 'live' : 'muted', 'clock') }) +
+      (pendingPrints.length
+        ? '<div class="print-list">' + pendingPrints.map(function (m) { return printRowHtml(m, true, { aux: true }); }).join('') + '</div>'
+        : '<div class="empty">' + icon('check-circle') + '<strong>Nenhum print pendente</strong><span>Prints que a leitura automática não aprova aparecem aqui para conferência.</span></div>') +
+      '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Você pode <strong>reanalisar</strong> (quando a leitura não salvou os jogadores), <strong>conferir a imagem</strong> e <strong>aprovar ou recusar</strong>. Pontos e FG só vão para quem está no placar com brasão FANATIC, igual ao Painel ADM. Desfazer aprovação e excluir prints continuam só com o Master.</span></div>' +
+    '</article>';
+
+    return head + stats + printsCard + '<div class="grid grid--2">' + membersCard + grantsCard + '</div>' + '<div class="grid grid--2">' + rules + balancesCard + '</div>';
   }
 
   /* ==========================================================================
