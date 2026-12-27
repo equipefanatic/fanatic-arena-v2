@@ -3106,7 +3106,7 @@
 
   function startPrintAnalysis(id, apiImage) {
     var rec = findPrint(id);
-    if (!rec) return;
+    if (!rec) { try { releasePrintQueue(); } catch (e) {} return; }
     var stages = ['Preparando imagem', 'Localizando o placar', 'Lendo nicks FANATIC', 'Cruzando brasões e TAGs', 'Extraindo estatísticas', 'Validando duplicidade'];
     var serverDone = !apiImage;
     var serverResult = null;
@@ -3450,13 +3450,19 @@
   }
 
   function pumpPrintQueue() {
-    if (printQueueBusy || !printQueue.length) return;
+    if (printQueueBusy) {
+      // destrava fila presa (ex.: análise travada) para não exigir refresh
+      var cur = printCurrentId ? findPrint(printCurrentId) : null;
+      if (!cur || cur.status !== 'processing') { printQueueBusy = false; printCurrentId = null; }
+      else return;
+    }
+    if (!printQueue.length) return;
     printQueueBusy = true;
     var job = printQueue.shift();
     printCurrentId = job.id;
     // O card lateral acompanha o print que está sendo analisado.
     try { renderRight(); } catch (eCard) { }
-    startPrintAnalysis(job.id, job.image);
+    try { startPrintAnalysis(job.id, job.image); } catch (e) { console.warn('[printQueue] start falhou', e); try { releasePrintQueue(); } catch (e2) {} }
   }
 
   function releasePrintQueue() {
