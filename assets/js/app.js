@@ -1053,6 +1053,7 @@
     // Apelidos/renomeações do catálogo de jogadores feitas pelo ADM.
     D.playerOverrides = A.playerNicks || {};
     D.playerExtras = S.newPlayers || [];
+    D.learning = S.learning && typeof S.learning === 'object' ? S.learning : { nickAliases: {} };
     S.mascots = cleanMascotsLocal(S.mascots);
     syncOwnMascot(false);
     D.mascots = S.mascots;
@@ -4976,6 +4977,144 @@
     return changed;
   }
 
+  /* ---------- Membro altera próprio nick/ID ---------- */
+  function renameSelfNick(newNick) {
+    if (!isLoggedIn()) return Promise.reject(new Error('Entre no site para alterar o nick'));
+    return fetch('/api/site', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'rename-self', newNick: newNick })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (!r.ok || !data.ok) throw new Error(data.error || 'Não foi possível alterar o nick');
+        return data;
+      });
+    });
+  }
+
+  function openChangeNickModal() {
+    var current = (S.session && S.session.nick) || (D.user && D.user.nick) || '';
+    openModal({
+      title: 'Alterar nick/ID',
+      eyebrow: 'Área do Membro',
+      icon: 'user',
+      body:
+        '<form id="changeNickForm" data-admin-form="selfnick" novalidate>' +
+          '<div class="form-grid">' +
+            adminField('Nick/ID atual', '<input class="input" type="text" value="' + esc(current) + '" disabled>', { full: true }) +
+            adminField('Novo nick/ID', '<input class="input" id="cnNick" name="newNick" type="text" minlength="2" maxlength="32" required autocomplete="off" placeholder="Use de 2 a 32 caracteres">', { full: true, id: 'cnNick' }) +
+          '</div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>O novo nick vale para login, perfil, ranking, prints e histórico. O nick antigo fica reservado como alias e não pode ser usado por outra conta.</span></div>' +
+          adminFormFoot('Alterar nick', 'check') +
+        '</form>'
+    });
+  }
+
+  function submitChangeNick(form) {
+    if (form.dataset.busy === '1') return;
+    var fd = new FormData(form);
+    var typed = validNewNickInput(fd.get('newNick'));
+    if (!typed) {
+      toast('Nick inválido', 'Use de 2 a 32 caracteres, sem ";" ou caracteres de controle.', 'gold');
+      return;
+    }
+    var newNick = D.canonicalNick(typed) || typed;
+    var current = (S.session && S.session.nick) || (D.user && D.user.nick) || '';
+    if (nickKeyOf(newNick) === nickKeyOf(current) && newNick === current) {
+      toast('Nick igual ao atual', 'Digite um nick diferente do atual.', 'gold');
+      return;
+    }
+    form.dataset.busy = '1';
+    renameSelfNick(newNick).then(function (data) {
+      form.dataset.busy = '';
+      var oldNick = current || (D.user && D.user.nick) || '';
+      var applied = D.canonicalNick(data.newNick || newNick) || newNick;
+      applyLocalNickRename(oldNick, applied);
+      syncSessionAfterServerRename(oldNick, applied);
+      if (S.session) S.session.nick = applied;
+      SELF_NICK = applied;
+      S.savedLoginId = applied;
+      try {
+        D.user.nick = applied;
+        D.user.initials = String(applied).slice(0, 2).toUpperCase();
+        D.user.tag = '@' + applied.toLowerCase().replace(/[^a-z0-9._]/g, '');
+      } catch (eUser) { /* applyAdminData atualiza abaixo */ }
+      save();
+      applyAdminData();
+      refresh();
+      closeModal();
+      toast('Nick alterado!', (oldNick ? oldNick + ' agora é ' : 'Seu nick agora é ') + applied + '.', 'neon');
+      // Sincroniza com o servidor (renomes e referências já foram atualizados lá).
+      try { loadSharedSite(); } catch (eLoad) { /* estado local já atualizado */ }
+    }).catch(function (err) {
+      form.dataset.busy = '';
+      toast('Não foi possível alterar o nick', (err && err.message) || 'Tente novamente.', 'gold');
+    });
+  }
+
+  /* ---------- Membro altera própria senha ---------- */
+  function changePassword(oldPassword, newPassword) {
+    if (!isLoggedIn()) return Promise.reject(new Error('Entre no site para alterar a senha'));
+    return fetch('/api/site', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'change-password', oldPassword: oldPassword, newPassword: newPassword })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (!r.ok || !data.ok) throw new Error(data.error || 'Não foi possível alterar a senha');
+        return data;
+      });
+    });
+  }
+
+  function openChangePasswordModal() {
+    openModal({
+      title: 'Alterar senha',
+      eyebrow: 'Área do Membro',
+      icon: 'lock',
+      body:
+        '<form id="changePassForm" data-admin-form="selfpass" novalidate>' +
+          '<div class="form-grid">' +
+            adminField('Senha atual', '<input class="input" id="cpOld" name="oldPassword" type="password" autocomplete="current-password" required placeholder="Digite sua senha atual">', { full: true, id: 'cpOld' }) +
+            adminField('Nova senha', '<input class="input" id="cpNew" name="newPassword" type="password" minlength="6" maxlength="64" autocomplete="new-password" required placeholder="Mínimo 6 caracteres">', { id: 'cpNew' }) +
+            adminField('Confirmar nova senha', '<input class="input" id="cpNew2" name="newPassword2" type="password" minlength="6" maxlength="64" autocomplete="new-password" required placeholder="Repita a nova senha">', { id: 'cpNew2' }) +
+          '</div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Depois de alterar, todas as sessões desta conta são encerradas por segurança. Entre novamente com a nova senha.</span></div>' +
+          adminFormFoot('Alterar senha', 'check') +
+        '</form>'
+    });
+  }
+
+  function submitChangePassword(form) {
+    if (form.dataset.busy === '1') return;
+    var fd = new FormData(form);
+    var oldPass = String(fd.get('oldPassword') || '');
+    var newPass = String(fd.get('newPassword') || '');
+    var newPass2 = String(fd.get('newPassword2') || '');
+    if (!oldPass) { toast('Informe a senha atual', 'Digite sua senha atual para confirmar.', 'gold'); return; }
+    if (newPass.length < 6) { toast('Senha curta', 'A nova senha precisa ter pelo menos 6 caracteres.', 'gold'); return; }
+    if (newPass !== newPass2) { toast('Senhas diferentes', 'Confirme a mesma nova senha nos dois campos.', 'gold'); return; }
+    form.dataset.busy = '1';
+    changePassword(oldPass, newPass).then(function () {
+      form.dataset.busy = '';
+      var nick = (S.session && S.session.nick) || (D.user && D.user.nick) || '';
+      try { snapshotAccount(); } catch (eSnap) { /* segue */ }
+      S.session = null;
+      S.savedLoginId = nick;
+      closeModal();
+      try { applyAdminData(); } catch (eApply) { /* segue */ }
+      save();
+      refresh();
+      toast('Senha alterada!', 'Sua sessão foi encerrada. Entre novamente com a nova senha.', 'gold');
+      openLoginModal('entrar com a nova senha');
+    }).catch(function (err) {
+      form.dataset.busy = '';
+      toast('Não foi possível alterar a senha', (err && err.message) || 'Tente novamente.', 'gold');
+    });
+  }
+
   function maybeSaveShared() {
     if (!apiEnabled() || !isLoggedIn()) return;
     if (!sharedSavedHash) return;
@@ -8026,6 +8165,8 @@ function openPrintImageModal(id) {
       case 'printreview': submitPrintReview(form); return;
       case 'rejectprint': submitRejectPrint(form); return;
       case 'renameplayer': submitAdminRenamePlayer(form); return;
+      case 'selfnick': submitChangeNick(form); return;
+      case 'selfpass': submitChangePassword(form); return;
       case 'register': submitRegister(form); return;
       case 'recover': submitRecover(form); return;
       case 'auxsend': submitAuxSend(form); return;
@@ -8337,6 +8478,8 @@ function openPrintImageModal(id) {
       case 'equip-pet': toggleEquipPet(el.dataset.id); return;
       case 'join-draw': joinDraw(el.dataset.id); return;
       case 'edit-profile': if (!requireLogin('editar o perfil')) return; openEditProfile(); return;
+      case 'change-nick': if (!requireLogin('alterar o nick')) return; openChangeNickModal(); return;
+      case 'change-password': if (!requireLogin('alterar a senha')) return; openChangePasswordModal(); return;
       case 'take-ticket': {
         var tid = el.dataset.id;
         S.auxTickets[tid] = 'mine';

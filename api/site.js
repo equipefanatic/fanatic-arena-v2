@@ -15,6 +15,16 @@ function canManage(acc) {
    pontos/FG, nem apagar prints de outros; o ADM continua decidindo o status. */
 function normNick(v) { return String(v || '').normalize('NFKC').trim().toLowerCase(); }
 
+/* Resolução canônica de nicks conhecidos (mesma regra usada no cliente). */
+const CANONICAL_NICK_ALIASES = {
+  'deeppfntc': 'DéeppFNTC',
+  'higgsfanatic': 'HiggSFANATIC'
+};
+function canonicalDisplayNick(v) {
+  const s = String(v == null ? '' : v).trim();
+  return CANONICAL_NICK_ALIASES[normNick(s)] || s;
+}
+
 /* ---------- Renomear membro (nick + ID/login + referências) ---------- */
 function cleanNewNick(v) {
   const s = String(v == null ? '' : v).trim();
@@ -220,9 +230,10 @@ function applyRenameToSite(site, oldKey, oldVariants, newNick, newKey) {
   return out;
 }
 
-async function renameMemberRecord(rawOldNick, rawNewNick) {
+async function renameMemberRecord(rawOldNick, rawNewNick, actorLabel) {
   const oldInput = String(rawOldNick == null ? '' : rawOldNick).trim();
-  const newNick = cleanNewNick(rawNewNick);
+  let newNick = cleanNewNick(rawNewNick);
+  if (newNick) newNick = canonicalDisplayNick(newNick);
   if (!oldInput) return { ok: false, status: 400, error: 'Informe o nick/ID atual' };
   if (!newNick) return { ok: false, status: 400, error: 'Nick inválido: use de 2 a 32 caracteres, sem ";"' };
   const oldKey = normNick(oldInput);
@@ -268,7 +279,7 @@ async function renameMemberRecord(rawOldNick, rawNewNick) {
     id: 'log-rename-' + now.toString(36) + '-' + Math.floor(Math.random() * 900 + 100),
     at: now, time: ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2),
     level: 'GOLD', tone: 'gold',
-    text: 'Nick/ID alterado pelo ADM: ' + oldInput + ' → ' + newNick + '.'
+    text: 'Nick/ID alterado ' + (actorLabel === 'membro' ? 'pelo membro' : 'pelo ADM') + ': ' + oldInput + ' → ' + newNick + '.'
   };
   if (A) {
     A.logs = Array.isArray(A.logs) ? A.logs : [];
@@ -982,8 +993,39 @@ module.exports = async function handler(req, res) {
 
     if (req.method === 'POST') {
       const postBody = await readBody(req);
-      if (!canManage(acc)) return fail(res, 403, 'Somente o Master pode alterar nick/ID');
       const action = String((postBody && postBody.action) || '');
+
+      // Membro altera o próprio nick/ID (mesmas regras e vínculos do rename ADM).
+      if (action === 'rename-self') {
+        const newNick = cleanNewNick(postBody && postBody.newNick);
+        if (!newNick) return fail(res, 400, 'Nick inválido: use de 2 a 32 caracteres, sem ";" ou caracteres de controle');
+        if (newNick === acc.nick) return fail(res, 400, 'O novo nick é igual ao atual');
+        const selfRenameRes = await renameMemberRecord(acc.nick, newNick, 'membro');
+        if (!selfRenameRes.ok) return fail(res, selfRenameRes.status || 400, selfRenameRes.error || 'Não foi possível alterar o nick');
+        return send(res, 200, selfRenameRes);
+      }
+
+      // Membro altera a própria senha (confere a senha atual antes de gravar).
+      if (action === 'change-password') {
+        const oldPassword = String((postBody && postBody.oldPassword) || '');
+        const newPassword = String((postBody && postBody.newPassword) || '');
+        if (!oldPassword || !newPassword) return fail(res, 400, 'Informe a senha atual e a nova senha');
+        if (newPassword.length < 6) return fail(res, 400, 'A nova senha precisa ter pelo menos 6 caracteres');
+        if (newPassword === oldPassword) return fail(res, 400, 'A nova senha precisa ser diferente da atual');
+        const accRow = (await sql`select pass_salt, pass_hash from accounts where id = ${acc.account_id} limit 1`)[0];
+        if (!accRow || !auth.verifyPassword(oldPassword, accRow.pass_salt, accRow.pass_hash)) {
+          return fail(res, 400, 'Senha atual incorreta');
+        }
+        const hashed = auth.hashPassword(newPassword);
+        await sql`update accounts set pass_salt = ${hashed.salt}, pass_hash = ${hashed.hash} where id = ${acc.account_id}`;
+        // Encerra todas as sessões da conta: o membro entra novamente com a nova senha.
+        await sql`delete from sessions where account_id = ${acc.account_id}`;
+        res.setHeader('Set-Cookie', auth.clearCookie());
+        return send(res, 200, { ok: true, relogin: true, message: 'Senha alterada com sucesso' });
+      }
+
+      // Ações administrativas: somente Master.
+      if (!canManage(acc)) return fail(res, 403, 'Somente o Master pode alterar nick/ID');
       if (action !== 'rename-player') return fail(res, 400, 'Ação inválida');
       const renameRes = await renameMemberRecord(postBody && postBody.nick, postBody && postBody.newNick);
       if (!renameRes.ok) return fail(res, renameRes.status || 400, renameRes.error || 'Não foi possível alterar o nick');

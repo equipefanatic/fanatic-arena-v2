@@ -615,6 +615,9 @@
     function canonicalNick(nick) {
       if (!nick) return nick;
       var nk = nickKey(nick);
+      // 0) Aliases canônicos fixos (ex.: deeppfntc → DéeppFNTC, HiggsFANATIC → HiggSFANATIC)
+      var coreAliases = { 'deeppfntc': 'DéeppFNTC', 'higgsfanatic': 'HiggSFANATIC' };
+      if (coreAliases[nk]) return coreAliases[nk];
       // 1) playerAliases: formato "alias_antigo;nick_canonico"
       var aliases = D.playerAliases || [];
       for (var i = 0; i < aliases.length; i++) {

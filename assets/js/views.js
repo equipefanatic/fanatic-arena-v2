@@ -1940,6 +1940,8 @@
         '</div>' +
         '<div class="profile-card__actions">' +
           '<button class="btn btn--secondary" type="button" data-action="edit-profile">' + icon('settings') + 'Editar perfil</button>' +
+          '<button class="btn btn--outline" type="button" data-action="change-nick">' + icon('user') + 'Alterar nick</button>' +
+          '<button class="btn btn--outline" type="button" data-action="change-password">' + icon('lock') + 'Alterar senha</button>' +
           '<a class="btn btn--outline" href="#/premiacoes">' + icon('medal') + 'Minhas conquistas</a>' +
         '</div>' +
       '</section>';
