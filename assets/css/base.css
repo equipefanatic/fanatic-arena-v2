@@ -209,3 +209,15 @@ table { border-collapse: collapse; border-spacing: 0; width: 100%; }
   user-select: none;
 }
 .site-version span { opacity: .9; }
+
+/* Clan badge no header */
+.clan-badge {
+  position: absolute;
+  right: 16px;
+  top: 14px;
+  font-size: 10px;
+  line-height: 1.2;
+  color: rgba(255,255,255,.4);
+  user-select: none;
+}
+
