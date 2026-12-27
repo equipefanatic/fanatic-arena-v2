@@ -3647,7 +3647,7 @@
         return '<option value="' + esc(mm.nick) + '"' + (sel === mm.nick ? ' selected' : '') + '>' + esc(mm.nick) + '</option>';
       }).join('') + extra;
     };
-    var rows = (a.players || []).map(function (p, i) {
+    var rows = ((a.players || []).filter(function (p) { return p.isFanatic; }) || []).map(function (p, i) {
       return '<tr data-print-player data-read-nick="' + esc(p.readNick || '') + '">' +
         '<td>' + (i + 1) + '</td>' +
         '<td><select class="select" name="nick-' + i + '"' + (pending ? '' : ' disabled') + '>' + memberOpts(p.matchedNick) + '</select>' +
