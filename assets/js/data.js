@@ -609,6 +609,33 @@
     }
     D.nickKey = nickKey;
 
+    /* ---------- Nickname canônico: resolve aliases, renames e learning.nickAliases ----------
+       Retorna a representação canonicalizada de um nick. Nunca altera o nick exibido,
+       mas todas as buscas internas devem usar o canônico para coerência entre conta e membro. */
+    function canonicalNick(nick) {
+      if (!nick) return nick;
+      var nk = nickKey(nick);
+      // 1) playerAliases: formato "alias_antigo;nick_canonico"
+      var aliases = D.playerAliases || [];
+      for (var i = 0; i < aliases.length; i++) {
+        var parts = String(aliases[i]).split(';');
+        if (parts.length === 2) {
+          var aliasOld = parts[0], aliasNew = parts[1];
+          if (nickKey(aliasOld) === nk) return aliasNew;
+          if (nickKey(aliasNew) === nk) return aliasNew;
+        }
+      }
+      // 2) learning.nickAliases
+      var learning = D.learning || {};
+      var lnk = learning.nickAliases || {};
+      if (lnk[nick] || lnk[nk]) return lnk[nick] || lnk[nk];
+      // 3) adminData.renames (se disponível no snapshot)
+      var renames = (D.adminData && D.adminData.renames) || {};
+      if (renames[nick] || renames[nk]) return renames[nick] || renames[nk];
+      return nick;
+    }
+    D.canonicalNick = canonicalNick;
+
     /* Recalcula o índice a cada rebuild: membros reconhecidos pelo brasão
        em prints (ex.: Alice4K, HiggsFANATIC) entram em D.members depois da
        carga inicial e precisam vincular ao jogador/ranking sem duplicar. */

@@ -25,7 +25,7 @@
      O painel ADM salva alterações em S.adminData (sobreposições ao conteúdo
      original). Toda vez que o estado muda, D é remontado a partir da base.
      ========================================================================== */
-  var SELF_NICK = D.user.nick;
+  var SELF_NICK = D.canonicalNick(D.user.nick);
   var DEFAULT_MISSION_CONFIG = {
     daily: [
       { id: 'bonus', label: 'Resgate o bônus diário', hint: 'Bônus diário disponível na barra lateral', target: 1, reward: 1 },
@@ -1060,8 +1060,9 @@
     syncRankMovement();
 
     // Conta logada (D.user) reflete a própria linha de membro + overrides de perfil.
+    // Usa canonicalNick para que deeppfntc acerte em DéeppFNTC, HiggsFANATIC acerte em HiggSFANATIC, etc.
     D.user = Object.assign({}, BASE.user);
-    var selfRow = D.members.filter(function (m) { return m.nick === SELF_NICK; })[0];
+    var selfRow = D.members.filter(function (m) { return D.canonicalNick(m.nick) === SELF_NICK; })[0];
     if (selfRow) {
       ['nick', 'patente', 'points', 'wins', 'losses', 'matches', 'kills', 'deaths', 'assists', 'spinsTotal', 'results', 'bonusSpins', 'fg'].forEach(function (k) {
         if (selfRow[k] !== undefined) D.user[k] = selfRow[k];
@@ -1069,7 +1070,7 @@
       D.user.plan = selfRow.role;
       D.user.role = selfRow.role === 'Master' ? 'master' : (selfRow.role === 'Auxiliar' ? 'auxiliar' : 'membro');
       D.user.initials = selfRow.initials;
-      if (SELF_NICK === selfRow.nick) D.user.photo = validPhoto(selfRow.photo);
+      if (SELF_NICK === D.canonicalNick(selfRow.nick)) D.user.photo = validPhoto(selfRow.photo);
     } else {
       // Conta de acesso sem linha de membro (jogador do catálogo): começa zerada.
       D.user = Object.assign(D.user, {
@@ -1402,17 +1403,19 @@
   var S = loadState();
   S.spinning = false;
   // A sessão salva define de quem são os dados ativos.
-  if (S.session && S.session.nick) SELF_NICK = S.session.nick;
+  if (S.session && S.session.nick) SELF_NICK = D.canonicalNick(S.session.nick);
 
   function save() {
     // Espelha o saldo da conta logada no registro compartilhado do membro,
     // para o ranking público mostrar o valor real mesmo sem sessão.
     try {
       if (isLoggedIn() && S.adminData && S.adminData.members) {
-        var selfOv = S.adminData.members[SELF_NICK] || {};
+        // Busca o membro pelo nick canônico (deeppfntc → DéeppFNTC, HiggsFANATIC → HiggSFANATIC, etc.)
+        var selfKey = Object.keys(S.adminData.members).find(function (k) { return D.canonicalNick(k) === SELF_NICK; }) || SELF_NICK;
+        var selfOv = S.adminData.members[selfKey] || {};
         if (Number(selfOv.fg) !== Number(S.fg)) {
           selfOv.fg = round2(S.fg);
-          S.adminData.members[SELF_NICK] = selfOv;
+          S.adminData.members[selfKey] = selfOv;
         }
       }
     } catch (eMirror) { /* segue */ }
@@ -2865,9 +2868,11 @@
     rec.awarded = true;
     var win = rec.analysis && rec.analysis.fields && rec.analysis.fields.result === 'win';
     awards.forEach(function (w) {
-      var existing = getMember(w.nick);
+      var wNickCanon = D.canonicalNick(w.nick);
+      var existing = getMember(wNickCanon);
       var directory = isDirectoryOnlyPlayer(w.nick);
-      var prevOv = Object.assign({}, S.adminData.members[w.nick] || {});
+      // Busca o override pelo nick canônico (deeppfntc → DéeppFNTC, etc.)
+      var prevOv = Object.assign({}, adminMemberOv(wNickCanon) || {});
       var baseFallback = {
         nick: directory ? directoryOnlyNick(w.nick) : w.nick, role: 'Membro', status: 'Sem conta', fg: 0,
         points: 0, wins: 0, losses: 0, kills: 0, deaths: 0, assists: 0, bonusSpins: 0, spinsTotal: 0, results: 0, patente: null
@@ -2896,8 +2901,9 @@
       ov.deaths = Math.max(0, (Number(cur.deaths) || 0) + w.deaths);
       ov.assists = Math.max(0, (Number(cur.assists) || 0) + w.assists);
       // FG e giros de cada jogador vão para a conta dele (crédito por jogador, ver autoCreditOwnPrints).
-      if (w.nick === (rec.owner || SELF_NICK) && rec.boost && rec.boost.gold) w.fg = round2(w.fg * 2);
-      S.adminData.members[w.nick] = ov;
+      if (wNickCanon === (D.canonicalNick(rec.owner) || SELF_NICK) && rec.boost && rec.boost.gold) w.fg = round2(w.fg * 2);
+      // Usa o nick canônico como chave no override para que deeppfntc acerte em DéeppFNTC
+      S.adminData.members[wNickCanon] = ov;
     });
     rec.fgAmount = round2(awards.reduce(function (a, w) { return a + (w.fg || 0); }, 0));
     rec.fgWindowMin = toInt(D.matchFg && D.matchFg.windowMin, 60, 1);
@@ -3915,10 +3921,18 @@
      Uma lista na conta (claimedAdminPrizes) evita aplicar o mesmo prêmio 2x. */
   function adminMemberOv(nick) {
     if (!S.adminData || !S.adminData.members) return null;
+    // 1) match exato
     if (Object.prototype.hasOwnProperty.call(S.adminData.members, nick)) return S.adminData.members[nick];
+    // 2) match por nickKey
     var nk = nickKeyOf(nick), hitKey = null;
     Object.keys(S.adminData.members).forEach(function (k) {
       if (!hitKey && nickKeyOf(k) === nk) hitKey = k;
+    });
+    if (hitKey) return S.adminData.members[hitKey];
+    // 3) match por canonicalNick (deeppfntc → DéeppFNTC, HiggsFANATIC → HiggSFANATIC, etc.)
+    var canonNick = D.canonicalNick(nick);
+    Object.keys(S.adminData.members).forEach(function (k) {
+      if (!hitKey && D.canonicalNick(k) === canonNick) hitKey = k;
     });
     return hitKey ? S.adminData.members[hitKey] : null;
   }
@@ -4508,7 +4522,8 @@
   }
 
   function freshAccountData(nick) {
-    var member = (D.members || []).filter(function (m) { return m.nick === nick; })[0] || null;
+    var canonNick = D.canonicalNick(nick);
+    var member = (D.members || []).filter(function (m) { return D.canonicalNick(m.nick) === canonNick; })[0] || null;
     var fgInit = member ? Number(member.fg) || 0 : 0;
     var spinsInit = member ? Number(member.bonusSpins) || 0 : 0;
     // Prêmios do ADM ainda na fila já aparecem somados em D.members para exibição;
@@ -6575,10 +6590,15 @@ function openPrintImageModal(id) {
      EDITOR ADM — MODAIS E FORMULÁRIOS
      ========================================================================== */
   function getMember(nick) {
+    var canon = D.canonicalNick(nick);
+    // 1) match por nickKey
     var k = D.nickKey ? D.nickKey(nick) : String(nick == null ? '' : nick).toLowerCase();
-    return D.members.filter(function (m) {
+    var matched = D.members.filter(function (m) {
       return (D.nickKey ? D.nickKey(m.nick) : String(m.nick).toLowerCase()) === k;
-    })[0] || null;
+    })[0];
+    if (matched) return matched;
+    // 2) match por canonicalNick (deeppfntc → DéeppFNTC, HiggsFANATIC → HiggSFANATIC, etc.)
+    return D.members.filter(function (m) { return D.canonicalNick(m.nick) === canon; })[0] || null;
   }
 
   function adminField(label, control, opts) {

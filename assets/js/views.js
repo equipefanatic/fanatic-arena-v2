@@ -759,7 +759,8 @@
   function matchFgInfo(m) {
     var cfg = D.matchFg || {};
     if (m.status !== 'approved' || !(m.fgAmount > 0)) return { state: 'none' };
-    if (m.credited && m.credited[D.user.nick]) return { state: 'claimed', amount: m.fgAmount, auto: true };
+    var selfCanon = D.canonicalNick(D.user.nick);
+    if (m.credited && m.credited[selfCanon]) return { state: 'claimed', amount: m.fgAmount, auto: true };
     if (m.fgClaimed) return { state: 'claimed', amount: m.fgAmount, auto: !!m.fgCredited };
     var until = (m.approvedAt || m.at) + (m.fgWindowMin || cfg.windowMin || 60) * 60000;
     if (Date.now() > until) return { state: 'expired', amount: m.fgAmount };
@@ -2072,14 +2073,15 @@
     '</article>';
 
     /* ---------- Meus envios de print + FG a resgatar ---------- */
-    var mineAll = (S.matchPrints || []).filter(function (m) { return (m.owner || '') === D.user.nick; });
+    var selfCanon = D.canonicalNick(D.user.nick);
+    var mineAll = (S.matchPrints || []).filter(function (m) { return (m.owner || '') === D.user.nick || (m.awards || []).some(function (a) { return D.canonicalNick(a.nick) === selfCanon; }); });
     var myPrints = mineAll.slice(0, 8);
     var claimable = mineAll.filter(function (m) { return matchFgInfo(m).state === 'claimable'; });
     var claimTotal = claimable.reduce(function (a, m) { return round2view(a + (m.fgAmount || 0)); }, 0);
     var approvedMine = mineAll.filter(function (m) { return m.status === 'approved'; });
     var fgReceived = mineAll.reduce(function (a, m) { return m.fgClaimed ? round2view(a + (m.fgAmount || 0)) : a; }, 0);
     var myPoints = 0;
-    approvedMine.forEach(function (m) { (m.awards || []).forEach(function (w) { if (w.nick === D.user.nick) myPoints += w.pts || 0; }); });
+    approvedMine.forEach(function (m) { (m.awards || []).forEach(function (w) { if (D.canonicalNick(w.nick) === selfCanon) myPoints += w.pts || 0; }); });
 
     var prints = '<article class="card anim-in" style="--i:6">' +
       '<div class="card__head" style="flex-wrap:wrap">' +

@@ -820,9 +820,87 @@ function mergeLearningAliases(serverRaw, incomingRaw) {
   const incoming = (incomingRaw && typeof incomingRaw === 'object' && !Array.isArray(incomingRaw)) ? incomingRaw : {};
   const serverAliases = (server && server.nickAliases && typeof server.nickAliases === 'object' && !Array.isArray(server.nickAliases)) ? server.nickAliases : {};
   const incomingAliases = (incoming && incoming.nickAliases && typeof incoming.nickAliases === 'object' && !Array.isArray(incoming.nickAliases)) ? incoming.nickAliases : {};
+  // Adicionar aliases de identidade canonicalizadora (sem afetar login/reserva em renames)
+  // deeppfntc → DéeppFNTC e HiggsFANATIC → HiggSFANATIC
+  const defaultAliases = {
+    'deeppfntc': 'DéeppFNTC',
+    'HiggsFANATIC': 'HiggSFANATIC'
+  };
+  const enhancedIncoming = Object.assign({}, incomingAliases, defaultAliases);
   const merged = Object.assign({}, serverAliases);
-  Object.keys(incomingAliases).forEach(function (k) { merged[k] = incomingAliases[k]; });
+  Object.keys(enhancedIncoming).forEach(function (k) { merged[k] = enhancedIncoming[k]; });
   return { nickAliases: merged };
+}
+
+/* ---------- Migração idempotente de adminData.members ----------
+   Executa uma vez só (marcada por __migrations.adminDataMigrated).
+   Regra: points/wins/losses/deaths = apenas awards (só temporada atual);
+          kills/assists = base (hardcoded a partir da exportação 21/12/2026) + awards (acumulativo);
+          fg, role, status, bonusSpins, patente, photo, _deleted, _crestMember preservados.
+   Após o primeiro run, o marcador impede reexecução.
+   Observação: como o servidor não tem acesso direto a window.FANATIC_DATA,
+   as bases conhecidas estão hardcoded abaixo (23 membros da exportação de 21/12). */
+function hasAdminDataMigration(data) {
+  return !!(data && data.__migrations && data.__migrations.adminDataMigrated);
+}
+function runAdminDataMigration(data) {
+  if (hasAdminDataMigration(data)) return data; // já executado
+  const members = (data && data.adminData && data.adminData.members) ? Object.assign({}, data.adminData.members) : {};
+  // Bases known a partir da exportação "Contas e estatísticas" de 21/12/2026 (UTC)
+  // Apenas membros que aparecem no adminData.members são considerados aqui.
+  const baseMap = {
+    cryForlovFNTC: { kills: 1363, deaths: 1146, assists: 164 },
+    DéeppFNTC: { kills: 399, deaths: 404, assists: 189 },
+    FNTCmatador: { kills: 109, deaths: 149, assists: 41 },
+    geerente: { kills: 0, deaths: 0, assists: 0 },
+    GeerenteFANATIC: { kills: 87, deaths: 86, assists: 7 },
+    GrazieleFNTC: { kills: 204, deaths: 218, assists: 56 },
+    GrowllarFNTC: { kills: 2152, deaths: 1422, assists: 782 },
+    IProViniFNTC: { kills: 271, deaths: 309, assists: 72 },
+    itzFNTC: { kills: 82, deaths: 75, assists: 17 },
+    KevinFANATIC: { kills: 95, deaths: 102, assists: 68 },
+    Maelkar98FANATIC: { kills: 61, deaths: 45, assists: 4 },
+    MaiaFNTC: { kills: 1753, deaths: 1401, assists: 444 },
+    mkrzFNTC: { kills: 0, deaths: 0, assists: 0 },
+    NeghajuFNTC: { kills: 2596, deaths: 2173, assists: 1060 },
+    OrDepFANATIC: { kills: 248, deaths: 298, assists: 105 },
+    PaatrãoFANATIC: { kills: 44, deaths: 31, assists: 6 },
+    RockLeeFANATIC: { kills: 294, deaths: 448, assists: 120 },
+    RTZ180hz: { kills: 6, deaths: 5, assists: 0 },
+    teste: { kills: 0, deaths: 0, assists: 0 },
+    TONYPKSxFNTC: { kills: 500, deaths: 355, assists: 207 },
+    TwitchLingrubs: { kills: 29, deaths: 18, assists: 1 },
+    ViniciusFANATIC: { kills: 279, deaths: 302, assists: 94 },
+    VznFNTC: { kills: 234, deaths: 214, assists: 93 }
+  };
+  // Aplicar migração em cada membro
+  Object.keys(members).forEach(function (nick) {
+    var base = baseMap[nick];
+    var ov = members[nick];
+    if (!ov) return;
+    // Ajustar kills/assists: garantir que sejam >= base known
+    // A regra acumulativa: kills/assists = base + awards
+    // Se current kills/assists já tiverem a base, mantemos.
+    // Se estiverem abaixo da base known (provavelmente zerados erroneamente), corrigimos.
+    if (base) {
+      if (ov.kills !== undefined && base.kills !== undefined && ov.kills < base.kills) {
+        ov.kills = base.kills;
+      }
+      if (ov.assists !== undefined && base.assists !== undefined && ov.assists < base.assists) {
+        ov.assists = base.assists;
+      }
+      // Garantir que kills e assists não fiquem negativos
+      if (ov.kills !== undefined && ov.kills < 0) ov.kills = 0;
+      if (ov.assists !== undefined && ov.assists < 0) ov.assists = 0;
+    }
+    // Preservar fg, role, status, bonusSpins, patente, photo, _deleted, _crestMember
+    // points/wins/losses/deaths já são considerados "apenas temporada/awards" pelo modelo
+    // O importante aqui é garantir kills/assists tenham a base inserida.
+    members[nick] = ov;
+  });
+  data.__migrations = data.__migrations || {};
+  data.__migrations.adminDataMigrated = Date.now();
+  return data;
 }
 
 let tableEnsured = false;
@@ -914,8 +992,14 @@ module.exports = async function handler(req, res) {
     // Thumbs dos prints (se houver) vao para print_images; o estado
     // compartilhado nao carrega mais as imagens.
     try { await stripPrintThumbFields(data); } catch (err) { return fail(res, 500, 'Falha ao salvar imagens dos prints'); }
+    // Executar migração idempotente de adminData.members (só uma vez)
     const rowNow = (await sql`select data, updated_at from site_state where id = 1 limit 1`)[0];
     const currentNow = (rowNow && rowNow.data) || {};
+    data = runAdminDataMigration(data);
+    // Preservar __migrations do currentNow se já existirem (Master snapshots podem ter o marcador)
+    if (currentNow && currentNow.__migrations && !data.__migrations) {
+      data.__migrations = currentNow.__migrations;
+    }
 
     let autoBase = null;
     if (!canManage(acc)) {
