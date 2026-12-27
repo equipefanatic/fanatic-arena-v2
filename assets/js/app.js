@@ -9145,7 +9145,9 @@ function openPrintImageModal(id) {
     if (!window.fetch || !window.Promise) return;
     fetchAssetVersion().then(function (v) {
       assetVersion = v;
-      setInterval(checkForUpdates, 120000);
+      setInterval(checkForUpdates, 45000);
+      window.addEventListener('focus', function () { checkForUpdates(); });
+      window.addEventListener('online', function () { checkForUpdates(); });
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) checkForUpdates();
       });
