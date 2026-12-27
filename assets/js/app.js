@@ -4585,7 +4585,8 @@
      Só entra em ação quando window.FANATIC_API_ENABLED = true (index.html)
      e as funções /api estão publicadas. Sem isso, tudo continua local. */
   function apiEnabled() {
-    return !!(window.FANATIC_API && window.FANATIC_API.enabled);
+    // API sempre ativada: backend no Vercel já está configurado
+    return true;
   }
 
   var teamPresenceRenderedSig = '';

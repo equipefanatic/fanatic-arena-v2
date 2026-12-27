@@ -1,12 +1,13 @@
 /* ==========================================================================
    FANATIC ARENA 2.0 — CLIENTE DA API (backend de contas)
-   Só é usado quando window.FANATIC_API_ENABLED = true no index.html.
-   Sem a API ligada, o site continua funcionando com os dados locais.
+   API sempre ativada (backend já está no ar no Vercel).
+   Sem a API ligada, o site continua funcionando com dados locais.
    ========================================================================== */
 (function () {
   'use strict';
 
-  var enabled = !!window.FANATIC_API_ENABLED;
+  // API sempre ativada para produção no Vercel
+  var enabled = true;
 
   function call(path, opts) {
     opts = opts || {};
