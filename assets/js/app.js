@@ -2025,7 +2025,8 @@
           goal: Number(j.goal) || 300,
           goalPct: Number(j.goalPct) || 0,
           readyForTraining: !!j.readyForTraining,
-          recent: Array.isArray(j.recent) ? j.recent : []
+          recent: Array.isArray(j.recent) ? j.recent : [],
+          recentRuns: Array.isArray(j.recentRuns) ? j.recentRuns : []
         };
         try { save(); } catch (eSaveAi) {}
         if (route === 'adm' && S.admTab === 'matches') refresh();
@@ -2038,6 +2039,91 @@
         aiDatasetLoading = false;
         if (notify) toast('IA FANATIC', 'Não foi possível sincronizar agora. Tente novamente.', 'gold');
       });
+  }
+
+  /* Modal do ADM para mandar VÁRIOS prints para a IA FANATIC aprender. */
+  function openAiLearnModal() {
+    if (!isMaster() || !isLoggedIn()) { toast('Acesso restrito', 'Somente o Master pode treinar a IA FANATIC.', 'gold'); return; }
+    var list = (S.matchPrints || []).filter(function (m) { return m && m.id && m.status !== 'processing'; })
+      .sort(function (a, b) { return (b.approvedAt || b.reviewedAt || b.at || 0) - (a.approvedAt || a.reviewedAt || a.at || 0); });
+    var shown = list.slice(0, 60);
+    var rows = shown.map(function (m) {
+      var f = (m.analysis && m.analysis.fields) || {};
+      var ai = m.aiVerdict || null;
+      var aiTxt = ai
+        ? (ai.decision === 'approve' ? 'IA aprovou' : (ai.decision === 'reject' ? 'IA recusou' : (ai.decision === 'review' ? 'IA pediu revisão' : (ai.verdict || 'IA'))))
+        : 'Sem decisão da IA ainda';
+      var label = m.status === 'approved' ? (m.correctedAt ? 'Corrigida pelo ADM' : 'Aprovada') : (m.status === 'rejected' ? 'Recusada' : 'Pendente');
+      var checked = (m.status === 'approved' || m.status === 'rejected') ? ' checked' : '';
+      return '<label class="list-row" style="cursor:pointer;align-items:center;gap:9px;padding:7px 4px;border-bottom:1px solid rgba(37,37,37,.6);display:flex">' +
+        '<input type="checkbox" name="printIds" value="' + esc(m.id) + '"' + checked + ' data-ai-learn-cb>' +
+        '<span class="list-row__body" style="min-width:0;flex:1">' +
+          '<span class="list-row__title" style="display:block;font-size:12.5px;font-weight:700;color:var(--c-white)">' + esc(f.map || 'Partida') + ' • ' + esc(String(m.id).toUpperCase()) + '</span>' +
+          '<span class="list-row__sub" style="display:block;font-size:10.5px;color:var(--c-gray)">' + esc(label) + ' • ' + esc(aiTxt) + ' • ' + esc(m.owner || '—') + ' • ' + esc(U.timeAgo(m.approvedAt || m.reviewedAt || m.at)) + '</span>' +
+        '</span>' +
+      '</label>';
+    }).join('');
+    if (!rows) rows = '<div class="empty">' + icon('cpu') + '<strong>Nenhuma partida para treinar ainda</strong><span>Envie prints primeiro para depois mandar para a IA aprender.</span></div>';
+    openModal({
+      title: 'Aprimorar IA FANATIC com vários prints',
+      eyebrow: 'Painel ADM • Aprendizado do motor próprio',
+      icon: 'cpu',
+      size: 'lg',
+      body:
+        '<form id="aiLearnForm" data-admin-form="ailearn" novalidate>' +
+          '<div class="notice">' + icon('info') + '<span>Marque as partidas que a IA deve estudar. Em cada uma ela grava a <strong>imagem</strong>, a <strong>leitura</strong>, a <strong>decisão da IA</strong> e o <strong>rótulo final do ADM/Auxiliar</strong>, aprende correções de nick e registra a rodada de aprendizado no arquivo de treino. Quanto mais prints rotulados, mais precisa ela fica — meta: <strong>300 exemplos</strong> para treinar o modelo exclusivo FANATIC.</span></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center">' +
+            '<button type="button" class="btn btn--ghost btn--sm" data-action="ai-learn-toggle" data-mode="all">' + icon('check') + 'Marcar todos</button>' +
+            '<button type="button" class="btn btn--ghost btn--sm" data-action="ai-learn-toggle" data-mode="none">' + icon('x') + 'Desmarcar todos</button>' +
+            '<span class="txt-xs muted">' + list.length + ' partida(s) disponíveis • mostrando as ' + shown.length + ' mais recentes</span>' +
+          '</div>' +
+          '<div data-ai-learn-list style="max-height:50vh;overflow:auto;border:1px solid rgba(37,37,37,.8);border-radius:10px;padding:4px 10px">' + rows + '</div>' +
+          adminFormFoot('Enviar selecionados para a IA aprender', 'cpu') +
+        '</form>'
+    });
+  }
+
+  function submitAiLearn(form) {
+    if (!isMaster() || !isLoggedIn()) { toast('Acesso restrito', 'Somente o Master pode treinar a IA FANATIC.', 'gold'); return; }
+    var boxes = form.querySelectorAll('input[name="printIds"]:checked');
+    var ids = Array.prototype.slice.call(boxes).map(function (c) { return c.value; });
+    if (!ids.length) { toast('Selecione partidas', 'Marque pelo menos um print para a IA aprender.', 'gold'); return; }
+    var btn = form.querySelector('button[type="submit"]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Ensinando a IA...'; }
+    fetch('/api/site', {
+      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'ai-learn-batch', ids: ids })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok || !j.ok) throw new Error((j && j.error) || 'Falha ao treinar a IA');
+        return j;
+      });
+    }).then(function (j) {
+      if (j.learnedAliases && typeof j.learnedAliases === 'object') {
+        S.learning = S.learning || { nickAliases: {} };
+        S.learning.nickAliases = S.learning.nickAliases || {};
+        Object.keys(j.learnedAliases).forEach(function (k) { S.learning.nickAliases[k] = j.learnedAliases[k]; });
+      }
+      if (j.updatedAt) sharedVersion = j.updatedAt;
+      S.aiDataset = {
+        at: Date.now(), engine: j.engine || 'fanatic-ai-1',
+        total: Number(j.total) || 0, withImage: Number(j.withImage) || 0, labeled: Number(j.labeled) || 0,
+        labels: j.labels || {}, decisions: j.decisions || {}, agreement: j.agreement || null,
+        accuracy: (j.accuracy === null || j.accuracy === undefined) ? null : Number(j.accuracy),
+        goal: Number(j.goal) || 300, goalPct: Number(j.goalPct) || 0, readyForTraining: !!j.readyForTraining,
+        recent: Array.isArray(j.recent) ? j.recent : [], recentRuns: Array.isArray(j.recentRuns) ? j.recentRuns : []
+      };
+      var sm = (j.run && j.run.summary) || {};
+      adminLog('IA FANATIC: rodada de aprendizado com ' + (sm.used || ids.length) + ' print(s) pelo ADM' + (sm.learnedAliases ? ' • ' + sm.learnedAliases + ' correção(ões) de nick aprendida(s)' : '') + '.', 'GOLD', 'gold');
+      save();
+      closeModal();
+      applyAdminData();
+      refresh();
+      toast('IA FANATIC aprimorada!', (sm.used || ids.length) + ' print(s) estudado(s)' + (sm.learnedAliases ? ' • ' + sm.learnedAliases + ' apelido(s) de nick aprendido(s)' : '') + ' • arquivo agora com ' + (Number(j.withImage) || 0) + ' imagem(ns).', 'gold');
+    }).catch(function (err) {
+      toast('Não foi possível treinar a IA', (err && err.message) || 'Tente novamente.', 'gold');
+      if (btn) btn.disabled = false;
+    });
   }
 
   function refresh(animate) {
@@ -8867,6 +8953,7 @@ function openPrintImageModal(id) {
       case 'missionconfig': submitAdminMissionConfig(form); return;
       case 'printreview': submitPrintReview(form); return;
       case 'printcorrect': submitPrintCorrection(form); return;
+      case 'ailearn': submitAiLearn(form); return;
       case 'rejectprint': submitRejectPrint(form); return;
       case 'renameplayer': submitAdminRenamePlayer(form); return;
       case 'selfnick': submitChangeNick(form); return;
@@ -9036,7 +9123,7 @@ function openPrintImageModal(id) {
      DESPACHO DE AÇÕES
      ========================================================================== */
   /* Ações exclusivas do painel ADM: exigem sessão + cargo Master. */
-  var ADMIN_ONLY = /^(adm-|view-user|edit-member|delete-member|delete-account|add-fg|add-spins|edit-product|toggle-product|delete-product|restore-removed|add-product|edit-draw|add-draw|run-draw|delete-draw|edit-tier|toggle-tier|delete-tier|add-tier|edit-premium|toggle-premium|delete-premium|add-premium|edit-achievement|toggle-achievement|delete-achievement|add-achievement|rename-player|delete-order|bingo-open|bingo-start|bingo-stop|bingo-cancel|bingo-mode|bingo-next-ball|delete-bingo-history|clear-bingo-history|auto-check-bingo|revoke-print|delete-print|ai-training-sync)/;
+  var ADMIN_ONLY = /^(adm-|view-user|edit-member|delete-member|delete-account|add-fg|add-spins|edit-product|toggle-product|delete-product|restore-removed|add-product|edit-draw|add-draw|run-draw|delete-draw|edit-tier|toggle-tier|delete-tier|add-tier|edit-premium|toggle-premium|delete-premium|add-premium|edit-achievement|toggle-achievement|delete-achievement|add-achievement|rename-player|delete-order|bingo-open|bingo-start|bingo-stop|bingo-cancel|bingo-mode|bingo-next-ball|delete-bingo-history|clear-bingo-history|auto-check-bingo|revoke-print|delete-print|ai-training-sync|ai-train-batch-open|ai-learn-toggle)/;
 
   function handleAction(action, el, event) {
     if (ADMIN_ONLY.test(action) && (!isMaster() || !isLoggedIn())) {
@@ -9239,6 +9326,13 @@ function openPrintImageModal(id) {
         return;
       case 'open-print-upload': openPrintUploadModal(); return;
       case 'ai-training-sync': loadAiDataset(true, true); return;
+      case 'ai-train-batch-open': openAiLearnModal(); return;
+      case 'ai-learn-toggle': {
+        var learnBoxes = document.querySelectorAll('#modalRoot input[name="printIds"]');
+        var checkAll = el.dataset.mode !== 'none';
+        for (var lb = 0; lb < learnBoxes.length; lb++) learnBoxes[lb].checked = checkAll;
+        return;
+      }
       case 'review-print': openPrintReviewModal(el.dataset.id); return;
       case 'correct-print': openPrintReviewModal(el.dataset.id, { correct: true }); return;
       case 'reanalyze-print': reanalyzePrint(el.dataset.id); return;
@@ -9707,7 +9801,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '3.8', date: '28/12/2026 01:41' };
+  var SITE_BUILD = { version: '3.9', date: '28/12/2026 01:43' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {

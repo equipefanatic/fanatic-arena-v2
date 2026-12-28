@@ -343,6 +343,111 @@ async function syncTrainingFromSite(sql, siteData, opts) {
   }
 }
 
+let runsEnsured = false;
+async function ensureRunsTable(sql) {
+  if (runsEnsured) return;
+  try {
+    await sql`create table if not exists ai_training_runs (
+      id serial primary key,
+      at timestamptz not null default now(),
+      by_nick text,
+      count int not null default 0,
+      summary jsonb
+    )`;
+    runsEnsured = true;
+  } catch (e) { /* segue sem histórico */ }
+}
+
+/* Rodada de aprendizado: recebe vários prints selecionados pelo ADM e grava/
+   reforça no arquivo de treino a imagem + leitura + decisão + rótulo, aprende
+   correções de nick e registra a rodada. Quanto mais prints, mais exemplos. */
+async function learnFromPrints(sql, siteData, ids, byNick) {
+  try {
+    await ensureTrainingTable(sql);
+    await ensureRunsTable(sql);
+    const list = Array.isArray(siteData && siteData.matchPrints) ? siteData.matchPrints : [];
+    const byId = {};
+    list.forEach(function (p) { if (p && p.id) byId[String(p.id)] = p; });
+    const wanted = (Array.isArray(ids) ? ids : []).map(function (x) { return String(x || '').trim().slice(0, 60); }).filter(Boolean).slice(0, 120);
+    let imgMap = {};
+    let existing = {};
+    if (wanted.length) {
+      try {
+        const rows = await sql`select id, image from print_images where id in (select jsonb_array_elements_text(${JSON.stringify(wanted)}::jsonb))`;
+        rows.forEach(function (r) { if (r && r.id && r.image) imgMap[String(r.id)] = r.image; });
+      } catch (eImg) { /* segue */ }
+      try {
+        const rows = await sql`select print_id from ai_training where print_id in (select jsonb_array_elements_text(${JSON.stringify(wanted)}::jsonb))`;
+        rows.forEach(function (r) { if (r && r.print_id) existing[String(r.print_id)] = true; });
+      } catch (eEx) { /* segue */ }
+    }
+    const aliases = {};
+    const summary = { requested: wanted.length, used: 0, withImage: 0, skipped: 0, labels: {}, agreements: { correct: 0, wrong: 0, corrected: 0 }, learnedAliases: 0 };
+    const usedIds = [];
+    for (let i = 0; i < wanted.length; i++) {
+      const id = wanted[i];
+      const p = byId[id];
+      if (!p) { summary.skipped++; continue; }
+      const image = imgMap[id] || null;
+      if (!image && !existing[id]) { summary.skipped++; continue; }
+      const a = p.analysis || {};
+      const fields = { fields: a.fields || {}, players: a.players || [], signature: a.signature || null, source: a.source || null };
+      const decision = decisionForTraining(p);
+      const label = labelForPrint(p);
+      const meta = metaForPrint(p);
+      meta.learnedAt = Date.now();
+      meta.learnedBy = byNick || null;
+      await saveTrainingSample(sql, {
+        printId: id, image: image, sig: p.serverSig || a.signature || null,
+        label: label, fields: fields, decision: decision, meta: meta
+      });
+      usedIds.push(id);
+      summary.used++;
+      if (image) summary.withImage++;
+      if (label) summary.labels[label] = (summary.labels[label] || 0) + 1;
+      const dv = decision && decision.decision ? decision.decision : '';
+      if ((label === 'aprovada' && dv === 'approve') || (label === 'recusada' && dv === 'reject')) summary.agreements.correct++;
+      else if (label === 'corrigida') summary.agreements.corrected++;
+      else if (label === 'aprovada' || label === 'recusada') summary.agreements.wrong++;
+      // Aprende correções de nick: leitura (IA/OCR) → nick final reconhecido.
+      (Array.isArray(a.players) ? a.players : []).forEach(function (pl) {
+        if (!pl) return;
+        const mNick = String(pl.matchedNick || '').trim();
+        const rNick = String(pl.readNick || '').trim();
+        if (mNick && rNick && rNick.toLowerCase() !== mNick.toLowerCase() && rNick.length <= 40 && mNick.length <= 60) {
+          aliases[rNick] = mNick;
+        }
+      });
+    }
+    summary.learnedAliases = Object.keys(aliases).length;
+    let aliasesMerged = 0;
+    if (summary.learnedAliases) {
+      try {
+        await sql`
+          update site_state set
+            data = jsonb_set(data, '{learning,nickAliases}',
+              coalesce(data->'learning'->'nickAliases', '{}'::jsonb) || ${JSON.stringify(aliases)}::jsonb, true),
+            updated_at = now()
+          where id = 1`;
+        aliasesMerged = summary.learnedAliases;
+      } catch (eAlias) { /* segue */ }
+    }
+    let runRow = null;
+    try {
+      runRow = (await sql`
+        insert into ai_training_runs (by_nick, count, summary)
+        values (${String(byNick || '').slice(0, 60)}, ${summary.used}, ${JSON.stringify(summary)}::jsonb)
+        returning id, at`)[0];
+    } catch (eRun) { /* segue */ }
+    return {
+      ok: true, runId: runRow ? runRow.id : null, at: runRow ? runRow.at : new Date().toISOString(),
+      summary: summary, learnedAliases: aliases, usedIds: usedIds, aliasesMerged: aliasesMerged
+    };
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e) };
+  }
+}
+
 async function trainingStats(sql) {
   try {
     await ensureTrainingTable(sql);
@@ -394,6 +499,15 @@ async function trainingStats(sql) {
       };
     });
 
+    let recentRuns = [];
+    try {
+      await ensureRunsTable(sql);
+      const runRows = await sql`select id, at, by_nick, count, summary from ai_training_runs order by id desc limit 5`;
+      recentRuns = (runRows || []).map(function (r) {
+        return { id: r.id, at: r.at, by: r.by_nick || '', count: Number(r.count) || 0, summary: r.summary || {} };
+      });
+    } catch (eRuns) { /* opcional */ }
+
     return {
       ok: true, engine: AI_ENGINE,
       total: Number(totalRow.total) || 0,
@@ -405,7 +519,8 @@ async function trainingStats(sql) {
       goal: GOAL,
       goalPct: Math.min(100, Math.round((withImage / GOAL) * 100)),
       readyForTraining: withImage >= GOAL,
-      recent: recent
+      recent: recent,
+      recentRuns: recentRuns
     };
   } catch (e) {
     return { ok: false, error: String((e && e.message) || e), total: 0, withImage: 0, labels: {}, decisions: {}, recent: [] };
@@ -419,6 +534,7 @@ module.exports = {
   saveTrainingSample,
   saveTrainingLabelForPrint,
   syncTrainingFromSite,
+  learnFromPrints,
   trainingStats,
   labelForPrint
 };

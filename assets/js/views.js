@@ -2834,6 +2834,16 @@
       var aiStatusTxt = aiWithImg >= aiGoal
         ? 'Meta atingida: já temos exemplos suficientes para iniciar o treino do modelo exclusivo FANATIC.'
         : ('Faltam ' + (aiGoal - aiWithImg) + ' print(s) com imagem para a meta de ' + aiGoal + ' exemplos de treino.');
+      var aiRuns = Array.isArray(aiD.recentRuns) ? aiD.recentRuns : [];
+      var aiRunsHtml = aiRuns.length
+        ? '<div class="adm-subhead" style="margin-top:14px">Últimas rodadas de aprendizado</div>' +
+          '<div class="kv-list">' + aiRuns.slice(0, 5).map(function (r) {
+            var sm = r.summary || {};
+            var lb = sm.labels || {};
+            return '<div class="kv-row"><span>Rodada #' + esc(String(r.id || '')) + ' • ' + esc(U.timeAgo(r.at)) + ' • por ' + esc(r.by || 'ADM') + '</span>' +
+              '<span>' + (Number(r.count) || 0) + ' print(s) • ' + (lb.aprovada || 0) + ' aprov. • ' + (lb.recusada || 0) + ' recus. • ' + (lb.corrigida || 0) + ' corrig.' + (sm.learnedAliases ? ' • ' + sm.learnedAliases + ' apelido(s)' : '') + '</span></div>';
+          }).join('') + '</div>'
+        : '';
       var aiCard = '<article class="card anim-in" style="--i:9">' +
         cardHead('IA FANATIC — motor próprio', 'cpu', { right: U.badge('fanatic-ai-1', 'neon', 'shield-check') }) +
         '<div class="stat-tiles stat-tiles--mini stat-tiles--4" style="margin-bottom:12px">' +
@@ -2849,7 +2859,11 @@
         '</div>' +
         U.progressBlock('Exemplos com imagem para treinar o modelo exclusivo', aiPct, aiWithImg + ' de ' + aiGoal, { gold: true }) +
         '<div class="notice" style="margin-top:10px">' + icon('cpu') + '<span><strong>Como a IA FANATIC decide:</strong> aprova sozinha quando há <strong>resultado</strong> (vitória/derrota), <strong>membros do clã</strong> (brasão/TAG) e <strong>ordem/colocação</strong>; recusa sozinha imagem que não é placar, sem resultado, sem membros, jogador repetido, empate ou mais de 8 jogadores. K/D/A, objetivos, headshot, dano e mapa não bloqueiam. ' + esc(aiStatusTxt) + '</span></div>' +
-        '<div class="adm-form-actions"><button class="btn btn--secondary btn--sm" type="button" data-action="ai-training-sync">' + icon('rotate-ccw') + 'Sincronizar arquivo da IA</button></div>' +
+        '<div class="adm-form-actions" style="gap:8px;flex-wrap:wrap">' +
+          '<button class="btn btn--primary btn--sm" type="button" data-action="ai-train-batch-open">' + icon('cpu') + 'Aprimorar IA com vários prints</button>' +
+          '<button class="btn btn--secondary btn--sm" type="button" data-action="ai-training-sync">' + icon('rotate-ccw') + 'Sincronizar arquivo da IA</button>' +
+        '</div>' +
+        aiRunsHtml +
         '<div class="adm-subhead" style="margin-top:14px">Últimas decisões da IA × rótulo final</div>' +
         aiRecentHtml +
       '</article>';

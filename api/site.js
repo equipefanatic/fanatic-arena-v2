@@ -1199,6 +1199,24 @@ module.exports = async function handler(req, res) {
         return send(res, 200, Object.assign({}, statsT, { sync: syncRes }));
       }
 
+      // Rodada de aprendizado da IA FANATIC com vários prints escolhidos pelo ADM.
+      if (action === 'ai-learn-batch') {
+        if (!canManage(acc)) return fail(res, 403, 'Somente o Master pode treinar a IA FANATIC');
+        const idsL = Array.isArray(postBody && postBody.ids) ? postBody.ids : [];
+        if (!idsL.length) return fail(res, 400, 'Selecione pelo menos um print para a IA aprender');
+        const rowL = (await sql`select data from site_state where id = 1 limit 1`)[0];
+        const dataL = rowL && rowL.data && typeof rowL.data === 'object' ? rowL.data : {};
+        const runL = await aiApprove.learnFromPrints(sql, dataL, idsL, acc.nick);
+        if (!runL || !runL.ok) return fail(res, 500, (runL && runL.error) || 'Falha na rodada de aprendizado');
+        const statsL = await aiApprove.trainingStats(sql);
+        const rowAfter = (await sql`select updated_at from site_state where id = 1 limit 1`)[0];
+        return send(res, 200, Object.assign({}, statsL, {
+          run: runL,
+          learnedAliases: runL.learnedAliases || {},
+          updatedAt: rowAfter ? rowAfter.updated_at : null
+        }));
+      }
+
       // Backups do estado compartilhado: somente Master.
       if (action === 'backup-snapshot' || action === 'backup-restore') {
         if (!canManage(acc)) return fail(res, 403, 'Somente o Master pode gerenciar backups');
