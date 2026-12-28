@@ -9,8 +9,5 @@
         { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }
       ]
     }
-  ],
-  "crons": [
-    { "path": "/api/backup", "schedule": "0 6 * * *" }
   ]
 }

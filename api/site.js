@@ -2,6 +2,7 @@
 const { sql } = require('../server/lib/db');
 const { send, fail, readBody, allowMethods } = require('../server/lib/http');
 const auth = require('../server/lib/auth');
+const backupLib = require('../server/lib/backup');
 
 /* Estado compartilhado do site: leitura pública e escrita só do Master. */
 function canManage(acc) {
@@ -1082,6 +1083,8 @@ module.exports = async function handler(req, res) {
         const rr = (await sql`select data->'reactions' as reactions, updated_at from site_state where id = 1 limit 1`)[0];
         return send(res, 200, { ok: true, updatedAt: rr ? rr.updated_at : null, reactions: cleanReactions(rr && rr.reactions) });
       }
+      // Backup automático oportunista (no máximo a cada 12h) ao carregar o site.
+      try { await backupLib.maybeAutoBackup(); } catch (eBackup) { /* não bloqueia */ }
       const row = (await sql`select data, updated_at from site_state where id = 1 limit 1`)[0];
       // Migração: thumbs existentes vao para a tabela print_images.
       try { await migratePrintThumbRow(row); } catch (e) { /* segue */ }

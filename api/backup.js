@@ -2,9 +2,7 @@
 const { sql } = require('../server/lib/db');
 const { send, fail, readBody, allowMethods } = require('../server/lib/http');
 const auth = require('../server/lib/auth');
-
-const MAX_BACKUPS = 30;
-const MIN_GAP_MS = 12 * 3600 * 1000;
+const backup = require('../server/lib/backup');
 
 function normKey(v) { return String(v == null ? '' : v).normalize('NFKC').trim().toLowerCase(); }
 function isMaster(acc) {
@@ -14,37 +12,15 @@ function isMaster(acc) {
   return normKey(acc.nick) === master;
 }
 
-let tableReady = false;
-async function ensureTable() {
-  if (tableReady) return;
-  await sql`create table if not exists site_backups (
-    id bigserial primary key,
-    label text not null default '',
-    data jsonb not null,
-    created_at timestamptz not null default now()
-  )`;
-  tableReady = true;
-}
-
-async function createSnapshot(label) {
-  const row = (await sql`select data from site_state where id = 1 limit 1`)[0];
-  const data = row && row.data && typeof row.data === 'object' ? row.data : {};
-  const saved = (await sql`
-    insert into site_backups (label, data) values (${label}, ${JSON.stringify(data)}::jsonb)
-    returning id, created_at`)[0];
-  await sql`delete from site_backups where id not in (select id from site_backups order by id desc limit ${MAX_BACKUPS})`;
-  return saved;
-}
-
 /* /api/backup
-   GET  (cron ou manual): cria um snapshot do site_state (pula se o último tem < 12h).
-   GET  ?list=1          : Master lista os backups.
-   POST { action:'snapshot' } : Master força um snapshot.
-   POST { action:'restore', id } : Master restaura o site_state a partir do backup. */
+   GET  (sem args): cria um snapshot automático do site_state (pula se o último tem < 12h).
+   GET  ?list=1    : Master lista os backups.
+   POST { action:'snapshot' }        : Master força um snapshot.
+   POST { action:'restore', id }     : Master restaura o site_state pelo backup. */
 module.exports = async function handler(req, res) {
   if (!allowMethods(req, res, ['GET', 'POST'])) return;
   try {
-    await ensureTable();
+    await backup.ensureBackupTable();
 
     if (req.method === 'GET') {
       const url = String(req.url || '');
@@ -59,13 +35,10 @@ module.exports = async function handler(req, res) {
           })
         });
       }
-      const last = (await sql`select id, created_at from site_backups order by id desc limit 1`)[0];
-      if (last && (Date.now() - new Date(last.created_at).getTime()) < MIN_GAP_MS) {
-        return send(res, 200, { ok: true, skipped: true, lastBackupId: last.id, lastBackupAt: last.created_at });
-      }
-      const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-      const saved = await createSnapshot('auto ' + stamp);
-      return send(res, 200, { ok: true, backupId: saved.id, createdAt: saved.created_at });
+      const out = await backup.maybeAutoBackup();
+      if (out && out.error) return fail(res, 500, 'Não foi possível criar o backup agora');
+      if (out && out.skipped) return send(res, 200, { ok: true, skipped: true, lastBackupId: out.lastId, lastBackupAt: out.lastAt });
+      return send(res, 200, { ok: true, backupId: out.id, createdAt: out.createdAt });
     }
 
     const acc = await auth.currentAccount(sql, req);
@@ -74,8 +47,7 @@ module.exports = async function handler(req, res) {
     const action = String((body && body.action) || '');
 
     if (action === 'snapshot') {
-      const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-      const saved = await createSnapshot('manual ' + stamp + ' por ' + acc.nick);
+      const saved = await backup.createSnapshot('manual ' + backup.autoLabel().replace('auto ', '') + ' por ' + acc.nick);
       return send(res, 200, { ok: true, backupId: saved.id, createdAt: saved.created_at });
     }
 
