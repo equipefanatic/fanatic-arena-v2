@@ -1809,7 +1809,7 @@
         else if (resP === streakRes) streakN++;
         else break;
       }
-      var streakTxt = streakN ? ('Sequência: ' + streakN + ' ' + (streakRes === 'win' ? (streakN === 1 ? 'vitória' : 'vitórias') : (streakN === 1 ? 'derrota' : 'derrotas')) + ' seguidas') : '';
+      var streakTxt = streakN ? ('Sequência: ' + streakN + ' ' + (streakRes === 'win' ? (streakN === 1 ? 'vitória' : 'vitórias') : (streakN === 1 ? 'derrota' : 'derrotas')) + (streakN === 1 ? ' seguida' : ' seguidas')) : '';
       var streakBadge = streakTxt ? U.badge(streakTxt, streakRes === 'win' ? 'online' : 'live', streakRes === 'win' ? 'trending-up' : 'trending-down') : '';
       perfCard = '<section class="card side-perf" aria-label="Meu desempenho">' +
         '<div class="card__head" style="margin-bottom:8px">' +
@@ -9992,7 +9992,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '4.3', date: '28/12/2026 13:18' };
+  var SITE_BUILD = { version: '4.4', date: '28/12/2026 13:19' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {
