@@ -1191,6 +1191,11 @@ module.exports = async function handler(req, res) {
         let removedPrint = null;
         if (idxDel !== -1) { removedPrint = listDel[idxDel]; listDel.splice(idxDel, 1); }
         siteDel.matchPrints = listDel;
+        // Guarda o ID como excluído: snapshots antigos de outros aparelhos não
+        // conseguem recriar o print depois.
+        const prevDelIds = cleanOrderIdList(siteDel.printsDeleted);
+        if (prevDelIds.indexOf(delId) === -1) prevDelIds.unshift(delId);
+        siteDel.printsDeleted = prevDelIds.slice(0, 300);
         try {
           await ensurePrintImagesTable();
           await sql`delete from print_images where id = ${delId}`;
@@ -1371,6 +1376,19 @@ module.exports = async function handler(req, res) {
       data.storeOrders = mergeOrdersForMaster(currentNow.storeOrders, data.storeOrders)
         .filter(function (o) { return o && !deletedSet[String(o.id || '')]; });
       data.storeSales = Math.max(Number(currentNow.storeSales) || 0, Number(data.storeSales) || 0);
+    }
+
+    // Prints excluídos pelo Master nunca voltam por snapshots antigos/outros aparelhos.
+    const deletedPrintIds = cleanOrderIdList(
+      (Array.isArray(currentNow.printsDeleted) ? currentNow.printsDeleted : []).concat(
+        Array.isArray(data.printsDeleted) ? data.printsDeleted : []
+      )
+    );
+    data.printsDeleted = deletedPrintIds;
+    if (Array.isArray(data.matchPrints) && deletedPrintIds.length) {
+      const delPrintSet = {};
+      deletedPrintIds.forEach(function (id) { delPrintSet[String(id)] = true; });
+      data.matchPrints = data.matchPrints.filter(function (p) { return p && !delPrintSet[String(p.id || '')]; });
     }
 
     const size = JSON.stringify(data).length;
