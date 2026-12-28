@@ -1774,7 +1774,7 @@
         fgClaimCard = '<section class="card side-claim-card side-claim-card--ok" aria-label="FG das partidas">' +
           '<div class="side-claim-card__head">' +
             '<span class="side-claim-card__title">' + icon('coins') + 'FG das Partidas</span>' +
-            U.badge('Tudo resgatado', 'online', 'check-circle') +
+            U.badge('Em dia', 'online', 'check-circle') +
           '</div>' +
           '<div class="side-claim-card__value"><strong>+' + fmt(weekFgTotal) + '</strong><span>FG na semana</span></div>' +
           '<p class="side-claim-card__hint">' + (weekFgCount
@@ -1866,7 +1866,7 @@
               ? '<section class="card bonus-card bonus-card--claimed" aria-label="Bônus diário">' +
                   '<div class="bonus-card__head">' +
                     '<span class="bonus-card__title">' + icon('gift') + 'Bônus Diário</span>' +
-                    U.badge('Resgatado', 'muted', 'check') +
+                    '<span class="bonus-card__ok" title="Resgatado" aria-label="Resgatado">' + icon('check') + '</span>' +
                   '</div>' +
                   '<div class="bonus-card__cooldown">' + resetCountdown + '</div>' +
                 '</section>'
@@ -1884,7 +1884,7 @@
               ? '<section class="card bonus-card bonus-card--claimed" aria-label="Bônus diário de giro">' +
                   '<div class="bonus-card__head">' +
                     '<span class="bonus-card__title">' + icon('wheel') + 'Bônus Diário de Giro</span>' +
-                    U.badge('Resgatado', 'muted', 'check') +
+                    '<span class="bonus-card__ok" title="Resgatado" aria-label="Resgatado">' + icon('check') + '</span>' +
                   '</div>' +
                   '<div class="bonus-card__cooldown">' + resetCountdown + '</div>' +
                 '</section>'
@@ -9972,7 +9972,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '4.9', date: '28/12/2026 13:53' };
+  var SITE_BUILD = { version: '5.0', date: '28/12/2026 14:02' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

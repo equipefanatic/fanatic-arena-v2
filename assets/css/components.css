@@ -701,6 +701,12 @@ html.pet3d-ready-dragon3d .pet--dragon3d::after { content: none; }
   gap: 9px;
 }
 .stat-tiles--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Linha de 4 estatísticas mais compacta (Área do Membro): cabe valor e rótulo sem cortar */
+.stat-tiles--dense .stat-tile { gap: 8px; padding: 10px 10px; }
+.stat-tiles--dense .stat-tile__icon { width: 32px; height: 32px; border-radius: 8px; }
+.stat-tiles--dense .stat-tile__icon .ico { width: 16px; height: 16px; }
+.stat-tiles--dense .stat-tile__value { font-size: 15px; }
+.stat-tiles--dense .stat-tile__label { font-size: 9.5px; letter-spacing: .055em; }
 
 /* Mini estatísticas (3 colunas compactas, ícone acima) */
 .stat-tiles--mini { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -752,13 +758,14 @@ html.pet3d-ready-dragon3d .pet--dragon3d::after { content: none; }
 .podium__spot--2 .avatar { --av: 54px; }
 .podium__spot--3 .avatar { --av: 50px; }
 .podium__name {
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 700;
   color: var(--c-white);
   max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+  text-align: center;
 }
 .podium__pts {
   font-family: var(--f-alt);

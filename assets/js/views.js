@@ -928,8 +928,8 @@
         '<div class="stat-tiles">' +
           U.statTile('users', U.fmt(D.season.participants), 'Participantes') +
           U.statTile('gamepad', U.fmt(D.season.matches), 'Partidas') +
-          U.statTile('gift', U.fmt(D.seasonTiers.filter(function (t) { return t.active !== false; }).length), 'Faixas de prêmio', { gold: true }) +
-          U.statTile('calendar', daysLeft(S) + ' dias', 'Dias restantes', { gold: true }) +
+          U.statTile('gift', U.fmt(D.seasonTiers.filter(function (t) { return t.active !== false; }).length), 'Faixas', { gold: true }) +
+          U.statTile('calendar', daysLeft(S) + ' dias', 'Dias', { gold: true }) +
         '</div>' +
       '</section>';
 
@@ -1933,7 +1933,7 @@
 
     var globe =
       '<article class="card bingo-globe-card anim-in" style="--i:2">' +
-        cardHead('Globo de sorteio', 'wheel', { right: bingoStatusBadge(st) }) +
+        cardHead('Globo de sorteio', 'wheel') +
         '<div class="bingo-globe' + (b.animating ? ' is-animating' : (st === 'running' ? ' is-spinning' : '')) + '">' +
           '<div class="bingo-globe__cage" aria-hidden="true">' +
             [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].map(function (i) {
@@ -2044,22 +2044,22 @@
       '</section>';
 
     var stats =
-      '<div class="stat-tiles stat-tiles--4 anim-in" style="--i:2">' +
+      '<div class="stat-tiles stat-tiles--4 stat-tiles--dense anim-in" style="--i:2">' +
         U.statTile('gamepad', U.fmt(u.matches), 'Partidas') +
         U.statTile('trophy', U.fmt(u.wins), 'Vitórias', { gold: true }) +
         U.statTile('trending-down', U.fmt(u.losses), 'Derrotas') +
         U.statTile('percent', winRateTxt, 'Aproveitamento') +
       '</div>' +
-      '<div class="stat-tiles stat-tiles--4 anim-in" style="--i:2">' +
+      '<div class="stat-tiles stat-tiles--4 stat-tiles--dense anim-in" style="--i:2">' +
         U.statTile('star', U.fmt(u.points), 'Pontos', { gold: true }) +
         U.statTile('target', U.fmt(u.kills), 'Kills') +
         U.statTile('users', U.fmt(u.assists), 'Assistências') +
         U.statTile('x-circle', U.fmt(u.deaths), 'Mortes') +
       '</div>' +
-      '<div class="stat-tiles stat-tiles--4 anim-in" style="--i:2">' +
+      '<div class="stat-tiles stat-tiles--4 stat-tiles--dense anim-in" style="--i:2">' +
         U.statTile('wallet', U.fmt(S.fg) + ' FG', 'Saldo FG', { gold: true }) +
         U.statTile('shield', u.patente ? '<span title="' + esc(U.patenteFull(u.patente)) + '">' + esc(U.patenteName(u.patente)) + '</span>' : '—', u.patente ? 'Patente ' + esc(String(u.patente).toUpperCase()) : 'Patente PB', { cls: 'stat-tile--patente' }) +
-        U.statTile('wheel', U.fmt(giros), 'Giros realizados') +
+        U.statTile('wheel', U.fmt(giros), 'Giros totais') +
         U.statTile('gift', U.fmt(S.bonusSpins), 'Giros bônus') +
       '</div>';
 
@@ -2239,10 +2239,10 @@
     );
 
     var stats = '<div class="stat-tiles stat-tiles--4 anim-in" style="--i:1">' +
-      U.statTile('users', String(recruited.length), 'Membros recrutados') +
-      U.statTile('coins', U.fmt(wallet.fg), 'FG para distribuir', { gold: true }) +
-      U.statTile('wheel', U.fmt(wallet.spins), 'Giros para distribuir', { gold: true }) +
-      U.statTile('clock', refreshIn + ' dias', 'Próxima recarga') +
+      U.statTile('users', String(recruited.length), 'Recrutados') +
+      U.statTile('coins', U.fmt(wallet.fg), 'FG carteira', { gold: true }) +
+      U.statTile('wheel', U.fmt(wallet.spins), 'Giros carteira', { gold: true }) +
+      U.statTile('clock', refreshIn + ' dias', 'Recarga em') +
     '</div>';
 
     var membersCard = '<article class="card anim-in" style="--i:2">' +
