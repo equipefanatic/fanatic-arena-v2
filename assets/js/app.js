@@ -1862,29 +1862,41 @@
       (logged
         ? '<div class="side-category">' +
             '<span class="side-category__label">' + icon('gift') + 'Bônus</span>' +
-            '<section class="card bonus-card" aria-label="Bônus diário">' +
-              '<div class="bonus-card__head">' +
-                '<span class="bonus-card__title">' + icon('gift') + 'Bônus Diário</span>' +
-                U.badge('Dia ' + bonusDay + '/7', 'gold') +
-              '</div>' +
-              '<div class="bonus-card__value"><strong>+' + fmt(bonus) + '</strong><span>FG</span></div>' +
-              '<div class="bonus-card__streak" aria-hidden="true">' + pips + '</div>' +
-              '<p class="bonus-card__hint">' + (claimedToday ? 'Bônus de hoje já resgatado. Volte amanhã para manter a sequência.' : 'Resgate seu bônus diário e mantenha a sequência de ' + S.bonusStreak + ' dias.') + '</p>' +
-              (claimedToday
-                ? '<div class="bonus-card__cooldown"><span class="bonus-card__cooldown-lbl">' + icon('clock') + 'Próximo bônus em</span>' + resetCountdown + '</div>'
-                : '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="claim-bonus">' + icon('gift') + 'Resgatar bônus</button>') +
-            '</section>' +
-            '<section class="card bonus-card" aria-label="Bônus diário de giro">' +
-              '<div class="bonus-card__head">' +
-                '<span class="bonus-card__title">' + icon('wheel') + 'Bônus Diário de Giro</span>' +
-                U.badge(claimedSpinToday ? 'Resgatado' : 'Disponível', claimedSpinToday ? 'muted' : 'gold') +
-              '</div>' +
-              '<div class="bonus-card__value"><strong>+1</strong><span>GIRO</span></div>' +
-              '<p class="bonus-card__hint">' + (claimedSpinToday ? 'Giro de hoje já resgatado. Volte amanhã para ganhar outro.' : 'Resgate 1 giro bônus por dia para usar na Roleta de FG.') + '</p>' +
-              (claimedSpinToday
-                ? '<div class="bonus-card__cooldown"><span class="bonus-card__cooldown-lbl">' + icon('clock') + 'Próximo giro em</span>' + resetCountdown + '</div>'
-                : '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="claim-spin-bonus">' + icon('wheel') + 'Resgatar 1 giro</button>') +
-            '</section>' +
+            (claimedToday
+              ? '<section class="card bonus-card bonus-card--claimed" aria-label="Bônus diário">' +
+                  '<div class="bonus-card__head">' +
+                    '<span class="bonus-card__title">' + icon('gift') + 'Bônus Diário</span>' +
+                    U.badge('Resgatado', 'muted', 'check') +
+                  '</div>' +
+                  '<div class="bonus-card__cooldown">' + resetCountdown + '</div>' +
+                '</section>'
+              : '<section class="card bonus-card" aria-label="Bônus diário">' +
+                  '<div class="bonus-card__head">' +
+                    '<span class="bonus-card__title">' + icon('gift') + 'Bônus Diário</span>' +
+                    U.badge('Dia ' + bonusDay + '/7', 'gold') +
+                  '</div>' +
+                  '<div class="bonus-card__value"><strong>+' + fmt(bonus) + '</strong><span>FG</span></div>' +
+                  '<div class="bonus-card__streak" aria-hidden="true">' + pips + '</div>' +
+                  '<p class="bonus-card__hint">Resgate seu bônus diário e mantenha a sequência de ' + S.bonusStreak + ' dias.</p>' +
+                  '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="claim-bonus">' + icon('gift') + 'Resgatar bônus</button>' +
+                '</section>') +
+            (claimedSpinToday
+              ? '<section class="card bonus-card bonus-card--claimed" aria-label="Bônus diário de giro">' +
+                  '<div class="bonus-card__head">' +
+                    '<span class="bonus-card__title">' + icon('wheel') + 'Bônus Diário de Giro</span>' +
+                    U.badge('Resgatado', 'muted', 'check') +
+                  '</div>' +
+                  '<div class="bonus-card__cooldown">' + resetCountdown + '</div>' +
+                '</section>'
+              : '<section class="card bonus-card" aria-label="Bônus diário de giro">' +
+                  '<div class="bonus-card__head">' +
+                    '<span class="bonus-card__title">' + icon('wheel') + 'Bônus Diário de Giro</span>' +
+                    U.badge('Disponível', 'gold') +
+                  '</div>' +
+                  '<div class="bonus-card__value"><strong>+1</strong><span>GIRO</span></div>' +
+                  '<p class="bonus-card__hint">Resgate 1 giro bônus por dia para usar na Roleta de FG.</p>' +
+                  '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="claim-spin-bonus">' + icon('wheel') + 'Resgatar 1 giro</button>' +
+                '</section>') +
             sidebarMissions +
           '</div>'
         : '') +
@@ -9971,7 +9983,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '4.5', date: '28/12/2026 13:32' };
+  var SITE_BUILD = { version: '4.6', date: '28/12/2026 13:38' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {
