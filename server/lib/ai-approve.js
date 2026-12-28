@@ -207,6 +207,56 @@ async function saveTrainingSample(sql, row) {
   } catch (e) { return false; }
 }
 
+/* Decisão da IA para um print: usa a decisão gravada no envio ou reaplica o
+   motor nas mesmas regras sobre a leitura salva (para os prints antigos). */
+function decisionForTraining(p) {
+  if (!p) return null;
+  if (p.aiVerdict && typeof p.aiVerdict === 'object') return p.aiVerdict;
+  const a = p.analysis || {};
+  if (!a.fields && !(Array.isArray(a.players) && a.players.length)) return null;
+  const f = a.fields || {};
+  const players = (Array.isArray(a.players) ? a.players : [])
+    .filter(function (pl) { return pl && pl.matchedNick; })
+    .map(function (pl) { return { nick: pl.matchedNick, hasClanCrest: !!pl.hasClanCrest }; });
+  const d = decidePrint(Object.assign({}, f, {
+    players: players,
+    side: f.side || null, result: f.result || null,
+    scoreFanatic: f.scoreFanatic != null ? f.scoreFanatic : null,
+    scoreEnemy: f.scoreEnemy != null ? f.scoreEnemy : null,
+    leftScore: f.leftScore != null ? f.leftScore : null,
+    rightScore: f.rightScore != null ? f.rightScore : null,
+    winnerSide: f.winnerSide || null
+  }));
+  return Object.assign({}, d, { backfilled: true });
+}
+
+/* Atualiza só o rótulo/leitura/decisão de um print já existente no arquivo de
+   treino (mantém a imagem gravada no envio). Se o print ainda não tem linha
+   no arquivo, não cria registro sem imagem. */
+async function saveTrainingLabelForPrint(sql, p) {
+  try {
+    if (!p || !p.id) return false;
+    await ensureTrainingTable(sql);
+    const id = String(p.id).slice(0, 60);
+    const a = p.analysis || {};
+    const fieldsJson = JSON.stringify({ fields: a.fields || {}, players: a.players || [], signature: a.signature || null, source: a.source || null });
+    const metaJson = JSON.stringify(metaForPrint(p));
+    const decisionObj = decisionForTraining(p);
+    const decisionJson = decisionObj ? JSON.stringify(decisionObj) : null;
+    const label = labelForPrint(p);
+    const r = await sql`
+      update ai_training set
+        label = ${label},
+        fields = ${fieldsJson}::jsonb,
+        decision = coalesce(${decisionJson}::jsonb, decision),
+        meta = ${metaJson}::jsonb,
+        updated_at = now()
+      where print_id = ${id}
+      returning print_id`;
+    return !!(r && r.length);
+  } catch (e) { return false; }
+}
+
 function labelForPrint(p) {
   if (!p) return 'pendente';
   if (p.status === 'approved') return p.correctedAt ? 'corrigida' : 'aprovada';
@@ -278,7 +328,7 @@ async function syncTrainingFromSite(sql, siteData, opts) {
       if (!image && !hasExisting) continue; // sem foto e sem registro prévio: nada a guardar
       const a = p.analysis || {};
       const fields = { fields: a.fields || {}, players: a.players || [], signature: a.signature || null, source: a.source || null };
-      const decision = p.aiVerdict || null;
+      const decision = decisionForTraining(p);
       const label = labelForPrint(p);
       await saveTrainingSample(sql, {
         printId: id, image: image, sig: p.serverSig || a.signature || null,
@@ -296,6 +346,7 @@ async function syncTrainingFromSite(sql, siteData, opts) {
 async function trainingStats(sql) {
   try {
     await ensureTrainingTable(sql);
+    const GOAL = 300;
     const totalRow = (await sql`select count(*)::int as total, count(image)::int as with_image from ai_training`)[0] || {};
     const labelRows = await sql`select coalesce(label, 'sem_rotulo') as label, count(*)::int as n from ai_training group by coalesce(label, 'sem_rotulo')`;
     const labels = {};
@@ -303,14 +354,61 @@ async function trainingStats(sql) {
     const decisionRows = await sql`select coalesce(decision->>'decision', 'sem_decisao') as d, count(*)::int as n from ai_training group by coalesce(decision->>'decision', 'sem_decisao')`;
     const decisions = {};
     decisionRows.forEach(function (r) { if (r && r.d) decisions[r.d] = Number(r.n) || 0; });
+    const withImage = Number(totalRow.with_image) || 0;
+    const labeled = (Number(labels.aprovada) || 0) + (Number(labels.recusada) || 0) + (Number(labels.corrigida) || 0);
+
+    // Acerto da IA FANATIC comparado com o rótulo final do ADM/Auxiliar.
+    const pairRows = await sql`
+      select coalesce(decision->>'decision', '') as d, coalesce(label, '') as l, count(*)::int as n
+      from ai_training
+      where decision is not null and label in ('aprovada', 'recusada', 'corrigida')
+      group by 1, 2`;
+    let agree = 0, disagree = 0, correctedByAdm = 0;
+    pairRows.forEach(function (r) {
+      const d = r && r.d, l = r && r.l, n = Number(r && r.n) || 0;
+      if (!d) return;
+      if (d === 'approve' && l === 'aprovada') agree += n;
+      else if (d === 'reject' && l === 'recusada') agree += n;
+      else if (l === 'corrigida') correctedByAdm += n;
+      else disagree += n;
+    });
+    const judged = agree + disagree + correctedByAdm;
+    const accuracy = judged ? Math.round((agree / judged) * 100) : null;
+
+    const recentRows = await sql`
+      select print_id, label, decision, meta, updated_at
+      from ai_training order by updated_at desc limit 10`;
+    const recent = (recentRows || []).map(function (r) {
+      const d = (r && r.decision && typeof r.decision === 'object') ? r.decision : {};
+      const mt = (r && r.meta && typeof r.meta === 'object') ? r.meta : {};
+      return {
+        id: r.print_id,
+        label: r.label || '',
+        status: mt.status || '',
+        rejectNote: mt.rejectNote || '',
+        decision: d.decision || '',
+        verdict: d.verdict || '',
+        confidence: Number(d.confidence) || 0,
+        reason: (Array.isArray(d.reasons) && d.reasons[0]) || '',
+        at: r.updated_at
+      };
+    });
+
     return {
       ok: true, engine: AI_ENGINE,
       total: Number(totalRow.total) || 0,
-      withImage: Number(totalRow.with_image) || 0,
-      labels: labels, decisions: decisions
+      withImage: withImage,
+      labeled: labeled,
+      labels: labels, decisions: decisions,
+      agreement: { correct: agree, wrong: disagree, corrected: correctedByAdm, judged: judged },
+      accuracy: accuracy,
+      goal: GOAL,
+      goalPct: Math.min(100, Math.round((withImage / GOAL) * 100)),
+      readyForTraining: withImage >= GOAL,
+      recent: recent
     };
   } catch (e) {
-    return { ok: false, error: String((e && e.message) || e), total: 0, withImage: 0, labels: {}, decisions: {} };
+    return { ok: false, error: String((e && e.message) || e), total: 0, withImage: 0, labels: {}, decisions: {}, recent: [] };
   }
 }
 
@@ -319,6 +417,7 @@ module.exports = {
   decidePrint,
   ensureTrainingTable,
   saveTrainingSample,
+  saveTrainingLabelForPrint,
   syncTrainingFromSite,
   trainingStats,
   labelForPrint

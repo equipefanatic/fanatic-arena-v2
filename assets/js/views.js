@@ -2803,6 +2803,57 @@
           (aliasCount ? '<div class="adm-form-actions"><button class="btn btn--ghost btn--sm" type="button" data-action="reset-learning">' + icon('trash') + 'Limpar apelidos aprendidos</button></div>' : '') +
         '</article>';
 
+      /* ---------- IA FANATIC: motor próprio + arquivo de treino ---------- */
+      var aiD = S.aiDataset || {};
+      var aiLabels = aiD.labels || {};
+      var aiDecisions = aiD.decisions || {};
+      var aiWithImg = Number(aiD.withImage) || 0;
+      var aiGoal = Number(aiD.goal) || 300;
+      var aiPct = aiD.goalPct != null ? Number(aiD.goalPct) : Math.min(100, Math.round((aiWithImg / aiGoal) * 100));
+      var aiAcc = (aiD.accuracy === null || aiD.accuracy === undefined) ? null : Number(aiD.accuracy);
+      var aiRecent = Array.isArray(aiD.recent) ? aiD.recent : [];
+      var aiVerdictName = function (dc) { return dc === 'approve' ? 'Aprovou' : (dc === 'reject' ? 'Recusou' : (dc === 'review' ? 'Revisar' : '—')); };
+      var aiRecentHtml = aiRecent.length
+        ? '<div class="table-wrap"><table class="table">' +
+            '<thead><tr><th>Partida</th><th>Decisão da IA</th><th>Rótulo do ADM</th><th>Situação</th></tr></thead>' +
+            '<tbody>' + aiRecent.map(function (r) {
+              var okAi = (r.decision === 'approve' && r.label === 'aprovada') || (r.decision === 'reject' && r.label === 'recusada');
+              var sit = r.decision
+                ? (okAi ? U.badge('Bateu', 'online', 'check')
+                  : (r.label === 'corrigida' ? U.badge('Corrigida pelo ADM', 'gold', 'settings') : U.badge('Divergiu', 'live', 'alert')))
+                : U.badge('Sem decisão da IA', 'muted', 'info');
+              return '<tr>' +
+                '<td><strong>' + esc(String(r.id || '').toUpperCase()) + '</strong></td>' +
+                '<td>' + esc(aiVerdictName(r.decision)) + (r.confidence ? ' <span class="txt-xs muted">' + esc(String(r.confidence)) + '%</span>' : '') + '</td>' +
+                '<td>' + esc(r.label || '—') + '</td>' +
+                '<td>' + sit + '</td>' +
+              '</tr>';
+            }).join('') + '</tbody>' +
+          '</table></div>'
+        : '<div class="empty">' + icon('cpu') + '<strong>Arquivo de treino vazio</strong><span>Envie um print para a IA FANATIC começar a registrar decisões e rótulos.</span></div>';
+      var aiStatusTxt = aiWithImg >= aiGoal
+        ? 'Meta atingida: já temos exemplos suficientes para iniciar o treino do modelo exclusivo FANATIC.'
+        : ('Faltam ' + (aiGoal - aiWithImg) + ' print(s) com imagem para a meta de ' + aiGoal + ' exemplos de treino.');
+      var aiCard = '<article class="card anim-in" style="--i:9">' +
+        cardHead('IA FANATIC — motor próprio', 'cpu', { right: U.badge('fanatic-ai-1', 'neon', 'shield-check') }) +
+        '<div class="stat-tiles stat-tiles--mini stat-tiles--4" style="margin-bottom:12px">' +
+          U.statTile('image', U.fmt(aiWithImg), 'Prints no treino') +
+          U.statTile('check-circle', U.fmt(aiLabels.aprovada || 0), 'Aprovadas', { gold: true }) +
+          U.statTile('x-circle', U.fmt(aiLabels.recusada || 0), 'Recusadas') +
+          U.statTile('settings', U.fmt(aiLabels.corrigida || 0), 'Corrigidas') +
+        '</div>' +
+        '<div class="kv-list">' +
+          '<div class="kv-row"><span>Decisões do motor registradas</span><span>' + (aiDecisions.approve || 0) + ' aprovou • ' + (aiDecisions.reject || 0) + ' recusou • ' + (aiDecisions.review || 0) + ' revisar</span></div>' +
+          '<div class="kv-row"><span>Acerto da IA comparado ao ADM</span><span>' + (aiAcc === null ? 'Aguardando decisões da IA…' : ('<strong class="gold-value">' + aiAcc + '%</strong> (' + ((aiD.agreement && aiD.agreement.correct) || 0) + ' de ' + ((aiD.agreement && aiD.agreement.judged) || 0) + ')')) + '</span></div>' +
+          '<div class="kv-row"><span>Exemplos rotulados</span><span>' + (aiD.labeled || ((aiLabels.aprovada || 0) + (aiLabels.recusada || 0) + (aiLabels.corrigida || 0))) + '</span></div>' +
+        '</div>' +
+        U.progressBlock('Exemplos com imagem para treinar o modelo exclusivo', aiPct, aiWithImg + ' de ' + aiGoal, { gold: true }) +
+        '<div class="notice" style="margin-top:10px">' + icon('cpu') + '<span><strong>Como a IA FANATIC decide:</strong> aprova sozinha quando há <strong>resultado</strong> (vitória/derrota), <strong>membros do clã</strong> (brasão/TAG) e <strong>ordem/colocação</strong>; recusa sozinha imagem que não é placar, sem resultado, sem membros, jogador repetido, empate ou mais de 8 jogadores. K/D/A, objetivos, headshot, dano e mapa não bloqueiam. ' + esc(aiStatusTxt) + '</span></div>' +
+        '<div class="adm-form-actions"><button class="btn btn--secondary btn--sm" type="button" data-action="ai-training-sync">' + icon('rotate-ccw') + 'Sincronizar arquivo da IA</button></div>' +
+        '<div class="adm-subhead" style="margin-top:14px">Últimas decisões da IA × rótulo final</div>' +
+        aiRecentHtml +
+      '</article>';
+
       content =
         '<article class="card anim-in" style="--i:3">' +
           cardHead('Prints para conferência', 'scan', { right: '<div class="adm-head-actions">' + U.badge(pending.length + ' pendente' + (pending.length === 1 ? '' : 's'), pending.length ? 'live' : 'muted', 'clock') + U.badge(processing.length + ' em análise', 'online', 'cpu') + '</div>' }) +
@@ -2813,6 +2864,7 @@
           cardHead('Todos os envios', 'history', { right: U.badge(prints.length + ' print' + (prints.length === 1 ? '' : 's'), 'muted') }) +
           allList +
         '</article>' +
+        aiCard +
         '<article class="card anim-in" style="--i:5">' +
           cardHead('Pontos por colocação na vitória', 'target', { right: U.badge('Editável', 'gold', 'settings') }) +
           rulesForm +

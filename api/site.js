@@ -1394,6 +1394,7 @@ module.exports = async function handler(req, res) {
         const savedC = (await sql`
           update site_state set data = ${JSON.stringify(siteC)}::jsonb, updated_at = now() where id = 1
           returning updated_at`)[0];
+        try { await aiApprove.saveTrainingLabelForPrint(sql, updatedC); } catch (eTrainLbl) { /* segue */ }
         return send(res, 200, { ok: true, print: updatedC, members: updatedMembers, updatedAt: savedC ? savedC.updated_at : null });
       }
 
@@ -1699,11 +1700,37 @@ module.exports = async function handler(req, res) {
     const size = JSON.stringify(data).length;
     if (size > 4000000) return fail(res, 413, 'Dados grandes demais');
 
+    // Atualiza o rótulo do arquivo de treino da IA FANATIC para os prints que
+    // mudaram de status/foram corrigidos nesta gravação (aprovada/recusada/corrigida).
+    async function syncChangedTrainingLabels() {
+      try {
+        const prevList = Array.isArray(currentNow.matchPrints) ? currentNow.matchPrints : [];
+        const prevById = {};
+        prevList.forEach(function (p) { if (p && p.id) prevById[String(p.id)] = p; });
+        const listNow = Array.isArray(data.matchPrints) ? data.matchPrints : [];
+        let done = 0;
+        for (let i = 0; i < listNow.length && done < 8; i++) {
+          const p = listNow[i];
+          if (!p || !p.id) continue;
+          const old = prevById[String(p.id)];
+          if (!old) continue; // print novo: amostra já gravada em /api/print/analyze
+          const changed = old.status !== p.status ||
+            (Number(old.correctedAt) || 0) !== (Number(p.correctedAt) || 0) ||
+            String(old.rejectNote || '') !== String(p.rejectNote || '') ||
+            ((old.awards || []).length !== (p.awards || []).length);
+          if (!changed) continue;
+          done++;
+          await aiApprove.saveTrainingLabelForPrint(sql, p);
+        }
+      } catch (eLabels) { /* não bloqueia o salvamento */ }
+    }
+
     if (autoBase) {
       const upd = (await sql`
         update site_state set data = ${JSON.stringify(data)}::jsonb, updated_at = now()
         where id = 1 and updated_at = ${autoBase.updated_at} returning updated_at`)[0];
       if (!upd) return fail(res, 409, 'Dados desatualizados: atualize a página');
+      await syncChangedTrainingLabels();
       return send(res, 200, { ok: true, bytes: size, updatedAt: upd.updated_at, reactions: data.reactions || {} });
     }
 
@@ -1711,6 +1738,7 @@ module.exports = async function handler(req, res) {
       insert into site_state (id, data, updated_at) values (1, ${JSON.stringify(data)}::jsonb, now())
       on conflict (id) do update set data = excluded.data, updated_at = now()
       returning updated_at`)[0];
+    await syncChangedTrainingLabels();
     return send(res, 200, { ok: true, bytes: size, updatedAt: saved ? saved.updated_at : null, reactions: data.reactions || {} });
   } catch (err) {
     return fail(res, 500, err.message || 'Erro interno');

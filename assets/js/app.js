@@ -1995,6 +1995,51 @@
     return 'da ' + (l.charAt(0).toLowerCase() + l.slice(1));
   }
 
+  /* Arquivo de treino da IA FANATIC (estatísticas do motor próprio): carregado
+     só no painel ADM → Partidas, com cache de 60s no estado local. */
+  var aiDatasetLoading = false;
+  var aiDatasetFetchedAt = 0;
+  function loadAiDataset(force, notify) {
+    if (!isMaster() || !isLoggedIn() || aiDatasetLoading) return;
+    if (!force && (Date.now() - aiDatasetFetchedAt) < 60000) return;
+    aiDatasetLoading = true;
+    fetch('/api/site?aiDataset=1' + (force ? '&sync=1' : '') + '&_=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        aiDatasetFetchedAt = Date.now();
+        aiDatasetLoading = false;
+        if (!j || !j.ok) {
+          if (notify) toast('IA FANATIC', (j && j.error) || 'Não foi possível carregar o arquivo de treino.', 'gold');
+          return;
+        }
+        S.aiDataset = {
+          at: Date.now(),
+          engine: j.engine || 'fanatic-ai-1',
+          total: Number(j.total) || 0,
+          withImage: Number(j.withImage) || 0,
+          labeled: Number(j.labeled) || 0,
+          labels: j.labels || {},
+          decisions: j.decisions || {},
+          agreement: j.agreement || null,
+          accuracy: (j.accuracy === null || j.accuracy === undefined) ? null : Number(j.accuracy),
+          goal: Number(j.goal) || 300,
+          goalPct: Number(j.goalPct) || 0,
+          readyForTraining: !!j.readyForTraining,
+          recent: Array.isArray(j.recent) ? j.recent : []
+        };
+        try { save(); } catch (eSaveAi) {}
+        if (route === 'adm' && S.admTab === 'matches') refresh();
+        if (notify) {
+          toast('IA FANATIC sincronizada', (S.aiDataset.withImage || 0) + ' print(s) com imagem no arquivo de treino • ' +
+            (S.aiDataset.decisions.approve || 0) + ' aprovações e ' + (S.aiDataset.decisions.reject || 0) + ' recusas da IA.', 'neon');
+        }
+      })
+      .catch(function () {
+        aiDatasetLoading = false;
+        if (notify) toast('IA FANATIC', 'Não foi possível sincronizar agora. Tente novamente.', 'gold');
+      });
+  }
+
   function refresh(animate) {
     if (!isLoggedIn()) closePanels();
     healStalePrints();
@@ -2015,6 +2060,7 @@
     hydratePrintThumbImgs();
     if (autoFg > 0) toast('Conquistas entregues automaticamente!', '+' + fmt(autoFg) + ' FG creditados no seu saldo.', 'gold');
     checkCelebrations();
+    try { if (route === 'adm' && S.admTab === 'matches' && isMaster() && isLoggedIn()) loadAiDataset(); } catch (eAiLoad) { /* opcional */ }
   }
 
   /* ==========================================================================
@@ -8990,7 +9036,7 @@ function openPrintImageModal(id) {
      DESPACHO DE AÇÕES
      ========================================================================== */
   /* Ações exclusivas do painel ADM: exigem sessão + cargo Master. */
-  var ADMIN_ONLY = /^(adm-|view-user|edit-member|delete-member|delete-account|add-fg|add-spins|edit-product|toggle-product|delete-product|restore-removed|add-product|edit-draw|add-draw|run-draw|delete-draw|edit-tier|toggle-tier|delete-tier|add-tier|edit-premium|toggle-premium|delete-premium|add-premium|edit-achievement|toggle-achievement|delete-achievement|add-achievement|rename-player|delete-order|bingo-open|bingo-start|bingo-stop|bingo-cancel|bingo-mode|bingo-next-ball|delete-bingo-history|clear-bingo-history|auto-check-bingo|revoke-print|delete-print)/;
+  var ADMIN_ONLY = /^(adm-|view-user|edit-member|delete-member|delete-account|add-fg|add-spins|edit-product|toggle-product|delete-product|restore-removed|add-product|edit-draw|add-draw|run-draw|delete-draw|edit-tier|toggle-tier|delete-tier|add-tier|edit-premium|toggle-premium|delete-premium|add-premium|edit-achievement|toggle-achievement|delete-achievement|add-achievement|rename-player|delete-order|bingo-open|bingo-start|bingo-stop|bingo-cancel|bingo-mode|bingo-next-ball|delete-bingo-history|clear-bingo-history|auto-check-bingo|revoke-print|delete-print|ai-training-sync)/;
 
   function handleAction(action, el, event) {
     if (ADMIN_ONLY.test(action) && (!isMaster() || !isLoggedIn())) {
@@ -9192,6 +9238,7 @@ function openPrintImageModal(id) {
         save(); refresh();
         return;
       case 'open-print-upload': openPrintUploadModal(); return;
+      case 'ai-training-sync': loadAiDataset(true, true); return;
       case 'review-print': openPrintReviewModal(el.dataset.id); return;
       case 'correct-print': openPrintReviewModal(el.dataset.id, { correct: true }); return;
       case 'reanalyze-print': reanalyzePrint(el.dataset.id); return;
@@ -9660,7 +9707,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '3.7', date: '28/12/2026 01:37' };
+  var SITE_BUILD = { version: '3.8', date: '28/12/2026 01:41' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {
