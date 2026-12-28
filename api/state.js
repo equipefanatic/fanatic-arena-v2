@@ -29,6 +29,20 @@ module.exports = async function handler(req, res) {
     }
     const data = body && body.data;
     if (!data || typeof data !== 'object' || Array.isArray(data)) return fail(res, 400, 'Dados inválidos');
+    // Sanidade dos campos de saldo/giros (nunca aceita NaN, negativo ou absurdo).
+    if (data.fg !== undefined) {
+      const fgN = Number(data.fg);
+      if (!isFinite(fgN) || fgN < 0 || fgN > 1000000) return fail(res, 400, 'Saldo de FG inválido');
+      data.fg = Math.round(fgN * 100) / 100;
+    }
+    if (data.bonusSpins !== undefined) {
+      const spN = Number(data.bonusSpins);
+      if (!isFinite(spN) || spN < 0 || spN > 100000) return fail(res, 400, 'Giros inválidos');
+      data.bonusSpins = Math.round(spN);
+    }
+    if (data.ledger !== undefined && !Array.isArray(data.ledger)) data.ledger = [];
+    if (data.ownedItems !== undefined && !Array.isArray(data.ownedItems)) data.ownedItems = [];
+    if (data.readNotifications !== undefined && !Array.isArray(data.readNotifications)) data.readNotifications = [];
     const size = JSON.stringify(data).length;
     if (size > 2000000) return fail(res, 413, 'Dados grandes demais');
 
