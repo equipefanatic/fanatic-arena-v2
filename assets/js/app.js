@@ -2052,7 +2052,7 @@
       var ai = m.aiVerdict || null;
       var aiTxt = ai
         ? (ai.decision === 'approve' ? 'IA aprovou' : (ai.decision === 'reject' ? 'IA recusou' : (ai.decision === 'review' ? 'IA pediu revisão' : (ai.verdict || 'IA'))))
-        : 'Sem decisão da IA ainda';
+        : 'Decisão do motor não registrada (print antigo)';
       var label = m.status === 'approved' ? (m.correctedAt ? 'Corrigida pelo ADM' : 'Aprovada') : (m.status === 'rejected' ? 'Recusada' : 'Pendente');
       var checked = (m.status === 'approved' || m.status === 'rejected') ? ' checked' : '';
       return '<label class="list-row" style="cursor:pointer;align-items:center;gap:9px;padding:7px 4px;border-bottom:1px solid rgba(37,37,37,.6);display:flex">' +
@@ -9801,7 +9801,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '3.9', date: '28/12/2026 01:43' };
+  var SITE_BUILD = { version: '4.0', date: '28/12/2026 01:45' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {

@@ -456,7 +456,13 @@ async function trainingStats(sql) {
     const labelRows = await sql`select coalesce(label, 'sem_rotulo') as label, count(*)::int as n from ai_training group by coalesce(label, 'sem_rotulo')`;
     const labels = {};
     labelRows.forEach(function (r) { if (r && r.label) labels[r.label] = Number(r.n) || 0; });
-    const decisionRows = await sql`select coalesce(decision->>'decision', 'sem_decisao') as d, count(*)::int as n from ai_training group by coalesce(decision->>'decision', 'sem_decisao')`;
+    // Conta como decisão do motor somente as tomadas na hora do envio (as
+    // recalculadas depois nos prints antigos ficam como leitura/treino).
+    const decisionRows = await sql`
+      select coalesce(decision->>'decision', 'sem_decisao') as d, count(*)::int as n
+      from ai_training
+      where decision is null or coalesce(decision->>'backfilled', 'false') <> 'true'
+      group by coalesce(decision->>'decision', 'sem_decisao')`;
     const decisions = {};
     decisionRows.forEach(function (r) { if (r && r.d) decisions[r.d] = Number(r.n) || 0; });
     const withImage = Number(totalRow.with_image) || 0;
@@ -466,7 +472,8 @@ async function trainingStats(sql) {
     const pairRows = await sql`
       select coalesce(decision->>'decision', '') as d, coalesce(label, '') as l, count(*)::int as n
       from ai_training
-      where decision is not null and label in ('aprovada', 'recusada', 'corrigida')
+      where decision is not null and coalesce(decision->>'backfilled', 'false') <> 'true'
+        and label in ('aprovada', 'recusada', 'corrigida')
       group by 1, 2`;
     let agree = 0, disagree = 0, correctedByAdm = 0;
     pairRows.forEach(function (r) {
@@ -486,15 +493,16 @@ async function trainingStats(sql) {
     const recent = (recentRows || []).map(function (r) {
       const d = (r && r.decision && typeof r.decision === 'object') ? r.decision : {};
       const mt = (r && r.meta && typeof r.meta === 'object') ? r.meta : {};
+      const wasBackfilled = d.backfilled === true;
       return {
         id: r.print_id,
         label: r.label || '',
         status: mt.status || '',
         rejectNote: mt.rejectNote || '',
-        decision: d.decision || '',
-        verdict: d.verdict || '',
-        confidence: Number(d.confidence) || 0,
-        reason: (Array.isArray(d.reasons) && d.reasons[0]) || '',
+        decision: wasBackfilled ? '' : (d.decision || ''),
+        verdict: wasBackfilled ? '' : (d.verdict || ''),
+        confidence: wasBackfilled ? 0 : (Number(d.confidence) || 0),
+        reason: wasBackfilled ? '' : ((Array.isArray(d.reasons) && d.reasons[0]) || ''),
         at: r.updated_at
       };
     });
