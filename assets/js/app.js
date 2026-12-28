@@ -1728,6 +1728,108 @@
     }).join('');
 
     var sidebarMissions = (H.sidebarMissionCard) ? H.sidebarMissionCard(S) : '';
+
+    /* FG das partidas: FG de print aprovado esperando resgate ou, se já está
+       tudo em dia (crédito automático), o total recebido nesta semana. */
+    var fgClaimableList = (S.matchPrints || []).filter(function (m) {
+      if (!m || m.status !== 'approved' || (m.owner || SELF_NICK) !== SELF_NICK) return false;
+      return matchFgState(m).state === 'claimable';
+    });
+    var fgClaimTotal = 0, fgClaimSoon = 0;
+    fgClaimableList.forEach(function (m) {
+      fgClaimTotal = round2(fgClaimTotal + (Number(m.fgAmount) || 0));
+      var untilFg = (m.approvedAt || m.at) + (m.fgWindowMin || (D.matchFg && D.matchFg.windowMin) || 60) * 60000;
+      if (!fgClaimSoon || untilFg < fgClaimSoon) fgClaimSoon = untilFg;
+    });
+    var selfCanonLeft = D.canonicalNick(SELF_NICK);
+    var weekFgTotal = 0, weekFgCount = 0;
+    var weekFromTs = Date.now() - 7 * 86400000;
+    (S.matchPrints || []).forEach(function (m) {
+      if (!m || m.status !== 'approved') return;
+      var atFg = Number(m.approvedAt || m.at) || 0;
+      if (atFg < weekFromTs) return;
+      var fgMine = 0;
+      (m.awards || []).forEach(function (w) {
+        if (w && D.canonicalNick(w.nick) === selfCanonLeft) fgMine += Number(w.fg) || 0;
+      });
+      if (fgMine > 0) { weekFgTotal = round2(weekFgTotal + fgMine); weekFgCount++; }
+    });
+    var fgClaimCard = '';
+    if (logged) {
+      if (fgClaimableList.length) {
+        fgClaimCard = '<section class="card side-claim-card" aria-label="FG a resgatar">' +
+          '<div class="side-claim-card__head">' +
+            '<span class="side-claim-card__title">' + icon('coins') + 'FG a Resgatar</span>' +
+            U.badge(fgClaimableList.length + (fgClaimableList.length === 1 ? ' partida' : ' partidas'), 'gold', 'clock') +
+          '</div>' +
+          '<div class="side-claim-card__value"><strong>+' + fmt(fgClaimTotal) + '</strong><span>FG</span></div>' +
+          '<div class="side-claim-card__timer" data-fg-claim-timer="side" data-until="' + fgClaimSoon + '">' + icon('clock') + ' Resgate em ' + fmtRemaining(fgClaimSoon - Date.now()) + '</div>' +
+          '<p class="side-claim-card__hint">O FG liberado pelos prints aprovados expira se não for resgatado no prazo.</p>' +
+          '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="claim-all-match-fg">' + icon('coins') + 'Resgatar tudo (+' + fmt(fgClaimTotal) + ' FG)</button>' +
+        '</section>';
+      } else {
+        fgClaimCard = '<section class="card side-claim-card side-claim-card--ok" aria-label="FG das partidas">' +
+          '<div class="side-claim-card__head">' +
+            '<span class="side-claim-card__title">' + icon('coins') + 'FG das Partidas</span>' +
+            U.badge('Tudo resgatado', 'online', 'check-circle') +
+          '</div>' +
+          '<div class="side-claim-card__value"><strong>+' + fmt(weekFgTotal) + '</strong><span>FG na semana</span></div>' +
+          '<p class="side-claim-card__hint">' + (weekFgCount
+            ? 'Recebido automaticamente de ' + weekFgCount + ' partida' + (weekFgCount === 1 ? '' : 's') + ' aprovada' + (weekFgCount === 1 ? '' : 's') + ' nos últimos 7 dias. Nada pendente para resgatar.'
+            : 'Nenhum FG de partida nos últimos 7 dias. Envie um print e a IA FANATIC valida na hora.') + '</p>' +
+          '<a class="btn btn--secondary btn--sm btn--block" href="#/membro">' + icon('file-text') + 'Ver meus prints e extrato</a>' +
+        '</section>';
+      }
+    }
+
+    /* Meu Desempenho: posição, pontos, aproveitamento, sequência e distância do próximo. */
+    var perfCard = '';
+    if (logged) {
+      var selfCanonP = D.canonicalNick(SELF_NICK);
+      var meRowP = (D.members || []).filter(function (m) { return m && D.canonicalNick(m.nick) === selfCanonP; })[0] || null;
+      var meUserP = getUser();
+      var myPts = meRowP ? (Number(meRowP.points) || 0) : (Number(meUserP.points) || 0);
+      var myWins = meRowP ? (Number(meRowP.wins) || 0) : (Number(meUserP.wins) || 0);
+      var myLosses = meRowP ? (Number(meRowP.losses) || 0) : (Number(meUserP.losses) || 0);
+      var myRankRow = (D.ranking || []).filter(function (r) { return r && D.canonicalNick(r.nick) === selfCanonP; })[0] || null;
+      var myRank = myRankRow ? myRankRow.rank : null;
+      var aboveRowP = (myRank && myRank > 1) ? (D.ranking || []).filter(function (r) { return r && r.rank === myRank - 1; })[0] : null;
+      var gapPts = aboveRowP ? Math.max(0, Math.round((Number(aboveRowP.points) || 0) - myPts)) : 0;
+      var wrP = (myWins + myLosses) > 0 ? Math.round((myWins / (myWins + myLosses)) * 100) : 0;
+      var myRecentP = (S.matchPrints || []).filter(function (m) {
+        if (!m || m.status !== 'approved') return false;
+        return (m.awards || []).some(function (a) { return a && D.canonicalNick(a.nick) === selfCanonP; });
+      }).sort(function (a, b) { return (b.approvedAt || b.at || 0) - (a.approvedAt || a.at || 0); });
+      var streakN = 0, streakRes = '';
+      for (var spi = 0; spi < myRecentP.length; spi++) {
+        var rfP = (myRecentP[spi].analysis && myRecentP[spi].analysis.fields) || {};
+        var resP = rfP.result === 'win' ? 'win' : (rfP.result === 'loss' ? 'loss' : '');
+        if (!resP) continue;
+        if (!streakRes) { streakRes = resP; streakN = 1; }
+        else if (resP === streakRes) streakN++;
+        else break;
+      }
+      var streakTxt = streakN ? ('Sequência: ' + streakN + ' ' + (streakRes === 'win' ? (streakN === 1 ? 'vitória' : 'vitórias') : (streakN === 1 ? 'derrota' : 'derrotas')) + ' seguidas') : '';
+      var streakBadge = streakTxt ? U.badge(streakTxt, streakRes === 'win' ? 'online' : 'live', streakRes === 'win' ? 'trending-up' : 'trending-down') : '';
+      perfCard = '<section class="card side-perf" aria-label="Meu desempenho">' +
+        '<div class="card__head" style="margin-bottom:8px">' +
+          '<h2 class="card__title">' + icon('gauge') + '<span>Meu Desempenho</span></h2>' +
+          U.badge(myRank ? ('#' + myRank + ' no ranking') : 'Sem ranking', myRank ? 'gold' : 'muted', 'trophy') +
+        '</div>' +
+        '<div class="side-perf__grid">' +
+          '<div class="side-perf__stat side-perf__stat--gold"><span>Pontos</span><strong>' + fmt(myPts) + '</strong></div>' +
+          '<div class="side-perf__stat"><span>Aproveitamento</span><strong>' + wrP + '%</strong></div>' +
+          '<div class="side-perf__stat"><span>Vitórias</span><strong>' + fmt(myWins) + '</strong></div>' +
+          '<div class="side-perf__stat"><span>Derrotas</span><strong>' + fmt(myLosses) + '</strong></div>' +
+        '</div>' +
+        (gapPts > 0
+          ? '<div class="side-perf__gap">' + icon('trending-up') + '<span>Faltam <strong>' + fmt(gapPts) + ' pts</strong> para passar o #' + (myRank - 1) + '.</span></div>'
+          : (myRank === 1 ? '<div class="side-perf__gap">' + icon('crown') + '<span>Você é o <strong>#1</strong> do ranking da temporada!</span></div>' : '')) +
+        (streakBadge ? '<div class="side-perf__streak">' + streakBadge + '</div>' : '') +
+        '<a class="btn btn--secondary btn--sm btn--block" style="margin-top:9px" href="#/temporada">' + icon('trophy') + 'Ver ranking completo</a>' +
+      '</section>';
+    }
+
     var balanceTop = logged
       ? '<section class="card side-card balance-card" aria-label="Meu saldo">' +
           '<div class="balance-card__label">' + icon('wallet') + 'Meu Saldo</div>' +
@@ -1752,6 +1854,7 @@
       '</div>' +
 
       balanceTop +
+      fgClaimCard +
 
       (logged
         ? '<div class="side-category">' +
@@ -1780,6 +1883,12 @@
                 : '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="claim-spin-bonus">' + icon('wheel') + 'Resgatar 1 giro</button>') +
             '</section>' +
             sidebarMissions +
+          '</div>'
+        : '') +
+      (perfCard
+        ? '<div class="side-category">' +
+            '<span class="side-category__label">' + icon('gauge') + 'Meu Desempenho</span>' +
+            perfCard +
           '</div>'
         : '') +
       '<div class="side-category">' +
@@ -1956,9 +2065,59 @@
       '</section>';
 
     var scoringCard = (route === 'temporada' && H.temporadaScoringCard) ? H.temporadaScoringCard(S) : '';
+
+    /* IA FANATIC: status ao vivo + atalho para o painel ADM (Master) ou envio. */
+    var aiDecided = (S.matchPrints || []).filter(function (m) { return m && m.aiVerdict && m.aiVerdict.decision; });
+    var aiApproveCount = aiDecided.filter(function (m) { return m.aiVerdict.decision === 'approve'; }).length;
+    var aiRejectCount = aiDecided.filter(function (m) { return m.aiVerdict.decision === 'reject'; }).length;
+    var aiStatsHtml = (aiApproveCount || aiRejectCount)
+      ? '<div class="side-ai__stats">' +
+          '<div class="side-ai__stat"><span>Aprovou</span><strong>' + aiApproveCount + '</strong></div>' +
+          '<div class="side-ai__stat"><span>Recusou</span><strong>' + aiRejectCount + '</strong></div>' +
+        '</div>'
+      : '';
+    var aiBtnHtml = (logged && isMaster())
+      ? '<button class="btn btn--secondary btn--sm btn--block" type="button" data-action="open-ai-adm">' + icon('cpu') + 'Abrir IA no painel ADM</button>'
+      : '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="open-print-upload">' + icon('upload') + 'Enviar print para a IA</button>';
+    var aiFanaticCard = '<section class="card side-ai" aria-label="IA FANATIC">' +
+      '<div class="side-ai__head">' +
+        '<span class="side-ai__title">' + icon('cpu') + 'IA FANATIC</span>' +
+        U.badge('Ativa', 'online', 'check-circle') +
+      '</div>' +
+      aiStatsHtml +
+      '<p class="side-ai__text"><strong>Aprova ou recusa sozinha</strong> os prints: basta resultado (vitória/derrota), membros FANATIC (brasão/TAG) e a ordem/colocação. O que ficar ilegível vai para conferência do ADM.</p>' +
+      aiBtnHtml +
+    '</section>';
+
+    /* Top 3 da Semana: pódio dos jogadores que mais pontuaram nos últimos 7 dias. */
+    var hlSide = (V && V.weeklyHighlights) ? V.weeklyHighlights(S) : null;
+    var top3Side = (hlSide && Array.isArray(hlSide.playersRanked)) ? hlSide.playersRanked.slice(0, 3) : [];
+    var top3Rows = top3Side.map(function (p, i) {
+      var mm = (D.members || []).filter(function (x) { return x && D.canonicalNick(x.nick) === D.canonicalNick(p.nick); })[0] || null;
+      var tone = (mm && mm.tone) ? mm.tone : 'green';
+      var photo = mm && mm.photo ? mm.photo : '';
+      return '<button class="side-top3__row" type="button" data-action="open-member" data-nick="' + esc(p.nick) + '">' +
+        '<span class="side-top3__pos side-top3__pos--' + (i + 1) + '">' + (i + 1) + 'º</span>' +
+        U.avatar(String(p.nick).slice(0, 2).toUpperCase(), tone, { size: 34, photo: photo, ring: i === 0 ? 'gold' : null }) +
+        '<span class="side-top3__body">' +
+          '<span class="side-top3__nick">' + esc(p.nick) + '</span>' +
+          '<span class="side-top3__sub">' + fmt(p.points) + ' pts • ' + p.wins + ' vitória' + (p.wins === 1 ? '' : 's') + '</span>' +
+        '</span>' + icon('chevron-right') +
+      '</button>';
+    }).join('');
+    var top3Card = '<section class="card side-top3" aria-label="Top 3 da semana">' +
+      '<div class="card__head" style="margin-bottom:8px">' +
+        '<h2 class="card__title">' + icon('trophy') + '<span>Top 3 da Semana</span></h2>' +
+        U.badge('Últimos 7 dias', 'muted') +
+      '</div>' +
+      (top3Rows
+        ? '<div class="side-top3__list">' + top3Rows + '</div>'
+        : '<div class="empty">' + icon('trophy') + '<strong>Sem partidas esta semana</strong><span>Quando as partidas forem aprovadas, o pódio aparece aqui.</span></div>') +
+    '</section>';
+
     var rightInfo = '<div class="side-category">' +
       '<span class="side-category__label">' + icon('info') + 'Informações</span>' +
-      goalCard + scoringCard + (logged ? notifs : '') + ev + partnersCardHtml() + groupsCardHtml() +
+      goalCard + scoringCard + aiFanaticCard + top3Card + (logged ? notifs : '') + ev + partnersCardHtml() + groupsCardHtml() +
     '</div>';
     var rightBonus = logged
       ? '<div class="side-category">' +
@@ -9352,6 +9511,12 @@ function openPrintImageModal(id) {
         return;
       case 'open-print-upload': openPrintUploadModal(); return;
       case 'ai-training-sync': loadAiDataset(true, true); return;
+      case 'open-ai-adm':
+        if (!isMaster() || !isLoggedIn()) { toast('Acesso restrito', 'Somente o Master abre o painel da IA FANATIC.', 'gold'); return; }
+        S.admTab = 'matches';
+        save();
+        if (location.hash === '#/adm') refresh(); else location.hash = '#/adm';
+        return;
       case 'ai-train-batch-open': openAiLearnModal(); return;
       case 'ai-learn-toggle': {
         var learnBoxes = document.querySelectorAll('#modalRoot input[name="printIds"]');
@@ -9827,7 +9992,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '4.1', date: '28/12/2026 01:49' };
+  var SITE_BUILD = { version: '4.2', date: '28/12/2026 13:16' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {

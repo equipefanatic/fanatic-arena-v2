@@ -956,3 +956,87 @@
   box-shadow: 0 0 10px rgba(213, 165, 38, .55);
   animation: goldPulse 2.4s var(--ease) infinite;
 }
+
+/* ==========================================================================
+   Cards laterais novos: FG das Partidas, Meu Desempenho, IA FANATIC, Top 3
+   ========================================================================== */
+.side-claim-card {
+  border-color: rgba(240, 201, 74, .42);
+  background:
+    radial-gradient(120% 85% at 50% 0%, rgba(240, 201, 74, .18) 0%, rgba(0, 0, 0, 0) 62%),
+    linear-gradient(180deg, #151515 0%, #0b0b0b 100%);
+}
+.side-claim-card--ok {
+  border-color: rgba(37, 37, 37, .95);
+  background:
+    radial-gradient(120% 85% at 50% 0%, rgba(22, 201, 0, .1) 0%, rgba(0, 0, 0, 0) 60%),
+    linear-gradient(180deg, #151515 0%, #0b0b0b 100%);
+}
+.side-claim-card__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.side-claim-card__title { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--c-white); }
+.side-claim-card__title .ico { width: 15px; height: 15px; color: var(--c-gold-light); }
+.side-claim-card__value { display: flex; align-items: baseline; gap: 5px; margin: 2px 0 3px; }
+.side-claim-card__value strong { font-family: var(--f-display); font-size: 26px; font-weight: 800; color: var(--c-gold-light); line-height: 1; }
+.side-claim-card--ok .side-claim-card__value strong { font-size: 22px; color: var(--c-neon-hover); }
+.side-claim-card__value span { font-family: var(--f-alt); font-size: 10.5px; font-weight: 700; letter-spacing: .05em; color: var(--c-gold-light); text-transform: uppercase; }
+.side-claim-card--ok .side-claim-card__value span { color: var(--c-neon-hover); }
+.side-claim-card__timer { display: flex; align-items: center; gap: 5px; font-family: var(--f-alt); font-size: 10.5px; font-weight: 700; color: var(--c-gold-light); margin-bottom: 7px; }
+.side-claim-card__timer .ico { width: 12px; height: 12px; }
+.side-claim-card__hint { font-size: 10.5px; color: var(--c-gray); line-height: 1.4; margin-bottom: 9px; }
+
+.side-perf .card__head { margin-bottom: 8px; }
+.side-perf__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.side-perf__stat {
+  display: flex; flex-direction: column; gap: 1px; min-width: 0;
+  padding: 7px 9px; border-radius: 9px;
+  border: 1px solid rgba(37, 37, 37, .85); background: rgba(255, 255, 255, .02);
+}
+.side-perf__stat span { font-family: var(--f-alt); font-size: 8.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c-gray); }
+.side-perf__stat strong { font-family: var(--f-display); font-size: 17px; font-weight: 800; line-height: 1.1; color: var(--c-white); }
+.side-perf__stat--gold { border-color: rgba(213, 165, 38, .3); background: rgba(213, 165, 38, .06); }
+.side-perf__stat--gold strong { color: var(--c-gold-light); }
+.side-perf__gap { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 11px; color: var(--c-gray); line-height: 1.35; }
+.side-perf__gap .ico { width: 13px; height: 13px; flex: none; color: var(--c-neon); }
+.side-perf__gap strong { color: var(--c-white); }
+.side-perf__streak { margin-top: 7px; }
+
+.side-ai {
+  border-color: rgba(34, 224, 0, .3);
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(22, 201, 0, .13) 0%, rgba(0, 0, 0, 0) 62%),
+    linear-gradient(180deg, #141414 0%, #0a0a0a 100%);
+}
+.side-ai__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.side-ai__title { display: inline-flex; align-items: center; gap: 6px; font-family: var(--f-display); font-size: 13.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--c-white); }
+.side-ai__title .ico { width: 16px; height: 16px; color: var(--c-neon); }
+.side-ai__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.side-ai__stat {
+  display: flex; flex-direction: column; gap: 1px; min-width: 0;
+  padding: 7px 9px; border-radius: 9px;
+  border: 1px solid rgba(34, 224, 0, .16); background: rgba(22, 201, 0, .05);
+}
+.side-ai__stat span { font-family: var(--f-alt); font-size: 8.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c-gray); }
+.side-ai__stat strong { font-family: var(--f-display); font-size: 17px; font-weight: 800; line-height: 1.1; color: var(--c-white); }
+.side-ai__text { font-size: 10.5px; color: var(--c-gray); line-height: 1.45; margin-bottom: 9px; }
+.side-ai__text strong { color: var(--c-neon-hover); }
+
+.side-top3__list { display: flex; flex-direction: column; gap: 6px; }
+.side-top3__row {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 6px 7px; border-radius: 10px; text-align: left;
+  border: 1px solid rgba(37, 37, 37, .7); background: rgba(255, 255, 255, .015);
+  color: inherit; cursor: pointer; transition: border-color .18s var(--ease), background-color .18s var(--ease);
+}
+.side-top3__row:hover { border-color: rgba(213, 165, 38, .45); background: rgba(213, 165, 38, .06); }
+.side-top3__pos {
+  flex: none; width: 20px; height: 20px; border-radius: 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--f-alt); font-size: 9.5px; font-weight: 800; color: #141006; background: #9a9a9a;
+}
+.side-top3__pos--1 { background: linear-gradient(145deg, #ffe680, #d5a526); box-shadow: 0 0 10px rgba(213, 165, 38, .4); }
+.side-top3__pos--2 { background: linear-gradient(145deg, #e6e6e6, #9a9a9a); }
+.side-top3__pos--3 { background: linear-gradient(145deg, #e2a06b, #a35f2e); color: #1a0e05; }
+.side-top3__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.side-top3__nick { font-size: 11.5px; font-weight: 700; color: var(--c-white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+.side-top3__sub { font-size: 9.5px; color: var(--c-gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-top3__row > .ico { width: 14px; height: 14px; flex: none; color: var(--c-gray); }

@@ -449,7 +449,10 @@
       .filter(function (x) { return x.from != null && x.to != null && x.from > x.to; })
       .map(function (x) { return { nick: x.nick, delta: x.from - x.to, to: x.to }; })
       .sort(function (a, b) { return b.delta - a.delta; })[0] || null;
-    return { count: count, topPlayer: topPlayer, topWins: topWins, topMatches: topMatches, topRise: topRise, topMap: topMap, bestMap: bestMap };
+    var playersRanked = players.slice().sort(function (a, b) {
+      return (b.points - a.points) || (b.wins - a.wins) || String(a.nick).localeCompare(String(b.nick), 'pt-BR');
+    });
+    return { count: count, topPlayer: topPlayer, topWins: topWins, topMatches: topMatches, topRise: topRise, topMap: topMap, bestMap: bestMap, playersRanked: playersRanked };
   }
 
   function highlightsCard(S) {
