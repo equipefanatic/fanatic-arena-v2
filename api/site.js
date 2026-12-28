@@ -6,6 +6,11 @@ const backupLib = require('../server/lib/backup');
 const maintenanceLib = require('../server/lib/maintenance');
 const aiApprove = require('../server/lib/ai-approve');
 
+/* Versão publicada do site (manter igual ao SITE_BUILD.version de assets/js/app.js).
+   Vai em todas as respostas de sincronização para o auto-update dos clientes:
+   quem estiver com uma versão mais antiga aberta recarrega sozinho. */
+const APP_BUILD = '4.8';
+
 /* Estado compartilhado do site: leitura pública e escrita só do Master. */
 function canManage(acc) {
   if (!acc) return false;
@@ -1096,7 +1101,7 @@ module.exports = async function handler(req, res) {
       }
       if (/[?&]meta=1/.test(req.url || '')) {
         const meta = (await sql`select updated_at from site_state where id = 1 limit 1`)[0];
-        return send(res, 200, { ok: true, updatedAt: meta ? meta.updated_at : null });
+        return send(res, 200, { ok: true, updatedAt: meta ? meta.updated_at : null, build: APP_BUILD });
       }
       if (/[?&]reactions=1/.test(req.url || '')) {
         const rr = (await sql`select data->'reactions' as reactions, updated_at from site_state where id = 1 limit 1`)[0];
@@ -1150,7 +1155,7 @@ module.exports = async function handler(req, res) {
         });
       }
       try { await stripPrintThumbFields(data); } catch (e) { /* segue */ }
-      return send(res, 200, { ok: true, data: data, updatedAt: row ? row.updated_at : null });
+      return send(res, 200, { ok: true, data: data, updatedAt: row ? row.updated_at : null, build: APP_BUILD });
     }
 
     const acc = await auth.currentAccount(sql, req);

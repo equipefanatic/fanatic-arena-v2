@@ -5775,9 +5775,12 @@
 
   function pollSharedSite() {
     if (!apiEnabled()) return;
-    fetch('/api/site?meta=1', { credentials: 'same-origin', cache: 'no-store' })
+    fetch('/api/site?meta=1&_=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (meta) {
+        // Auto-update: se o servidor publicou uma versão mais nova, recarrega
+        // sozinho em até ~5s (PC e celular) sem precisar atualizar manualmente.
+        if (meta && meta.build) checkServerBuild(meta.build);
         if (!meta || !meta.ok || !meta.updatedAt) return;
         if (meta.updatedAt === sharedVersion) return;
         // Não sobrescreve alterações locais ainda não salvas.
@@ -9969,8 +9972,10 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '4.7', date: '28/12/2026 13:45' };
-  var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
+  var SITE_BUILD = { version: '4.8', date: '28/12/2026 13:52' };
+  var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
+  var autoReloadScheduled = false;
+  var autoReloadDone = false;
 
   function fetchAssetVersion() {
     return Promise.all(VERSION_FILES.map(function (f) {
@@ -9982,6 +9987,23 @@ function openPrintImageModal(id) {
     });
   }
 
+  function buildNum(v) {
+    var m = String(v == null ? '' : v).match(/^(\d+(?:\.\d+)?)/);
+    return m ? parseFloat(m[1]) : NaN;
+  }
+  /* Só recarrega se a versão publicada no servidor for MAIS NOVA que a carregada
+     (evita loop caso um CDN/instância ainda responda a versão anterior). */
+  function serverBuildIsNewer(serverBuild) {
+    var s = String(serverBuild == null ? '' : serverBuild).trim();
+    if (!s) return false;
+    var c = String(SITE_BUILD.version || '').trim();
+    if (!c) return true;
+    if (s === c) return false;
+    var sn = buildNum(s), cn = buildNum(c);
+    if (isFinite(sn) && isFinite(cn)) return sn > cn;
+    return false;
+  }
+
   function isBusyForReload() {
     var active = document.activeElement;
     var typing = !!active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
@@ -9990,6 +10012,39 @@ function openPrintImageModal(id) {
       !!document.querySelector('#modalRoot .modal') ||
       (S.matchPrints || []).some(function (m) { return m.status === 'processing' && now - (m.at || 0) < 120000; }) ||
       typing;
+  }
+
+  /* Recarrega sozinho para pegar a versão nova (PC e celular), preservando a
+     rota atual. Espera terminar modal/digitação/giro/print em andamento. */
+  function autoReloadToNewVersion(reason) {
+    if (autoReloadDone) return;
+    if (isBusyForReload()) {
+      if (!autoReloadScheduled) {
+        autoReloadScheduled = true;
+        setTimeout(function () { autoReloadScheduled = false; autoReloadToNewVersion(reason); }, 5000);
+      }
+      return;
+    }
+    var rShort = String(reason == null ? '' : reason).slice(0, 120);
+    var now = Date.now();
+    var marker = null;
+    try { marker = JSON.parse(sessionStorage.getItem('fanaticAutoReload') || 'null'); } catch (eMarker) { marker = null; }
+    if (marker && marker.r === rShort && (now - (Number(marker.t) || 0)) < 90000) return;
+    try { sessionStorage.setItem('fanaticAutoReload', JSON.stringify({ r: rShort, t: now })); } catch (eMark) {}
+    autoReloadDone = true;
+    try { toast('Atualizando o site…', 'Nova versão publicada. O site vai recarregar sozinho para você.', 'neon'); } catch (eToast) {}
+    setTimeout(function () {
+      try {
+        var u = new URL(location.href);
+        u.searchParams.set('_auto', String(Date.now()));
+        location.replace(u.toString());
+      } catch (eUrl) { location.reload(); }
+    }, 1600);
+  }
+
+  function checkServerBuild(serverBuild) {
+    if (!serverBuild) return;
+    if (serverBuildIsNewer(serverBuild)) autoReloadToNewVersion(String(serverBuild));
   }
 
   /* Print travado em "processando" (fila interrompida) volta para pendente. */
@@ -10020,12 +10075,17 @@ function openPrintImageModal(id) {
 
   function checkForUpdates() {
     if (!window.fetch) return;
+    // 1) Versão publicada no servidor (build) — funciona em qualquer aparelho,
+    //    inclusive sem login, e chega em segundos.
+    fetch('/api/site?meta=1&_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (m) {
+      if (m && m.build) checkServerBuild(m.build);
+    }).catch(function () {});
+    // 2) Fallback por ETag dos arquivos estáticos publicados.
     fetchAssetVersion().then(function (v) {
       if (!v || /^\|+$/.test(v)) return;
       if (assetVersion === null) { assetVersion = v; return; }
       if (v === assetVersion) return;
-      if (isBusyForReload()) { setTimeout(checkForUpdates, 30000); return; }
-      location.reload();
+      autoReloadToNewVersion(v);
     }).catch(function () { /* offline ou sem cabeçalhos */ });
   }
 
@@ -10033,9 +10093,11 @@ function openPrintImageModal(id) {
     if (!window.fetch || !window.Promise) return;
     fetchAssetVersion().then(function (v) {
       assetVersion = v;
-      setInterval(checkForUpdates, 45000);
+      checkForUpdates();
+      setInterval(checkForUpdates, 15000);
       window.addEventListener('focus', function () { checkForUpdates(); });
       window.addEventListener('online', function () { checkForUpdates(); });
+      document.addEventListener('pageshow', function () { checkForUpdates(); });
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) checkForUpdates();
       });
