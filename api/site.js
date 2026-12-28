@@ -1059,7 +1059,7 @@ module.exports = async function handler(req, res) {
         .sort();
       let connected = false, error = null;
       try { const rows = await sql`select 1 as ok`; connected = !!(rows && rows[0]); }
-      catch (e) { error = e.message; }
+      catch (e) { error = 'Falha ao conectar ao banco'; }
       return send(res, 200, { ok: true, connected: connected, error: error, envNames: names });
     }
     await ensureTable();
