@@ -442,11 +442,13 @@
   function highlightsCard(S) {
     var hl = weeklyHighlights(S);
     function tile(iconName, label, value, sub, attrs, tone) {
-      var inner = '<span class="hl-tile__icon' + (tone ? ' hl-tile__icon--' + tone : '') + '">' + icon(iconName) + '</span>' +
+      var tl = tone || 'neon';
+      var inner = '<span class="hl-tile__icon">' + icon(iconName) + '</span>' +
         '<span class="hl-tile__body"><span class="hl-tile__label">' + esc(label) + '</span><strong class="hl-tile__value">' + esc(value) + '</strong>' + (sub ? '<span class="hl-tile__sub">' + esc(sub) + '</span>' : '') + '</span>';
+      var cls = 'hl-tile hl-tile--' + tl;
       return attrs
-        ? '<button class="hl-tile" type="button" ' + attrs + '>' + inner + '</button>'
-        : '<div class="hl-tile">' + inner + '</div>';
+        ? '<button class="' + cls + '" type="button" ' + attrs + '>' + inner + '</button>'
+        : '<div class="' + cls + '">' + inner + '</div>';
     }
     var tiles = '';
     if (hl.topPlayer) {
@@ -463,15 +465,15 @@
       tiles += tile('trending-up', 'Maior subida', '—', 'Aguardando mudanças no ranking', '', 'neon');
     }
     if (hl.topMap) {
-      tiles += tile('map-pin', 'Mapa mais jogado', hl.topMap.map, hl.topMap.matches + ' partida' + (hl.topMap.matches === 1 ? '' : 's') + ' • ' + hl.topMap.wins + ' vitória' + (hl.topMap.wins === 1 ? '' : 's'), 'data-action="open-map" data-map="' + esc(hl.topMap.map) + '"', 'neon');
+      tiles += tile('map-pin', 'Mapa mais jogado', hl.topMap.map, hl.topMap.matches + ' partida' + (hl.topMap.matches === 1 ? '' : 's') + ' • ' + hl.topMap.wins + ' vitória' + (hl.topMap.wins === 1 ? '' : 's'), 'data-action="open-map" data-map="' + esc(hl.topMap.map) + '"', 'blue');
     } else {
-      tiles += tile('map-pin', 'Mapa mais jogado', '—', 'Sem partidas nos últimos 7 dias', '', 'neon');
+      tiles += tile('map-pin', 'Mapa mais jogado', '—', 'Sem partidas nos últimos 7 dias', '', 'blue');
     }
     if (hl.bestMap) {
       var wr = Math.round((hl.bestMap.wins / hl.bestMap.matches) * 100);
-      tiles += tile('target', 'Melhor aproveitamento', hl.bestMap.map, wr + '% de vitórias em ' + hl.bestMap.matches + ' partida' + (hl.bestMap.matches === 1 ? '' : 's'), 'data-action="open-map" data-map="' + esc(hl.bestMap.map) + '"', 'gold');
+      tiles += tile('target', 'Melhor aproveitamento', hl.bestMap.map, wr + '% de vitórias em ' + hl.bestMap.matches + ' partida' + (hl.bestMap.matches === 1 ? '' : 's'), 'data-action="open-map" data-map="' + esc(hl.bestMap.map) + '"', 'purple');
     } else {
-      tiles += tile('target', 'Melhor aproveitamento', '—', 'Sem partidas nos últimos 7 dias', '', 'gold');
+      tiles += tile('target', 'Melhor aproveitamento', '—', 'Sem partidas nos últimos 7 dias', '', 'purple');
     }
     return '<article class="card highlights-card anim-in" style="--i:2">' +
       cardHead('Destaques da Semana', 'trending-up', { right: U.badge('Últimos 7 dias', 'muted') }) +
@@ -2337,7 +2339,7 @@
         '<button class="btn btn--secondary btn--sm" type="button" data-action="edit-member" data-nick="' + esc(nick) + '" title="Editar conta">' + icon('settings') + 'Editar</button>' +
         '<button class="btn btn--gold btn--sm" type="button" data-action="add-fg" data-nick="' + esc(nick) + '" title="Adicionar FG">' + icon('plus') + 'FG</button>' +
         '<button class="btn btn--primary btn--sm" type="button" data-action="add-spins" data-nick="' + esc(nick) + '" title="Adicionar giros bônus">' + icon('plus') + 'Giros</button>' +
-        '<button class="btn btn--ghost btn--sm" type="button" data-action="delete-member" data-nick="' + esc(nick) + '" title="Excluir conta">' + icon('trash') + '</button>' +
+        '<button class="btn btn--ghost btn--sm" type="button" data-action="delete-member" data-nick="' + esc(nick) + '" title="Excluir conta">' + icon('trash') + 'Excluir</button>' +
       '</div>';
     };
 

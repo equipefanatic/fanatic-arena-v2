@@ -1214,6 +1214,89 @@ module.exports = async function handler(req, res) {
         return send(res, 200, { ok: true, removed: idxDel !== -1, updatedAt: savedDel ? savedDel.updated_at : null });
       }
 
+      // Excluir CONTA de membro (somente Master): apaga login/senha/sessões/estado
+      // no banco e remove o membro do site (ranking). Histórico de partidas e
+      // prêmios já concedidos permanecem. Vale para contas normais e para membros
+      // criados automaticamente pelo brasão/IA (mesmo sem login).
+      if (action === 'delete-account') {
+        if (!canManage(acc)) return fail(res, 403, 'Somente o Master pode excluir contas');
+        const targetNick = String((postBody && postBody.nick) || '').trim().slice(0, 60);
+        if (!targetNick) return fail(res, 400, 'Informe o membro');
+        const targetKey = normNick(targetNick);
+        const masterKey = normNick(process.env.MASTER_NICK || 'neghajufntc');
+        if (targetKey === normNick(acc.nick) || targetKey === masterKey || targetKey === 'neghajufntc') {
+          return fail(res, 400, 'Não é possível excluir a conta Master');
+        }
+        let lookupKey = targetKey;
+        let playerRow = (await sql`select id, nick from players where nick_key = ${lookupKey} limit 1`)[0] || null;
+        if (!playerRow) {
+          try {
+            const aliasKey = await auth.resolveNickKey(sql, lookupKey);
+            if (aliasKey && aliasKey !== lookupKey) {
+              lookupKey = aliasKey;
+              playerRow = (await sql`select id, nick from players where nick_key = ${lookupKey} limit 1`)[0] || null;
+            }
+          } catch (eAlias) { /* segue */ }
+        }
+        if (playerRow) {
+          const pNickKey = normNick(playerRow.nick);
+          if (pNickKey === normNick(acc.nick) || pNickKey === masterKey || pNickKey === 'neghajufntc') {
+            return fail(res, 400, 'Não é possível excluir a conta Master');
+          }
+        }
+        let deletedLogin = false;
+        if (playerRow) {
+          const pid = playerRow.id;
+          try {
+            const accRows = await sql`select id from accounts where player_id = ${pid}`;
+            for (let i = 0; i < accRows.length; i++) {
+              await sql`delete from sessions where account_id = ${accRows[i].id}`;
+            }
+            if (accRows.length) {
+              await sql`delete from accounts where player_id = ${pid}`;
+              deletedLogin = true;
+            }
+            try { await sql`delete from player_state where player_id = ${pid}`; } catch (ePs) { /* tabela pode nao existir */ }
+            try { await sql`delete from print_signatures where player_id = ${pid}`; } catch (eSig) { /* idem */ }
+            try { await sql`delete from fg_ledger where player_id = ${pid}`; } catch (eLed) { /* idem */ }
+            await sql`delete from players where id = ${pid}`;
+          } catch (eDel) {
+            return fail(res, 500, 'Falha ao excluir a conta: ' + (eDel.message || 'erro no banco'));
+          }
+        }
+        const rowA = (await sql`select data from site_state where id = 1 limit 1`)[0];
+        const siteA = rowA && rowA.data && typeof rowA.data === 'object' ? JSON.parse(JSON.stringify(rowA.data)) : {};
+        siteA.adminData = (siteA.adminData && typeof siteA.adminData === 'object' && !Array.isArray(siteA.adminData)) ? siteA.adminData : {};
+        siteA.adminData.members = (siteA.adminData.members && typeof siteA.adminData.members === 'object' && !Array.isArray(siteA.adminData.members)) ? siteA.adminData.members : {};
+        const variants = {};
+        variants[targetKey] = true;
+        if (lookupKey) variants[lookupKey] = true;
+        const displayNick = (playerRow && playerRow.nick) || targetNick;
+        variants[normNick(displayNick)] = true;
+        const membersA = siteA.adminData.members;
+        Object.keys(membersA).forEach(function (k) {
+          const row = membersA[k];
+          const kk = normNick(k);
+          if (variants[kk] || (row && row.nick && variants[normNick(row.nick)])) delete membersA[k];
+        });
+        // Tombstone: membro fica oculto (inclusive os da base) e snapshots antigos
+        // de outros aparelhos não o trazem de volta.
+        membersA[displayNick] = { nick: displayNick, role: 'Membro', _deleted: true };
+        const deletedAccounts = (siteA.deletedAccounts && typeof siteA.deletedAccounts === 'object' && !Array.isArray(siteA.deletedAccounts)) ? siteA.deletedAccounts : {};
+        Object.keys(variants).forEach(function (k) {
+          deletedAccounts[k] = { nick: displayNick, at: Date.now(), by: acc.nick };
+        });
+        siteA.deletedAccounts = deletedAccounts;
+        if (Array.isArray(siteA.newPlayers)) {
+          siteA.newPlayers = siteA.newPlayers.filter(function (p) { return !(p && p.nick && variants[normNick(p.nick)]); });
+        }
+        const savedA = (await sql`
+          insert into site_state (id, data, updated_at) values (1, ${JSON.stringify(siteA)}::jsonb, now())
+          on conflict (id) do update set data = excluded.data, updated_at = now()
+          returning updated_at`)[0];
+        return send(res, 200, { ok: true, nick: displayNick, deletedLogin: deletedLogin, updatedAt: savedA ? savedA.updated_at : null });
+      }
+
       // Ações administrativas: somente Master.
       if (!canManage(acc)) return fail(res, 403, 'Somente o Master pode alterar nick/ID');
       if (action !== 'rename-player') return fail(res, 400, 'Ação inválida');
@@ -1391,6 +1474,43 @@ module.exports = async function handler(req, res) {
       const delPrintSet = {};
       deletedPrintIds.forEach(function (id) { delPrintSet[String(id)] = true; });
       data.matchPrints = data.matchPrints.filter(function (p) { return p && !delPrintSet[String(p.id || '')]; });
+    }
+
+    // Contas excluídas pelo Master não voltam por snapshots antigos de outros aparelhos.
+    const curDeletedAcc = (currentNow.deletedAccounts && typeof currentNow.deletedAccounts === 'object' && !Array.isArray(currentNow.deletedAccounts)) ? currentNow.deletedAccounts : {};
+    const inDeletedAcc = (data.deletedAccounts && typeof data.deletedAccounts === 'object' && !Array.isArray(data.deletedAccounts)) ? data.deletedAccounts : {};
+    const mergedDeletedAcc = Object.assign({}, curDeletedAcc, inDeletedAcc);
+    data.deletedAccounts = mergedDeletedAcc;
+    const delAccKeys = Object.keys(mergedDeletedAcc);
+    if (delAccKeys.length) {
+      data.adminData = (data.adminData && typeof data.adminData === 'object' && !Array.isArray(data.adminData)) ? data.adminData : {};
+      const memAcc = (data.adminData.members && typeof data.adminData.members === 'object' && !Array.isArray(data.adminData.members)) ? data.adminData.members : (data.adminData.members = {});
+      const findSameKey = function (dkNorm, row) {
+        return function (k) {
+          if (normNick(k) === dkNorm) return true;
+          const r = memAcc[k];
+          const rn = r && r.nick ? normNick(r.nick) : '';
+          return !!(rn && rn === dkNorm);
+        };
+      };
+      delAccKeys.forEach(function (dk) {
+        const dkNorm = normNick(dk);
+        Object.keys(memAcc).forEach(function (k) {
+          if (!findSameKey(dkNorm)(k)) return;
+          const row = memAcc[k];
+          if (!row || row._deleted !== true) {
+            memAcc[k] = { nick: (row && row.nick) || k, role: (row && row.role) || 'Membro', _deleted: true };
+          }
+        });
+        const hasHidden = Object.keys(memAcc).some(function (k) {
+          if (!findSameKey(dkNorm)(k)) return false;
+          return !!(memAcc[k] && memAcc[k]._deleted === true);
+        });
+        if (!hasHidden) {
+          const nm = (mergedDeletedAcc[dk] && mergedDeletedAcc[dk].nick) || dk;
+          memAcc[nm] = { nick: nm, role: 'Membro', _deleted: true };
+        }
+      });
     }
 
     const size = JSON.stringify(data).length;

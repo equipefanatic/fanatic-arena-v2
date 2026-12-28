@@ -35,6 +35,41 @@ module.exports = async function handler(req, res) {
       values (${player.id}, ${aux || null}, ${hashed.salt}, ${hashed.hash})
       returning id, role`)[0];
     await sql`insert into player_state (player_id) values (${player.id}) on conflict (player_id) do nothing`;
+
+    // Se este nick foi excluído antes pelo ADM, o novo cadastro o libera
+    // (remove o tombstone e a marcação de membro excluído).
+    try {
+      const nKeys = {};
+      nKeys[auth.nickKey(nick)] = true;
+      nKeys[key] = true;
+      if (player && player.nick) nKeys[auth.nickKey(player.nick)] = true;
+      const rowS = (await sql`select data from site_state where id = 1 limit 1`)[0];
+      if (rowS && rowS.data && typeof rowS.data === 'object') {
+        const sd = JSON.parse(JSON.stringify(rowS.data));
+        let changed = false;
+        if (sd.deletedAccounts && typeof sd.deletedAccounts === 'object' && !Array.isArray(sd.deletedAccounts)) {
+          Object.keys(sd.deletedAccounts).forEach(function (dk) {
+            const entry = sd.deletedAccounts[dk];
+            const dn = entry && entry.nick ? auth.nickKey(entry.nick) : '';
+            if (nKeys[auth.nickKey(dk)] || (dn && nKeys[dn])) { delete sd.deletedAccounts[dk]; changed = true; }
+          });
+        }
+        const mem = sd.adminData && sd.adminData.members;
+        if (mem && typeof mem === 'object' && !Array.isArray(mem)) {
+          Object.keys(mem).forEach(function (mk) {
+            const row = mem[mk];
+            const rn = row && row.nick ? auth.nickKey(row.nick) : '';
+            if (nKeys[auth.nickKey(mk)] || (rn && nKeys[rn])) {
+              if (row && row._deleted === true) { delete mem[mk]; changed = true; }
+            }
+          });
+        }
+        if (changed) {
+          await sql`update site_state set data = ${JSON.stringify(sd)}::jsonb, updated_at = now() where id = 1`;
+        }
+      }
+    } catch (eClear) { /* não bloqueia o cadastro */ }
+
     await auth.startSession(sql, res, acc.id);
     return send(res, 201, { ok: true, player: { id: player.id, nick: player.nick }, role: acc.role });
   } catch (err) {

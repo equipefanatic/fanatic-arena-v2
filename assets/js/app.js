@@ -3753,6 +3753,83 @@
     try { pumpPrintQueue(); } catch (eQ) {}
   }
 
+  /* ==========================================================================
+     EXCLUIR CONTA (ADM • Master): apaga login/senha/sessões/estado do jogador
+     no servidor e remove o membro do site (ranking). Histórico de partidas e
+     prêmios já concedidos permanecem. Vale para contas normais e membros
+     criados automaticamente pelo brasão/IA. */
+  function deleteMemberAccount(nick) {
+    if (!isMaster() || !isLoggedIn()) { toast('Acesso restrito', 'Somente o Master pode excluir contas.', 'gold'); return; }
+    if (!nick) return;
+    var nk = nickKeyOf(nick);
+    if (nk === nickKeyOf(SELF_NICK) || nk === 'neghajufntc') {
+      toast('Não permitido', 'A conta Master não pode ser excluída.', 'gold');
+      return;
+    }
+    var hasLogin = !!(S.accountNicks && (S.accountNicks[nk] || S.accountNicks[nickKeyOf(D.canonicalNick(nick))]));
+    confirmModal({
+      title: 'Excluir conta ' + nick + '?',
+      eyebrow: 'Painel ADM • Exclusão definitiva',
+      icon: 'trash',
+      tone: 'gold',
+      confirmLabel: 'Excluir conta',
+      confirmAction: 'delete-account-confirm',
+      confirmData: { nick: nick },
+      body: '<p>Isso exclui a conta <strong>' + esc(nick) + '</strong> de vez' +
+        (hasLogin ? ': o login e a senha são apagados e a pessoa não entra mais com esse ID' : '') + '.</p>' +
+        '<p class="txt-sm muted">O membro sai do ranking e do site. O histórico de partidas e prêmios já concedidos permanece.</p>' +
+        '<p class="txt-sm muted">Se a pessoa se cadastrar de novo com este nick depois, a conta pode ser criada novamente.</p>',
+      onConfirm: function () { performDeleteAccount(nick); }
+    });
+  }
+
+  function performDeleteAccount(nick) {
+    if (!isMaster() || !isLoggedIn()) return;
+    var nk = nickKeyOf(nick);
+    if (nk === nickKeyOf(SELF_NICK) || nk === 'neghajufntc') {
+      toast('Não permitido', 'A conta Master não pode ser excluída.', 'gold');
+      return;
+    }
+    function finishDeleteAccount(j) {
+      var canonNick = (j && j.nick) || nick;
+      var k = nickKeyOf(nick);
+      var kc = nickKeyOf(canonNick);
+      S.adminData = normalizeAdminData(S.adminData);
+      var members = S.adminData.members;
+      Object.keys(members).forEach(function (mk) {
+        var row = members[mk];
+        if (nickKeyOf(mk) === k || nickKeyOf(mk) === kc || (row && row.nick && (nickKeyOf(row.nick) === k || nickKeyOf(row.nick) === kc))) {
+          delete members[mk];
+        }
+      });
+      // Fica oculto (inclui membros da base) e snapshots antigos não recriam.
+      members[canonNick] = { nick: canonNick, role: 'Membro', _deleted: true };
+      if (Array.isArray(S.newPlayers)) S.newPlayers = S.newPlayers.filter(function (p) { return !(p && p.nick && (nickKeyOf(p.nick) === k || nickKeyOf(p.nick) === kc)); });
+      if (Array.isArray(S.auxRecruited)) S.auxRecruited = S.auxRecruited.filter(function (p) { return !(p && p.nick && (nickKeyOf(p.nick) === k || nickKeyOf(p.nick) === kc)); });
+      if (S.accountNicks) { delete S.accountNicks[k]; delete S.accountNicks[kc]; }
+      if (j && j.updatedAt) sharedVersion = j.updatedAt;
+      save();
+      applyAdminData();
+      refresh();
+      toast('Conta excluída', canonNick + ' saiu do site e do ranking.' + (j && j.deletedLogin ? ' O login foi apagado.' : ''), 'muted');
+    }
+    if (!apiEnabled()) { finishDeleteAccount({}); return; }
+    fetch('/api/site', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete-account', nick: nick })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok || !j.ok) throw new Error((j && j.error) || 'Não foi possível excluir a conta');
+        return j;
+      });
+    }).then(finishDeleteAccount).catch(function (err) {
+      // Só aplica localmente se o servidor confirmou (evita mostrar excluído com a conta ainda ativa).
+      toast('Não foi possível excluir a conta', (err && err.message) || 'Tente novamente.', 'gold');
+    });
+  }
+
   function deletePrintRecord(id) {
     var m = findPrint(id);
     if (!m) return;
@@ -4944,6 +5021,8 @@
           };
         } else {
           try { S.adminData.members[nick].status = 'Aprovada'; } catch (e) {}
+          // Se a conta estava marcada como excluída/nick reutilizado, o novo login a libera.
+          try { if (S.adminData.members[nick] && S.adminData.members[nick]._deleted) delete S.adminData.members[nick]._deleted; } catch (eUndel) {}
           try {
             var curRole = S.adminData.members[nick].role;
             if (loginBaseRole === 'Master') {
@@ -8612,7 +8691,7 @@ function openPrintImageModal(id) {
      DESPACHO DE AÇÕES
      ========================================================================== */
   /* Ações exclusivas do painel ADM: exigem sessão + cargo Master. */
-  var ADMIN_ONLY = /^(adm-|view-user|edit-member|add-fg|add-spins|edit-product|toggle-product|delete-product|restore-removed|add-product|edit-draw|add-draw|run-draw|delete-draw|edit-tier|toggle-tier|delete-tier|add-tier|edit-premium|toggle-premium|delete-premium|add-premium|edit-achievement|toggle-achievement|delete-achievement|add-achievement|rename-player|delete-order|bingo-open|bingo-start|bingo-stop|bingo-cancel|bingo-mode|bingo-next-ball|delete-bingo-history|clear-bingo-history|auto-check-bingo|revoke-print|delete-print)/;
+  var ADMIN_ONLY = /^(adm-|view-user|edit-member|delete-member|delete-account|add-fg|add-spins|edit-product|toggle-product|delete-product|restore-removed|add-product|edit-draw|add-draw|run-draw|delete-draw|edit-tier|toggle-tier|delete-tier|add-tier|edit-premium|toggle-premium|delete-premium|add-premium|edit-achievement|toggle-achievement|delete-achievement|add-achievement|rename-player|delete-order|bingo-open|bingo-start|bingo-stop|bingo-cancel|bingo-mode|bingo-next-ball|delete-bingo-history|clear-bingo-history|auto-check-bingo|revoke-print|delete-print)/;
 
   function handleAction(action, el, event) {
     if (ADMIN_ONLY.test(action) && (!isMaster() || !isLoggedIn())) {
@@ -8879,9 +8958,14 @@ function openPrintImageModal(id) {
       }
       case 'edit-member': openEditMemberModal(el.dataset.nick); return;
       case 'delete-member':
-        if (el.dataset.nick === SELF_NICK) { toast('Não permitido', 'Você não pode excluir a própria conta.', 'gold'); return; }
-        deleteAdmItem('member', el.dataset.nick);
+        deleteMemberAccount(el.dataset.nick);
         return;
+      case 'delete-account-confirm': {
+        var delAccNick = el.dataset.nick;
+        closeModal();
+        performDeleteAccount(delAccNick);
+        return;
+      }
       case 'add-fg': openAddFgModal(el.dataset.nick); return;
       case 'add-spins': openAddSpinsModal(el.dataset.nick); return;
       case 'edit-product': openEditProductModal(el.dataset.id); return;
@@ -9275,7 +9359,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '2.5', date: '27/12/2026 21:43' };
+  var SITE_BUILD = { version: '2.6', date: '27/12/2026 21:51' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {
