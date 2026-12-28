@@ -1142,7 +1142,7 @@
     return '<div class="print-row">' +
       '<span class="print-row__thumb">' + ((m.thumb || m.hasThumb) ? (m.thumb ? '<img src="' + m.thumb + '" alt="Miniatura do print enviado" loading="lazy" decoding="async">' : '<img src="" alt="Miniatura do print enviado" data-print-thumb="' + esc(m.id) + '" loading="lazy" decoding="async">') : icon('image')) + '</span>' +
       '<div class="print-row__body">' +
-        '<div class="print-row__title"><span>' + title + '</span>' + matchStatusBadge(m.status) + (a.confidence != null && m.status !== 'processing' ? U.badge('Leitura ' + a.confidence + '%', a.confidence >= 70 ? 'online' : 'muted', 'scan') : '') + (m.review && m.review.by ? U.badge(m.review.by === 'Auxiliar' ? 'Conferida pelo Auxiliar' : 'Conferida pelo ADM', 'gold', 'shield-check') : '') + '</div>' +
+        '<div class="print-row__title"><span>' + title + '</span>' + matchStatusBadge(m.status) + (a.confidence != null && m.status !== 'processing' ? U.badge('Leitura ' + a.confidence + '%', a.confidence >= 70 ? 'online' : 'muted', 'scan') : '') + (m.aiVerdict && m.aiVerdict.engine ? U.badge('IA FANATIC', m.aiVerdict.decision === 'reject' ? 'live' : (m.aiVerdict.decision === 'approve' ? 'online' : 'gold'), 'cpu') : '') + (m.review && m.review.by ? U.badge(m.review.by === 'Auxiliar' ? 'Conferida pelo Auxiliar' : 'Conferida pelo ADM', 'gold', 'shield-check') : '') + '</div>' +
         '<div class="print-row__sub">' + sub.join(' • ') + '</div>' +
         (m.status === 'rejected' && m.rejectNote ? '<div class="print-row__desc">Motivo: ' + esc(m.rejectNote) + '</div>' : '') +
         (m.status === 'approved' && m.awards && m.awards.length ? '<div class="print-row__desc">' + m.awards.length + ' jogador' + (m.awards.length > 1 ? 'es' : '') + ' FANATIC pontuado' + (m.awards.length > 1 ? 's' : '') + ' nesta partida.</div>' : '') +
@@ -2196,7 +2196,7 @@
       (myPrints.length
         ? '<div class="print-list">' + myPrints.map(function (m, i) { return printRowHtml(m, false, { open: i === 0 }); }).join('') + '</div>'
         : '<div class="empty">' + icon('image') + '<strong>Nenhum print enviado ainda</strong><span>Envie o print do placar final da partida para pontuar na temporada.</span><button class="btn btn--primary btn--sm" style="margin-top:8px" type="button" data-action="open-print-upload">' + icon('upload') + 'Enviar meu primeiro print</button></div>') +
-      '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>O site lê o placar <strong>de cima para baixo</strong>, identifica os nicks FANATIC, o mapa, o resultado e as estatísticas. Dados ilegíveis ficam <strong>null</strong> e a partida vai para conferência do ADM — nada é inventado. O FG aprovado fica disponível para resgate dentro do prazo.</span></div>' +
+      '<div class="notice" style="margin-top:12px">' + icon('cpu') + '<span><strong>IA FANATIC ativa:</strong> ela lê o placar de cima para baixo, identifica os nicks FANATIC, o mapa, o resultado e as estatísticas e <strong>aprova ou recusa sozinha</strong> quando confirma resultado, membros do clã e ordem/colocação. O que ficar ilegível vira <strong>null</strong> e vai para conferência do ADM — nada é inventado. O FG aprovado fica disponível para resgate dentro do prazo.</span></div>' +
     '</article>';
 
     return head + profile + stats + prints + '<div class="grid grid--2">' + ledger + items + '</div>' + achBadges + myPrizes;
@@ -2845,7 +2845,7 @@
           }).join('') + '</div>'
         : '';
       var aiCard = '<article class="card anim-in" style="--i:9">' +
-        cardHead('IA FANATIC — motor próprio', 'cpu', { right: U.badge('fanatic-ai-1', 'neon', 'shield-check') }) +
+        cardHead('IA FANATIC — motor próprio', 'cpu', { right: U.badge('Ativa • aprova/recusa sozinha', 'online', 'check-circle') + U.badge('fanatic-ai-1', 'neon', 'shield-check') }) +
         '<div class="stat-tiles stat-tiles--mini stat-tiles--4" style="margin-bottom:12px">' +
           U.statTile('image', U.fmt(aiWithImg), 'Prints no treino') +
           U.statTile('check-circle', U.fmt(aiLabels.aprovada || 0), 'Aprovadas', { gold: true }) +
@@ -2872,7 +2872,7 @@
         '<article class="card anim-in" style="--i:3">' +
           cardHead('Prints para conferência', 'scan', { right: '<div class="adm-head-actions">' + U.badge(pending.length + ' pendente' + (pending.length === 1 ? '' : 's'), pending.length ? 'live' : 'muted', 'clock') + U.badge(processing.length + ' em análise', 'online', 'cpu') + '</div>' }) +
           pendingList +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>O site tenta aprovar automaticamente (leitura local). Quando algo essencial não dá para confirmar, a partida vem para cá. Abra <strong>Conferir</strong> para ver o print, os dados lidos e corrigir antes de decidir.</span></div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('cpu') + '<span><strong>IA FANATIC ativa:</strong> ela aprova e recusa os prints sozinha. Só cai aqui quando a IA não consegue confirmar algum dado essencial (leitura ilegível/contradição). Abra <strong>Conferir</strong> para ver o print, os dados lidos e decidir.</span></div>' +
         '</article>' +
         '<article class="card anim-in" style="--i:4">' +
           cardHead('Todos os envios', 'history', { right: U.badge(prints.length + ' print' + (prints.length === 1 ? '' : 's'), 'muted') }) +

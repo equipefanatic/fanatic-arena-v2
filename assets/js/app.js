@@ -2862,19 +2862,20 @@
     pendingPrintLoading = 0;
     openModal({
       title: 'Enviar print da partida',
-      eyebrow: 'Temporada • Leitura automática do placar',
+      eyebrow: 'Temporada • IA FANATIC lê, aprova e recusa o placar',
       icon: 'scan',
       size: 'lg',
       body:
         '<form id="printUploadForm" novalidate>' +
+          '<div class="notice" style="margin-bottom:10px">' + icon('cpu') + '<span><strong>IA FANATIC ativa:</strong> ela lê o placar e <strong>aprova ou recusa sozinha</strong> na hora. Se não conseguir confirmar algum dado essencial, manda para conferência do ADM. Nada é inventado.</span></div>' +
           '<label class="print-drop" data-print-drop for="printFile">' + icon('upload') +
             '<strong>Selecione ou arraste os prints do placar</strong>' +
             '<span>Pode enviar várias imagens de uma vez (PNG, JPG ou WEBP). O placar é lido de cima para baixo, na ordem original.</span>' +
             '<input id="printFile" data-print-file type="file" accept="image/*" multiple>' +
           '</label>' +
           '<div data-print-preview></div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>O site identifica os nicks FANATIC, brasão/TAG, mapa, placar e estatísticas. Campos ilegíveis retornam <strong>null</strong> (nunca inventados) e a partida vai para conferência do ADM. O processamento roda em segundo plano.</span></div>' +
-          adminFormFoot('Enviar para análise', 'scan') +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>A IA FANATIC identifica os nicks FANATIC, brasão/TAG, mapa, placar, resultado e a ordem/colocação. Campos ilegíveis retornam <strong>null</strong> (nunca inventados) e a partida vai para conferência do ADM. O processamento roda em segundo plano.</span></div>' +
+          adminFormFoot('Enviar para a IA FANATIC', 'scan') +
         '</form>'
     });
   }
@@ -3280,7 +3281,7 @@
   function startPrintAnalysis(id, apiImage) {
     var rec = findPrint(id);
     if (!rec) { try { releasePrintQueue(id); } catch (e) {} return; }
-    var stages = ['Preparando imagem', 'Localizando o placar', 'Lendo nicks FANATIC', 'Cruzando brasões e TAGs', 'Extraindo estatísticas', 'Validando duplicidade'];
+    var stages = ['Preparando imagem', 'IA FANATIC localizando o placar', 'IA FANATIC lendo os membros FANATIC', 'IA FANATIC cruzando brasões, TAGs e aprendizado', 'IA FANATIC validando resultado e ordem', 'IA FANATIC conferindo duplicidade'];
     var serverDone = !apiImage;
     var serverResult = null;
     if (!serverDone) {
@@ -3536,6 +3537,31 @@
       };
     } else {
       delete rec.aiVerdict;
+    }
+    // Plano B da IA FANATIC: se o provedor de visão externo falhar e a leitura
+    // local (OCR no navegador) vier limpa, o motor aprova sozinho com as mesmas
+    // regras (resultado + membros do clã + ordem, sem repetição e até 8).
+    if (!rec.aiVerdict && analysis.source === 'leitor' && !(analysis.issues || []).length) {
+      var localMatched = (analysis.players || []).filter(function (p) { return p && p.matchedNick; });
+      var localSeen = {};
+      var localDup = false;
+      localMatched.forEach(function (p) {
+        var k = normNick(p.matchedNick) || String(p.matchedNick).toLowerCase();
+        if (localSeen[k]) localDup = true;
+        localSeen[k] = true;
+      });
+      if (analysis.fields && (analysis.fields.result === 'win' || analysis.fields.result === 'loss') &&
+          localMatched.length >= 1 && localMatched.length <= 8 && !localDup) {
+        rec.aiVerdict = {
+          engine: 'fanatic-ai-1',
+          decision: 'approve',
+          verdict: 'aprovada',
+          confidence: Number(analysis.confidence) || 80,
+          reasons: ['Leitura local validada pela IA FANATIC: ' + localMatched.length + ' jogador(es) FANATIC • ' + (analysis.fields.result === 'win' ? 'vitória' : 'derrota') + '.'],
+          source: 'local',
+          at: Date.now()
+        };
+      }
     }
     rec.analysis = analysis;
     rec.progress = 100;
@@ -9801,7 +9827,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '4.0', date: '28/12/2026 01:45' };
+  var SITE_BUILD = { version: '4.1', date: '28/12/2026 01:49' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {
