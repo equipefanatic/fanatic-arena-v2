@@ -4093,6 +4093,13 @@
       toast('Sem jogadores para pontuar', 'Mantenha pelo menos um jogador FANATIC na lista.', 'gold');
       return;
     }
+    // Mantém o FG em dobro do dono quando a partida tinha o boost FANATIC GOLD.
+    var ownerCanonForBoost = D.canonicalNick(m.owner || SELF_NICK);
+    if (m.boost && m.boost.gold) {
+      newAwards.forEach(function (w) {
+        if (w && D.canonicalNick(w.nick) === ownerCanonForBoost) w.fg = round2((Number(w.fg) || 0) * 2);
+      });
+    }
 
     function aggregateAwards(list, resultMode) {
       var out = {};
@@ -9610,7 +9617,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '3.5', date: '28/12/2026 01:16' };
+  var SITE_BUILD = { version: '3.6', date: '28/12/2026 01:18' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {
