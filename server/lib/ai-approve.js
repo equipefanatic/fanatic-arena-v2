@@ -486,7 +486,9 @@ async function trainingStats(sql) {
       else disagree += n;
     });
     const judged = agree + disagree + correctedByAdm;
-    const accuracy = judged ? Math.round((agree / judged) * 100) : null;
+    // Só mostra percentual de acerto quando há amostra suficiente de decisões
+    // reais do motor (evita "0%" ou "100%" enganoso com 1 ou 2 prints).
+    const accuracy = judged >= 3 ? Math.round((agree / judged) * 100) : null;
 
     const recentRows = await sql`
       select print_id, label, decision, meta, updated_at
