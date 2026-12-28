@@ -51,6 +51,12 @@
     var m = D.members.filter(function (x) { return x.nick === nick; })[0];
     return m && m.photo ? m.photo : null;
   }
+  // Master e Auxiliar podem corrigir partidas já aprovadas (manual ou pelo site).
+  function canCorrectPrints() {
+    var u = D.user || {};
+    var r = String(u.role || '').toLowerCase();
+    return r === 'master' || r === 'auxiliar';
+  }
 
   function titleWithHighlight(name, normalWords) {
     var words = String(name == null ? '' : name).trim().split(/\s+/).filter(Boolean);
@@ -1067,7 +1073,9 @@
     if (withReview) {
       var auxMode = !!(opts && opts.aux);
       end = '<div class="adm-actions">' +
-        '<button class="btn btn--secondary btn--sm" type="button" data-action="review-print" data-id="' + esc(m.id) + '">' + icon('eye') + (m.status === 'pending' ? 'Conferir' : 'Abrir') + '</button>' +
+        (m.status === 'approved'
+          ? '<button class="btn btn--primary btn--sm" type="button" data-action="correct-print" data-id="' + esc(m.id) + '" title="Reabrir e corrigir esta partida aprovada">' + icon('settings') + 'Corrigir</button>'
+          : '<button class="btn btn--secondary btn--sm" type="button" data-action="review-print" data-id="' + esc(m.id) + '">' + icon('eye') + (m.status === 'pending' ? 'Conferir' : 'Abrir') + '</button>') +
         (m.status === 'pending'
           ? '<button class="btn btn--primary btn--sm" type="button" data-action="approve-print" data-id="' + esc(m.id) + '">' + icon('check-circle') + 'Aprovar</button>' +
             '<button class="btn btn--ghost btn--sm" type="button" data-action="reanalyze-print" data-id="' + esc(m.id) + '" title="Ler o print de novo no servidor e conferir em seguida">' + icon('scan') + 'Reanalisar</button>' +
@@ -1076,6 +1084,13 @@
               ? '<button class="btn btn--ghost btn--sm" type="button" data-action="revoke-print" data-id="' + esc(m.id) + '">' + icon('rotate-ccw') + 'Desfazer</button>'
               : '')) +
         (auxMode ? '' : '<button class="btn btn--ghost btn--sm" type="button" data-action="delete-print" data-id="' + esc(m.id) + '" title="Excluir este envio">' + icon('trash') + 'Excluir</button>') +
+      '</div>';
+    }
+    // No painel do membro (lista "Meus envios"), ADM e Auxiliar também podem
+    // abrir a correção de uma partida aprovada.
+    if (!withReview && m.status === 'approved' && canCorrectPrints()) {
+      end += '<div class="adm-actions"' + (end ? ' style="margin-top:6px"' : '') + '>' +
+        '<button class="btn btn--secondary btn--sm" type="button" data-action="correct-print" data-id="' + esc(m.id) + '" title="Reabrir e corrigir esta partida aprovada">' + icon('settings') + 'Corrigir</button>' +
       '</div>';
     }
 
@@ -2295,10 +2310,24 @@
       (pendingPrints.length
         ? '<div class="print-list">' + pendingPrints.map(function (m) { return printRowHtml(m, true, { aux: true }); }).join('') + '</div>'
         : '<div class="empty">' + icon('check-circle') + '<strong>Nenhum print pendente</strong><span>Prints que a leitura automática não aprova aparecem aqui para conferência.</span></div>') +
-      '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Você pode <strong>reanalisar</strong> (quando a leitura não salvou os jogadores), <strong>conferir a imagem</strong> e <strong>aprovar ou recusar</strong>. Pontos e FG só vão para quem está no placar com brasão FANATIC, igual ao Painel ADM. Desfazer aprovação e excluir prints continuam só com o Master.</span></div>' +
+      '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Você pode <strong>reanalisar</strong> (quando a leitura não salvou os jogadores), <strong>conferir a imagem</strong> e <strong>aprovar ou recusar</strong>. Pontos e FG só vão para quem está no placar com brasão FANATIC, igual ao Painel ADM. Você também pode <strong>corrigir partidas já aprovadas</strong> (pelo site ou manualmente) na lista abaixo. Desfazer aprovação e excluir prints continuam só com o Master.</span></div>' +
     '</article>';
 
-    return head + stats + printsCard + '<div class="grid grid--2">' + membersCard + grantsCard + '</div>' + '<div class="grid grid--2">' + rules + balancesCard + '</div>';
+    var approvedPrints = (S.matchPrints || []).filter(function (m) { return m && m.status === 'approved'; })
+      .slice().sort(function (a, b) { return (b.approvedAt || b.at || 0) - (a.approvedAt || a.at || 0); });
+    var recentApproved = approvedPrints.slice(0, 10);
+    var approvedPrintsCard = '<article class="card anim-in" style="--i:6">' +
+      cardHead('Partidas aprovadas (corrigir)', 'check-circle', { right: U.badge(approvedPrints.length + ' aprovada' + (approvedPrints.length === 1 ? '' : 's'), approvedPrints.length ? 'gold' : 'muted', 'check-circle') }) +
+      (recentApproved.length
+        ? '<div class="print-list">' + recentApproved.map(function (m) { return printRowHtml(m, true, { aux: true }); }).join('') + '</div>'
+        : '<div class="empty">' + icon('scan') + '<strong>Nenhuma partida aprovada ainda</strong><span>Quando uma partida for aprovada (pelo site ou manualmente), ela aparece aqui para você conferir e corrigir se precisar.</span></div>') +
+      '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Use <strong>Corrigir</strong> para reabrir uma partida já aprovada (automática ou manualmente), ajustar a colocação dos membros, trocar quem entrou/saiu ou mudar o resultado. Os pontos são recalculados e migram de quem saiu para quem entrou; o saldo de FG nunca fica negativo.</span></div>' +
+    '</article>';
+
+    return head + stats + printsCard +
+      '<div style="margin-top:14px">' + approvedPrintsCard + '</div>' +
+      '<div class="grid grid--2">' + membersCard + grantsCard + '</div>' +
+      '<div class="grid grid--2">' + rules + balancesCard + '</div>';
   }
 
   /* ==========================================================================

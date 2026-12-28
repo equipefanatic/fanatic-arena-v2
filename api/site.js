@@ -634,6 +634,22 @@ function cleanAwardedMemberRow(incomingRow, prevRow) {
   return out;
 }
 
+/* Aplica só o patch estatístico vindo da correção de uma partida aprovada,
+   preservando cargo/status/foto/etc. do membro (nunca aceita esses campos do
+   cliente). Campos ausentes no patch mantêm o valor anterior. */
+function applyMemberStatPatch(prevRow, incomingRow) {
+  const out = Object.assign({}, (prevRow && typeof prevRow === 'object' && !Array.isArray(prevRow)) ? prevRow : {});
+  if (!incomingRow || typeof incomingRow !== 'object' || Array.isArray(incomingRow)) return out;
+  if (typeof incomingRow.nick === 'string' && incomingRow.nick.trim()) out.nick = incomingRow.nick.trim().slice(0, 60);
+  ['points', 'wins', 'losses', 'kills', 'deaths', 'assists'].forEach(function (k) {
+    if (incomingRow[k] === undefined) return;
+    const n = Number(incomingRow[k]);
+    if (isFinite(n)) out[k] = Math.max(0, Math.round(n));
+  });
+  if (incomingRow._crestMember === true) out._crestMember = true;
+  return out;
+}
+
 /* Decisão do auxiliar sobre print PENDENTE (conferência/reanálise), já validada:
    - reanálise: atualiza só a leitura, continua pendente e sem prêmios;
    - recusa: motivo registrado, sem prêmios;
@@ -1213,6 +1229,150 @@ module.exports = async function handler(req, res) {
           update site_state set data = ${JSON.stringify(siteDel)}::jsonb, updated_at = now() where id = 1
           returning updated_at`)[0];
         return send(res, 200, { ok: true, removed: idxDel !== -1, updatedAt: savedDel ? savedDel.updated_at : null });
+      }
+
+      // Corrigir partida já APROVADA (Master ou Auxiliar): reabre a conferência
+      // de um print aprovado manualmente ou pelo próprio site, recalcula a
+      // colocação/resultado e move os pontos de quem saiu para quem entrou.
+      if (action === 'correct-print') {
+        const rowC = (await sql`select data from site_state where id = 1 limit 1`)[0];
+        const siteC = rowC && rowC.data && typeof rowC.data === 'object' ? JSON.parse(JSON.stringify(rowC.data)) : {};
+        if (!canManage(acc) && !isAuxStaff(acc, siteC)) {
+          return fail(res, 403, 'Somente Master e Auxiliares corrigem partidas aprovadas');
+        }
+        const cid = String((postBody && postBody.id) || '').trim().slice(0, 80);
+        if (!cid) return fail(res, 400, 'Informe a partida');
+        const listC = Array.isArray(siteC.matchPrints) ? siteC.matchPrints : [];
+        const idxC = listC.findIndex(function (p) { return p && String(p.id) === cid; });
+        if (idxC === -1) return fail(res, 404, 'Partida não encontrada');
+        const oldC = listC[idxC];
+        if (!oldC || oldC.status !== 'approved') return fail(res, 400, 'Só é possível corrigir partidas já aprovadas');
+        const inAnalysis = (postBody && postBody.analysis) || {};
+        const inFields = inAnalysis.fields || {};
+        const resultC = String(inFields.result || '');
+        if (resultC !== 'win' && resultC !== 'loss') return fail(res, 400, 'Informe Vitória ou Derrota');
+        const intField = function (v, lo, hi) {
+          const n = Number(v);
+          if (v === null || v === undefined || v === '' || !isFinite(n)) return null;
+          return Math.max(lo, Math.min(hi, Math.round(n)));
+        };
+        const cleanPlayers = (Array.isArray(inAnalysis.players) ? inAnalysis.players : []).slice(0, 16).map(function (pl) {
+          const o = pl && typeof pl === 'object' ? pl : {};
+          const out = {
+            readNick: o.readNick ? String(o.readNick).slice(0, 60) : null,
+            matchedNick: o.matchedNick ? String(o.matchedNick).slice(0, 60) : null,
+            isFanatic: !!(o.matchedNick),
+            crestNew: !!o.crestNew,
+            kills: intField(o.kills, 0, 999),
+            deaths: intField(o.deaths, 0, 999),
+            assists: intField(o.assists, 0, 999),
+            order: Math.max(1, Math.min(16, parseInt(o.order, 10) || 1))
+          };
+          if (o.patente) out.patente = String(o.patente).slice(0, 60);
+          return out;
+        });
+        const cleanFields = {
+          map: inFields.map ? String(inFields.map).slice(0, 40) : null,
+          result: resultC,
+          scoreFanatic: intField(inFields.scoreFanatic, 0, 999),
+          scoreEnemy: intField(inFields.scoreEnemy, 0, 999),
+          side: inFields.side === 'left' || inFields.side === 'right' ? inFields.side : null,
+          teamSize: Math.max(1, Math.min(8, parseInt(inFields.teamSize, 10) || 1))
+        };
+        const inAwards = Array.isArray(postBody.awards) ? postBody.awards.slice(0, 8) : [];
+        const cleanAwards = inAwards.map(function (a) {
+          const o = a && typeof a === 'object' ? a : {};
+          const num = function (v, hi) { const n = Number(v); return isFinite(n) ? Math.round(Math.max(0, Math.min(hi, n)) * 100) / 100 : 0; };
+          const out = {
+            nick: String(o.nick || '').trim().slice(0, 60),
+            pos: Math.max(1, Math.min(8, parseInt(o.pos, 10) || 1)),
+            pts: Math.max(0, Math.min(50, Math.round(Number(o.pts) || 0))),
+            ptsBase: Math.max(0, Math.min(50, Math.round(Number(o.ptsBase) || 0))),
+            doubled: !!o.doubled,
+            fg: Math.max(0, Math.min(5, num(o.fg, 5))),
+            tagged: o.tagged !== false,
+            crestNew: !!o.crestNew,
+            kills: Math.max(0, Math.min(999, Math.round(Number(o.kills) || 0))),
+            deaths: Math.max(0, Math.min(999, Math.round(Number(o.deaths) || 0))),
+            assists: Math.max(0, Math.min(999, Math.round(Number(o.assists) || 0))),
+            spinBonus: !!o.spinBonus
+          };
+          return out;
+        });
+        const fgSum = Math.round(cleanAwards.reduce(function (s, a) { return s + (Number(a.fg) || 0); }, 0) * 100) / 100;
+        const newAnalysis = Object.assign({}, oldC.analysis || {}, {
+          fields: Object.assign({}, (oldC.analysis && oldC.analysis.fields) || {}, cleanFields),
+          players: cleanPlayers
+        });
+        // A correção não cria partida nova: não precisa (nem deve) ser barrada
+        // pela checagem de duplicidade da própria imagem, só pelas regras de
+        // jogadores/limites de pontos e FG.
+        const candidate = Object.assign({}, oldC, {
+          analysis: Object.assign({}, newAnalysis, { signature: '' }),
+          imageSig: '',
+          awards: cleanAwards,
+          fgAmount: fgSum
+        });
+        const others = listC.filter(function (p) { return p && String(p.id) !== cid; });
+        if (!cleanAwards.length || !cleanAwards.every(function (a) { return a.nick; }) || !validAutoPrint(candidate, others)) {
+          return fail(res, 400, 'Correção inválida: confira resultado, jogadores da leitura e limites de pontos/FG');
+        }
+        const nowMs = Date.now();
+        const byRole = canManage(acc) ? 'Master' : 'Auxiliar';
+        const updatedC = Object.assign({}, oldC, {
+          analysis: newAnalysis,
+          awards: cleanAwards,
+          awarded: true,
+          fgAmount: fgSum,
+          fgClaimed: false,
+          fgCredited: false,
+          fgClaimedAt: null,
+          approvedAt: oldC.approvedAt || oldC.at || nowMs,
+          correctedAt: nowMs,
+          correctedBy: acc.nick,
+          review: { by: byRole, at: nowMs },
+          status: 'approved',
+          statusNote: 'Corrigida pelo ' + (byRole === 'Master' ? 'ADM' : 'Auxiliar')
+        });
+        // Créditos de FG: libera os de quem saiu (para poder receber de novo se
+        // voltar em outra correção). Saldo nunca é debitado abaixo de zero.
+        const clearList = Array.isArray(postBody.creditedClear) ? postBody.creditedClear : [];
+        if (updatedC.credited && typeof updatedC.credited === 'object') {
+          const clearKeys = {};
+          clearList.forEach(function (k) { clearKeys[normNick(canonicalDisplayNick(k))] = true; });
+          Object.keys(updatedC.credited).forEach(function (k) {
+            if (clearKeys[normNick(canonicalDisplayNick(k))]) delete updatedC.credited[k];
+          });
+        }
+        listC[idxC] = updatedC;
+        siteC.matchPrints = listC;
+        siteC.adminData = (siteC.adminData && typeof siteC.adminData === 'object' && !Array.isArray(siteC.adminData)) ? siteC.adminData : {};
+        siteC.adminData.members = (siteC.adminData.members && typeof siteC.adminData.members === 'object' && !Array.isArray(siteC.adminData.members)) ? siteC.adminData.members : {};
+        const membersC = siteC.adminData.members;
+        const rowsIn = (postBody && postBody.memberRows && typeof postBody.memberRows === 'object' && !Array.isArray(postBody.memberRows)) ? postBody.memberRows : {};
+        const updatedMembers = {};
+        Object.keys(rowsIn).forEach(function (k) {
+          const safeKey = String(k || '').trim().slice(0, 60);
+          if (!safeKey) return;
+          const rowIn = rowsIn[k];
+          if (!rowIn || typeof rowIn !== 'object' || Array.isArray(rowIn)) return;
+          // Usa a chave já existente do membro (mesmo com alias/grafia antiga).
+          let targetKey = safeKey;
+          if (!membersC[targetKey]) {
+            const sk = normNick(canonicalDisplayNick(safeKey));
+            const hitKey = Object.keys(membersC).filter(function (mk) {
+              return normNick(canonicalDisplayNick(mk)) === sk;
+            })[0];
+            if (hitKey) targetKey = hitKey;
+          }
+          const merged = applyMemberStatPatch(membersC[targetKey], rowIn);
+          membersC[targetKey] = merged;
+          updatedMembers[targetKey] = merged;
+        });
+        const savedC = (await sql`
+          update site_state set data = ${JSON.stringify(siteC)}::jsonb, updated_at = now() where id = 1
+          returning updated_at`)[0];
+        return send(res, 200, { ok: true, print: updatedC, members: updatedMembers, updatedAt: savedC ? savedC.updated_at : null });
       }
 
       // Excluir CONTA de membro (somente Master): apaga login/senha/sessões/estado

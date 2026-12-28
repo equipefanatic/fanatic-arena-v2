@@ -2968,7 +2968,7 @@
     });
     rec.fgAmount = round2(awards.reduce(function (a, w) { return a + (w.fg || 0); }, 0));
     rec.fgWindowMin = toInt(D.matchFg && D.matchFg.windowMin, 60, 1);
-    rec.approvedAt = Date.now();
+    rec.approvedAt = rec.approvedAt || Date.now();
     rec.fgClaimed = false;
     rec.fgCredited = false;
     return awards;
@@ -3873,6 +3873,7 @@
     var tbody = document.getElementById('printPlayersBody');
     if (!tbody) return;
     var idx = tbody.querySelectorAll('[data-print-player]').length;
+    if (idx >= 8) { toast('Máximo de jogadores', 'Uma partida pode ter no máximo 8 membros da FANATIC pontuando.', 'gold'); return; }
     var opts = '<option value="">Adversário / não FANATIC</option>' + D.members.map(function (mm) {
       return '<option value="' + esc(mm.nick) + '">' + esc(mm.nick) + '</option>';
     }).join('');
@@ -3886,13 +3887,82 @@
     tbody.appendChild(tr);
     renumberPrintPlayers();
   }
-  function openPrintReviewModal(id) {
+  /* Lê os campos da conferência/correção do print (resultado, placar, colocação
+     dos membros na ordem da tabela). Usado ao aprovar pendentes e ao corrigir
+     partidas já aprovadas (manual ou automaticamente). */
+  function collectPrintReviewForm(form, m) {
+    var fd = new FormData(form);
+    var map = String(fd.get('map') || '').trim() || null;
+    var result = String(fd.get('result') || '');
+    if (result !== 'win' && result !== 'loss') result = null;
+    var scoreFanatic = parseInt(fd.get('scoreFanatic'), 10);
+    var scoreEnemy = parseInt(fd.get('scoreEnemy'), 10);
+    var players = [];
+    var seen = {};
+    var dupNick = null;
+    var aliases = {};
+    var rows = form.querySelectorAll('[data-print-player]');
+    var origPlayers = (m.analysis && Array.isArray(m.analysis.players)) ? m.analysis.players : [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var sel = row.querySelector('select');
+      var nick = sel ? sel.value : '';
+      var readNick = row.dataset.readNick || '';
+      if (nick) {
+        if (seen[nick]) dupNick = nick;
+        seen[nick] = true;
+        if (readNick && readNick !== nick) aliases[readNick] = nick;
+      }
+      var origIdx = parseInt(row.dataset.origIndex, 10);
+      var origBase = (isFinite(origIdx) && origIdx >= 0 && origPlayers[origIdx]) ? origPlayers[origIdx] : {};
+      players.push(Object.assign({}, origBase, {
+        readNick: readNick, matchedNick: nick || null, isFanatic: !!nick,
+        crestNew: !!nick && !getMember(nick) && !isDirectoryOnlyPlayer(nick),
+        order: i + 1
+      }));
+    }
+    var fanaticCount = players.filter(function (p) { return p.matchedNick; }).length;
+    return {
+      fields: {
+        map: map, result: result,
+        scoreFanatic: isFinite(scoreFanatic) ? scoreFanatic : null,
+        scoreEnemy: isFinite(scoreEnemy) ? scoreEnemy : null,
+        teamSize: Math.max(1, Math.min(8, fanaticCount)),
+        side: String(fd.get('side') || '') || null
+      },
+      players: players, fanaticCount: fanaticCount, dupNick: dupNick, aliases: aliases
+    };
+  }
+
+  function validatePrintReviewForm(form, parsed) {
+    var selAll = form.querySelectorAll('select[name^="nick-"]');
+    for (var si = 0; si < selAll.length; si++) selAll[si].classList.remove('is-invalid');
+    if (parsed.dupNick) {
+      for (var di = 0; di < selAll.length; di++) { if (selAll[di].value === parsed.dupNick) { selAll[di].classList.add('is-invalid'); try { selAll[di].focus(); } catch (e) {} } }
+      toast('Jogador repetido', 'O mesmo membro aparece duas vezes no placar: ' + parsed.dupNick + '. Corrija a linha destacada.', 'gold');
+      return false;
+    }
+    if (!parsed.fanaticCount) {
+      for (var fi = 0; fi < selAll.length; fi++) selAll[fi].classList.add('is-invalid');
+      toast('Nenhum jogador FANATIC', 'Selecione pelo menos um membro da FANATIC para pontuar.', 'gold');
+      return false;
+    }
+    if (parsed.fanaticCount > 8) {
+      toast('Muitos jogadores', 'Uma partida pode pontuar no máximo 8 membros da FANATIC.', 'gold');
+      return false;
+    }
+    return true;
+  }
+
+  function openPrintReviewModal(id, opts) {
     var m = findPrint(id);
     if (!m) return;
     if (!isMaster() && !canAccessAux()) { toast('Acesso restrito', 'Somente Master e Auxiliares conferem prints.', 'gold'); return; }
     var a = m.analysis || {};
     var f = a.fields || {};
     var pending = m.status === 'pending';
+    var correcting = m.status === 'approved';
+    var editable = pending || correcting;
     var memberOpts = function (sel) {
       var known = !sel || D.members.some(function (mm) { return mm.nick === sel; });
       var extra = !known ? '<option value="' + esc(sel) + '" selected>' + esc(sel) + ' (novo • brasão)</option>' : '';
@@ -3901,14 +3971,14 @@
       }).join('') + extra;
     };
     var allPlayers = Array.isArray(a.players) ? a.players : [];
-    var rows = allPlayers.filter(function (p) { return p && p.isFanatic; }).map(function (p, i) {
+    var rows = allPlayers.filter(function (p) { return p && (correcting ? (p.matchedNick || p.isFanatic) : p.isFanatic); }).map(function (p, i) {
       var origIdx = allPlayers.indexOf(p);
       return '<tr data-print-player data-orig-index="' + origIdx + '" data-read-nick="' + esc(p.readNick || '') + '">' +
         '<td class="print-pos">' + (i + 1) + 'º</td>' +
-        '<td><select class="select" name="nick-' + i + '"' + (pending ? '' : ' disabled') + '>' + memberOpts(p.matchedNick) + '</select>' +
+        '<td><select class="select" name="nick-' + i + '"' + (editable ? '' : ' disabled') + '>' + memberOpts(p.matchedNick) + '</select>' +
           '<div class="txt-xs muted" style="margin-top:3px">Lido: ' + esc(p.readNick || 'null') + (p.patente ? ' • ' + esc(p.patente) : '') +
             (p.readNick ? ' <button class="nick-copy" type="button" data-action="copy-nick" data-nick="' + esc(p.readNick) + '">copiar</button>' : '') + '</div></td>' +
-        '<td style="white-space:nowrap">' + (pending ? printMoveButtonsHtml() : '') + '</td>' +
+        '<td style="white-space:nowrap">' + (editable ? printMoveButtonsHtml() : '') + '</td>' +
       '</tr>';
     }).join('');
 
@@ -3916,15 +3986,30 @@
       ? '<div class="print-issues">' + a.issues.map(function (t) { return '<span>' + icon('alert') + ' ' + esc(t) + '</span>'; }).join('') + '</div>'
       : '';
 
-    var foot = pending
-      ? '<button class="btn btn--secondary" type="button" data-action="close-modal">Cancelar</button>' +
+    var currentAwardsHtml = '';
+    if (correcting && Array.isArray(m.awards) && m.awards.length) {
+      currentAwardsHtml = '<div class="notice" style="margin-top:10px">' + icon('info') + '<span><strong>Pontuação atual:</strong> ' + esc(printAwardsLogText(m)) + '</span></div>';
+    }
+
+    var foot;
+    if (pending) {
+      foot = '<button class="btn btn--secondary" type="button" data-action="close-modal">Cancelar</button>' +
         '<button class="btn btn--ghost" type="button" data-action="reject-print" data-id="' + esc(m.id) + '">' + icon('x-circle') + 'Recusar</button>' +
-        '<button class="btn btn--primary" type="submit" form="adminPrintForm" title="Ctrl+Enter">' + icon('check-circle') + 'Aprovar partida</button>'
-      : '<button class="btn btn--secondary" type="button" data-action="close-modal">Fechar</button>';
+        '<button class="btn btn--primary" type="submit" form="adminPrintForm" title="Ctrl+Enter">' + icon('check-circle') + 'Aprovar partida</button>';
+    } else if (correcting) {
+      foot = '<button class="btn btn--secondary" type="button" data-action="close-modal">Cancelar</button>' +
+        '<button class="btn btn--primary" type="submit" form="adminPrintForm" title="Ctrl+Enter">' + icon('check-circle') + 'Salvar correção</button>';
+    } else {
+      foot = '<button class="btn btn--secondary" type="button" data-action="close-modal">Fechar</button>';
+    }
+
+    var noticeHtml = correcting
+      ? '<div class="notice notice--gold" style="margin-top:12px">' + icon('info') + '<span><strong>Correção de partida aprovada.</strong> Ao salvar, os pontos e estatísticas são recalculados: quem <strong>sair</strong> da lista perde os pontos desta partida e quem <strong>entrar</strong> (ou mudar de colocação) recebe conforme a ordem. Use ▲▼ para reordenar e escolha "Adversário / não FANATIC" para remover alguém. O saldo de FG nunca fica negativo.</span></div>'
+      : '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Para aprovar, basta escolher <strong>Vitória ou Derrota</strong> e a <strong>colocação dos membros</strong> (ordem da lista). Os pontos seguem a tabela salva no envio e o FG fica para resgate no prazo. Não é preciso preencher K/D/A.</span></div>';
 
     openModal({
-      title: 'Conferir print',
-      eyebrow: 'Painel ADM • Partida ' + esc(String(m.id).toUpperCase()) + ' • ' + esc(m.status === 'pending' ? 'Pendente' : m.status),
+      title: correcting ? 'Corrigir partida aprovada' : 'Conferir print',
+      eyebrow: 'Painel ADM • Partida ' + esc(String(m.id).toUpperCase()) + ' • ' + esc(pending ? 'Pendente' : (correcting ? 'Aprovada' : m.status)),
       icon: 'scan',
       size: 'xl',
       body:
@@ -3932,23 +4017,24 @@
         '<div class="print-review-layout__media"><div class="print-preview print-zoom"><img src="' + esc(m.preview || m.image || m.thumb || '') + '" alt="Print enviado pelo membro" data-zoom-src="' + esc(m.preview || m.image || m.thumb || '') + '"' + (m.hasThumb && !(m.preview || m.image || m.thumb) ? ' data-print-thumb="' + esc(m.id) + '"' : '') + '><span class="print-zoom__hint">' + icon('zoom-in') + ' Passe o mouse para ampliar</span>' +
           '<div class="print-preview__bar"><span>' + esc(m.fileName || 'print.png') + ' • ' + (m.imgW || '?') + '×' + (m.imgH || '?') + '</span><span>' + esc(m.statusNote || '') + '</span></div>' +
         '</div></div>' +
-        '<div class="print-review-layout__form"><form id="adminPrintForm" data-admin-form="printreview" data-id="' + esc(m.id) + '" novalidate>' +
+        '<div class="print-review-layout__form"><form id="adminPrintForm" data-admin-form="' + (correcting ? 'printcorrect' : 'printreview') + '" data-id="' + esc(m.id) + '" novalidate>' +
           '<div class="form-grid">' +
-            adminField('Mapa', '<input class="input" name="map" type="text" maxlength="40" value="' + esc(f.map || '') + '"' + (pending ? '' : ' disabled') + '>', { id: 'prMap' }) +
-            adminField('Resultado FANATIC', '<select class="select" name="result"' + (pending ? '' : ' disabled') + '><option value="">Não identificado</option><option value="win"' + (f.result === 'win' ? ' selected' : '') + '>Vitória</option><option value="loss"' + (f.result === 'loss' ? ' selected' : '') + '>Derrota</option></select>') +
-            adminField('Placar FANATIC', '<input class="input" name="scoreFanatic" type="number" min="0" step="1" value="' + (f.scoreFanatic != null ? f.scoreFanatic : '') + '"' + (pending ? '' : ' disabled') + '>') +
-            adminField('Placar adversário', '<input class="input" name="scoreEnemy" type="number" min="0" step="1" value="' + (f.scoreEnemy != null ? f.scoreEnemy : '') + '"' + (pending ? '' : ' disabled') + '>') +
-            adminField('Lado da FANATIC', '<select class="select" name="side"' + (pending ? '' : ' disabled') + '><option value="">Não identificado</option><option value="left"' + (f.side === 'left' ? ' selected' : '') + '>Esquerda</option><option value="right"' + (f.side === 'right' ? ' selected' : '') + '>Direita</option></select>') +
+            adminField('Mapa', '<input class="input" name="map" type="text" maxlength="40" value="' + esc(f.map || '') + '"' + (editable ? '' : ' disabled') + '>', { id: 'prMap' }) +
+            adminField('Resultado FANATIC', '<select class="select" name="result"' + (editable ? '' : ' disabled') + '><option value="">Não identificado</option><option value="win"' + (f.result === 'win' ? ' selected' : '') + '>Vitória</option><option value="loss"' + (f.result === 'loss' ? ' selected' : '') + '>Derrota</option></select>') +
+            adminField('Placar FANATIC', '<input class="input" name="scoreFanatic" type="number" min="0" step="1" value="' + (f.scoreFanatic != null ? f.scoreFanatic : '') + '"' + (editable ? '' : ' disabled') + '>') +
+            adminField('Placar adversário', '<input class="input" name="scoreEnemy" type="number" min="0" step="1" value="' + (f.scoreEnemy != null ? f.scoreEnemy : '') + '"' + (editable ? '' : ' disabled') + '>') +
+            adminField('Lado da FANATIC', '<select class="select" name="side"' + (editable ? '' : ' disabled') + '><option value="">Não identificado</option><option value="left"' + (f.side === 'left' ? ' selected' : '') + '>Esquerda</option><option value="right"' + (f.side === 'right' ? ' selected' : '') + '>Direita</option></select>') +
           '</div>' +
           issues +
+          currentAwardsHtml +
           '<div class="adm-subhead">Colocação dos membros (a ordem define 1º, 2º, 3º... na regra de pontos)</div>' +
           '<div class="print-players"><div class="table-wrap"><table>' +
             '<thead><tr><th>#</th><th>Nick FANATIC</th><th></th></tr></thead>' +
             '<tbody id="printPlayersBody">' + rows + '</tbody>' +
           '</table></div>' +
-          (pending ? '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn btn--ghost btn--sm" data-action="add-print-player">+ Adicionar jogador</button><span class="txt-xs muted">Use ▲▼ para mudar a colocação e o botão acima se faltar algum membro.</span></div>' : '') +
+          (editable ? '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn btn--ghost btn--sm" data-action="add-print-player">+ Adicionar jogador</button><span class="txt-xs muted">Use ▲▼ para mudar a colocação e o botão acima se faltar algum membro.</span></div>' : '') +
           '</div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Para aprovar, basta escolher <strong>Vitória ou Derrota</strong> e a <strong>colocação dos membros</strong> (ordem da lista). Os pontos seguem a tabela salva no envio e o FG fica para resgate no prazo. Não é preciso preencher K/D/A.</span></div>' +
+          noticeHtml +
         '</form></div></div>',
       foot: foot
     });
@@ -3959,61 +4045,14 @@
     var m = findPrint(form.dataset.id);
     if (!m || m.status !== 'pending') return;
     if (!isMaster() && !canAccessAux()) { toast('Acesso restrito', 'Somente Master e Auxiliares conferem prints.', 'gold'); return; }
-    var fd = new FormData(form);
-    var map = String(fd.get('map') || '').trim() || null;
-    var result = String(fd.get('result') || '');
-    if (result !== 'win' && result !== 'loss') result = null;
-    var scoreFanatic = parseInt(fd.get('scoreFanatic'), 10);
-    var scoreEnemy = parseInt(fd.get('scoreEnemy'), 10);
-    var players = [];
-    var seen = {};
-    var dupNick = null;
-    var rows = form.querySelectorAll('[data-print-player]');
-    var origPlayers = Array.isArray(m.analysis.players) ? m.analysis.players : [];
-    for (var i = 0; i < rows.length; i++) {
-      var row = rows[i];
-      var sel = row.querySelector('select');
-      var nick = sel ? sel.value : '';
-      var readNick = row.dataset.readNick || '';
-      if (nick) {
-        if (seen[nick]) dupNick = nick;
-        seen[nick] = true;
-        if (readNick && readNick !== nick) {
-          S.learning = S.learning || { nickAliases: {} };
-          S.learning.nickAliases[readNick] = nick;
-        }
-      }
-      var origIdx = parseInt(row.dataset.origIndex, 10);
-      var origBase = (isFinite(origIdx) && origIdx >= 0 && origPlayers[origIdx]) ? origPlayers[origIdx] : {};
-      // A ordem das linhas na tabela = colocação (1º, 2º, 3º...). K/D/A são
-      // opcionais: mantém os valores lidos (se houver) apenas como histórico.
-      players.push(Object.assign({}, origBase, {
-        readNick: readNick, matchedNick: nick || null, isFanatic: !!nick,
-        crestNew: !!nick && !getMember(nick) && !isDirectoryOnlyPlayer(nick),
-        order: i + 1
-      }));
-    }
-    var selAll = form.querySelectorAll('select[name^="nick-"]');
-    for (var si = 0; si < selAll.length; si++) selAll[si].classList.remove('is-invalid');
-    if (dupNick) {
-      for (var di = 0; di < selAll.length; di++) { if (selAll[di].value === dupNick) { selAll[di].classList.add('is-invalid'); try { selAll[di].focus(); } catch (e) {} } }
-      toast('Jogador repetido', 'O mesmo membro aparece duas vezes no placar: ' + dupNick + '. Corrija a linha destacada.', 'gold');
-      return;
-    }
-    var fanaticCount = players.filter(function (p) { return p.matchedNick; }).length;
-    if (!fanaticCount) {
-      for (var fi = 0; fi < selAll.length; fi++) selAll[fi].classList.add('is-invalid');
-      toast('Nenhum jogador FANATIC', 'Selecione pelo menos um membro da FANATIC para aprovar.', 'gold');
-      return;
-    }
-    m.analysis.fields = Object.assign({}, m.analysis.fields, {
-      map: map, result: result,
-      scoreFanatic: isFinite(scoreFanatic) ? scoreFanatic : null,
-      scoreEnemy: isFinite(scoreEnemy) ? scoreEnemy : null,
-      teamSize: Math.max(1, Math.min(8, fanaticCount)),
-      side: String(fd.get('side') || '') || null
+    var parsed = collectPrintReviewForm(form, m);
+    if (!validatePrintReviewForm(form, parsed)) return;
+    Object.keys(parsed.aliases).forEach(function (readNick) {
+      S.learning = S.learning || { nickAliases: {} };
+      S.learning.nickAliases[readNick] = parsed.aliases[readNick];
     });
-    m.analysis.players = players;
+    m.analysis.fields = Object.assign({}, m.analysis.fields, parsed.fields);
+    m.analysis.players = parsed.players;
     m.status = 'approved';
     m.statusNote = 'Aprovada pelo ADM';
     m.review = { by: isMaster() ? 'Master' : 'Auxiliar', at: Date.now() };
@@ -4023,7 +4062,183 @@
     closeModal();
     applyAdminData();
     refresh();
-    toast('Partida aprovada!', fanaticCount + ' jogador(es) pontuaram' + (m.fgAmount > 0 ? ' • +' + fmt(m.fgAmount) + ' FG liberados' : '') + '.', 'gold');
+    toast('Partida aprovada!', parsed.fanaticCount + ' jogador(es) pontuaram' + (m.fgAmount > 0 ? ' • +' + fmt(m.fgAmount) + ' FG liberados' : '') + '.', 'gold');
+  }
+
+  /* Corrige uma partida JÁ APROVADA (manual ou automática): estorna pontos e
+     estatísticas dos jogadores antigos e credita os novos conforme a ordem.
+     Quem sair perde os pontos; quem entrar recebe. Saldos nunca ficam negativos. */
+  function submitPrintCorrection(form) {
+    var m = findPrint(form.dataset.id);
+    if (!m || m.status !== 'approved') return;
+    if (!isMaster() && !canAccessAux()) { toast('Acesso restrito', 'Somente Master e Auxiliares corrigem partidas aprovadas.', 'gold'); return; }
+    var parsed = collectPrintReviewForm(form, m);
+    if (!validatePrintReviewForm(form, parsed)) return;
+    if (!parsed.fields.result) {
+      toast('Informe o resultado', 'Escolha Vitória ou Derrota antes de salvar a correção.', 'gold');
+      return;
+    }
+
+    var oldFields = Object.assign({}, (m.analysis && m.analysis.fields) || {});
+    var oldAwards = Array.isArray(m.awards) ? m.awards.slice() : [];
+    var oldResult = oldFields.result === 'win' ? 'win' : (oldFields.result === 'loss' ? 'loss' : null);
+    var newResult = parsed.fields.result === 'win' ? 'win' : 'loss';
+
+    // Recalcula com a mesma regra do print (tabela/regras copiadas no envio).
+    var newAwards = printAwardsFor({
+      analysis: { fields: parsed.fields, players: parsed.players },
+      pointsTable: m.pointsTable, fgRules: m.fgRules, owner: m.owner || SELF_NICK, boost: m.boost
+    });
+    if (!newAwards.length) {
+      toast('Sem jogadores para pontuar', 'Mantenha pelo menos um jogador FANATIC na lista.', 'gold');
+      return;
+    }
+
+    function aggregateAwards(list, resultMode) {
+      var out = {};
+      (list || []).forEach(function (w) {
+        if (!w || !w.nick) return;
+        var key = D.canonicalNick(w.nick);
+        var o = out[key] || (out[key] = { points: 0, wins: 0, losses: 0, kills: 0, deaths: 0, assists: 0 });
+        o.points += Number(w.pts) || 0;
+        if (resultMode === 'win') o.wins += 1;
+        else if (resultMode === 'loss') o.losses += 1;
+        o.kills += Number(w.kills) || 0;
+        o.deaths += Number(w.deaths) || 0;
+        o.assists += Number(w.assists) || 0;
+      });
+      return out;
+    }
+    var oldAgg = aggregateAwards(oldAwards, oldResult);
+    var newAgg = aggregateAwards(newAwards, newResult);
+    var touched = {};
+    Object.keys(oldAgg).forEach(function (k) { touched[k] = true; });
+    Object.keys(newAgg).forEach(function (k) { touched[k] = true; });
+
+    function overrideKeyForMember(nick) {
+      var core = Object.keys(S.adminData.members || {});
+      var canon = D.canonicalNick(nick), nk = nickKeyOf(nick);
+      for (var i = 0; i < core.length; i++) {
+        var k = core[i];
+        if (k === nick || nickKeyOf(k) === nk || D.canonicalNick(k) === canon) return k;
+      }
+      return canon;
+    }
+
+    var memberPatch = {};
+    Object.keys(touched).forEach(function (key) {
+      var cur = getMember(key);
+      if (!cur) return;
+      var oa = oldAgg[key] || { points: 0, wins: 0, losses: 0, kills: 0, deaths: 0, assists: 0 };
+      var na = newAgg[key] || { points: 0, wins: 0, losses: 0, kills: 0, deaths: 0, assists: 0 };
+      var ovKey = overrideKeyForMember(key);
+      var prevOv = Object.assign({}, S.adminData.members[ovKey] || {});
+      memberPatch[ovKey] = {
+        nick: prevOv.nick || cur.nick || key,
+        points: Math.max(0, Math.round((Number(cur.points) || 0) - oa.points + na.points)),
+        wins: Math.max(0, (Number(cur.wins) || 0) - oa.wins + na.wins),
+        losses: Math.max(0, (Number(cur.losses) || 0) - oa.losses + na.losses),
+        kills: Math.max(0, (Number(cur.kills) || 0) - oa.kills + na.kills),
+        deaths: Math.max(0, (Number(cur.deaths) || 0) - oa.deaths + na.deaths),
+        assists: Math.max(0, (Number(cur.assists) || 0) - oa.assists + na.assists)
+      };
+    });
+
+    // FG: só o saldo de quem está corrigindo (o operador) é ajustado neste
+    // cliente, sempre limitado a zero — nunca fica negativo. Para os demais,
+    // libera o crédito de quem saiu para poder receber de novo se voltar.
+    var selfCanon = D.canonicalNick(D.user.nick || SELF_NICK);
+    var oldSelfFg = 0;
+    oldAwards.forEach(function (w) { if (w && D.canonicalNick(w.nick) === selfCanon) oldSelfFg = round2(oldSelfFg + (Number(w.fg) || 0)); });
+    var selfWasCredited = false;
+    if (m.credited && typeof m.credited === 'object') {
+      Object.keys(m.credited).forEach(function (k) { if (m.credited[k] && D.canonicalNick(k) === selfCanon) selfWasCredited = true; });
+    }
+    var creditedClear = {};
+    oldAwards.forEach(function (w) {
+      if (!w || !w.nick) return;
+      var k = D.canonicalNick(w.nick);
+      var still = newAwards.some(function (n) { return n && D.canonicalNick(n.nick) === k; });
+      if (!still) creditedClear[k] = true;
+    });
+    if (selfWasCredited) creditedClear[selfCanon] = true;
+
+    var totalFg = round2(newAwards.reduce(function (s, w) { return s + (Number(w.fg) || 0); }, 0));
+    var payload = {
+      action: 'correct-print',
+      id: String(m.id),
+      analysis: { fields: parsed.fields, players: parsed.players },
+      awards: newAwards.map(function (w) {
+        return {
+          nick: w.nick, pos: w.pos, pts: w.pts, ptsBase: w.ptsBase, doubled: !!w.doubled,
+          fg: w.fg, tagged: w.tagged !== false, crestNew: !!w.crestNew,
+          kills: w.kills || 0, deaths: w.deaths || 0, assists: w.assists || 0, spinBonus: !!w.spinBonus
+        };
+      }),
+      fgAmount: totalFg,
+      memberRows: memberPatch,
+      creditedClear: Object.keys(creditedClear)
+    };
+    var beforeText = printAwardsLogText(m) || 'sem jogadores';
+
+    function commitCorrection(j) {
+      Object.keys(parsed.aliases).forEach(function (readNick) {
+        S.learning = S.learning || { nickAliases: {} };
+        S.learning.nickAliases[readNick] = parsed.aliases[readNick];
+      });
+      m.analysis = m.analysis || {};
+      m.analysis.fields = Object.assign({}, m.analysis.fields || {}, parsed.fields);
+      m.analysis.players = parsed.players;
+      Object.keys(memberPatch).forEach(function (ovKey) {
+        var prev = S.adminData.members[ovKey] || {};
+        S.adminData.members[ovKey] = Object.assign({}, prev, memberPatch[ovKey]);
+      });
+      m.awards = newAwards;
+      m.awarded = true;
+      m.fgAmount = totalFg;
+      m.fgWindowMin = m.fgWindowMin || toInt(D.matchFg && D.matchFg.windowMin, 60, 1);
+      m.fgClaimed = false;
+      m.fgCredited = false;
+      m.fgClaimedAt = null;
+      m.correctedAt = Date.now();
+      m.correctedBy = isMaster() ? 'Master' : 'Auxiliar';
+      m.review = { by: m.correctedBy, at: m.correctedAt };
+      m.status = 'approved';
+      m.statusNote = 'Corrigida pelo ' + (isMaster() ? 'ADM' : 'Auxiliar');
+      m.credited = (m.credited && typeof m.credited === 'object') ? m.credited : {};
+      Object.keys(m.credited).forEach(function (k) {
+        if (creditedClear[D.canonicalNick(k)] || creditedClear[k]) delete m.credited[k];
+      });
+      if (j && j.updatedAt) sharedVersion = j.updatedAt;
+      if (selfWasCredited && oldSelfFg > 0) {
+        var debit = Math.min(Number(S.fg) || 0, oldSelfFg);
+        S.fg = Math.max(0, round2((Number(S.fg) || 0) - debit));
+        if (debit > 0) addLedger('sistema', 'Estorno do FG da correção de partida', -debit, 'fg');
+      }
+      adminLog('Partida ' + String(m.id).toUpperCase() + ' corrigida pelo ADM. Pontuação: ' + beforeText + ' → ' + (printAwardsLogText(m) || 'sem jogadores') + '.', 'GOLD', 'gold');
+      // Credita o novo FG do próprio operador (se houver) sem nunca deixar saldo negativo.
+      try { autoCreditOwnPrints(); } catch (eCredit) {}
+      save();
+      closeModal();
+      applyAdminData();
+      refresh();
+      toast('Partida corrigida!', 'Pontos atualizados: ' + (printAwardsLogText(m) || 'sem jogadores') + '.', 'gold');
+    }
+
+    if (!apiEnabled()) { commitCorrection({}); return; }
+    fetch('/api/site', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok || !j.ok) throw new Error((j && j.error) || 'Não foi possível corrigir a partida');
+        return j;
+      });
+    }).then(commitCorrection).catch(function (err) {
+      toast('Não foi possível corrigir', (err && err.message) || 'Tente novamente.', 'gold');
+    });
   }
 
   function askRejectPrint(id) {
@@ -6676,6 +6891,7 @@ function openPrintImageModal(id) {
             '<span class="mh-reward mh-reward--fg"><small>FG</small><strong>+' + U.fmt(fgGain) + '</strong></span>' +
           '</div>' +
           ((m.thumb || m.hasThumb) ? '<button class="btn btn--secondary btn--sm" type="button" data-action="view-print-image" data-id="' + esc(m.id) + '">' + icon('image') + 'Ver print</button>' : '') +
+((isMaster() || canAccessAux()) ? '<button class="btn btn--primary btn--sm" type="button" data-action="correct-print" data-id="' + esc(m.id) + '" title="Reabrir e corrigir esta partida aprovada">' + icon('settings') + 'Corrigir</button>' : '') +
         '</div>' +
       '</div>';
         }).join('');
@@ -8554,6 +8770,7 @@ function openPrintImageModal(id) {
       case 'matchrules': submitAdminMatchRules(form); return;
       case 'missionconfig': submitAdminMissionConfig(form); return;
       case 'printreview': submitPrintReview(form); return;
+      case 'printcorrect': submitPrintCorrection(form); return;
       case 'rejectprint': submitRejectPrint(form); return;
       case 'renameplayer': submitAdminRenamePlayer(form); return;
       case 'selfnick': submitChangeNick(form); return;
@@ -8731,7 +8948,7 @@ function openPrintImageModal(id) {
       return;
     }
     /* Conferência de prints pendentes: Master e Auxiliar (no painel deles). */
-    var PRINT_REVIEW_ACTIONS = /^(review-print|approve-print|reject-print|reanalyze-print|add-print-player|move-print-player)$/;
+    var PRINT_REVIEW_ACTIONS = /^(review-print|correct-print|approve-print|reject-print|reanalyze-print|add-print-player|move-print-player)$/;
     if (PRINT_REVIEW_ACTIONS.test(action) && (!isLoggedIn() || !(isMaster() || canAccessAux()))) {
       if (!isLoggedIn()) requireLogin('conferir prints');
       else toast('Acesso restrito', 'Somente Master e Auxiliares conferem prints.', 'gold');
@@ -8926,6 +9143,7 @@ function openPrintImageModal(id) {
         return;
       case 'open-print-upload': openPrintUploadModal(); return;
       case 'review-print': openPrintReviewModal(el.dataset.id); return;
+      case 'correct-print': openPrintReviewModal(el.dataset.id, { correct: true }); return;
       case 'reanalyze-print': reanalyzePrint(el.dataset.id); return;
       case 'delete-print': deletePrintRecord(el.dataset.id); return;
       case 'delete-print-confirm': {
@@ -9392,7 +9610,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '3.4', date: '28/12/2026 00:23' };
+  var SITE_BUILD = { version: '3.5', date: '28/12/2026 01:16' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {
