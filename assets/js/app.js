@@ -1541,9 +1541,12 @@
     var unread = unreadNotifications().length;
     var logged = isLoggedIn();
 
-    document.getElementById('notifBtn').innerHTML = icon('bell') + (unread ? '<span class="icon-btn__count" aria-hidden="true">' + unread + '</span>' : '');
-    document.getElementById('notifBtn').setAttribute('aria-label', unread ? 'Notificações (' + unread + ' não lidas)' : 'Notificações');
-    document.getElementById('notifBtn').hidden = !logged;
+    var notifButton = document.getElementById('notifBtn');
+    notifButton.innerHTML = icon('bell') + (unread ? '<span class="icon-btn__count" aria-hidden="true">' + unread + '</span>' : '');
+    notifButton.setAttribute('aria-label', unread ? 'Notificações (' + unread + ' não lidas)' : 'Notificações');
+    // Número + piscada no sino SOMENTE quando há notificação não lida.
+    notifButton.classList.toggle('has-unread', !!(logged && unread > 0));
+    notifButton.hidden = !logged;
 
     document.getElementById('userBtn').innerHTML = logged
       ? U.avatar(u.initials, 'gold', { size: 36, status: true, photo: u.photo || null }) +
@@ -1959,28 +1962,13 @@
     var logged = isLoggedIn();
     var active = H.goldActive(S);
     var pointsOn = H.pointsActive(S);
-    var unread = unreadNotifications();
     var u = getUser();
     var clanState = S.clan || { xp: 0, rank: null };
     var clanLv = U.clanLevel(clanState.xp);
     var goldPrice = Number((D.products.filter(function (x) { return x.effect === 'fg-double' && x.active !== false; })[0] || {}).price) || 0;
     var pointsPrice = Number((D.products.filter(function (x) { return x.effect === 'points-double' && x.active !== false; })[0] || {}).price) || 0;
 
-    var readListRight = Array.isArray(S.readNotifications) ? S.readNotifications : [];
-    var notifList = (D.notifications || []).slice().sort(function (a, b) {
-      var ea = a.kind === 'event' ? 1 : 0, eb = b.kind === 'event' ? 1 : 0;
-      if (ea !== eb) return eb - ea;
-      if (ea && eb) return (b.at || 0) - (a.at || 0);
-      return b.priority - a.priority;
-    }).slice(0, 4).map(function (n) {
-      var read = readListRight.indexOf(n.id) !== -1;
-      return '<button class="notif-item' + (n.tone === 'gold' ? ' notif-item--gold' : '') + (read ? ' is-read' : '') + '" type="button" data-action="open-notification" data-id="' + n.id + '" data-route="' + n.route + '" data-print="' + esc(n.printId || '') + '" data-adm-tab="' + esc(n.admTab || '') + '">' +
-        '<span class="notif-item__icon">' + icon(n.icon) + '</span>' +
-        '<span class="notif-item__body"><span class="notif-item__title">' + esc(n.title) + '</span><span class="notif-item__text">' + esc(n.text) + '</span>' + notifTimeHtml(n) + '</span>' +
-        '<span class="notif-item__unread" aria-hidden="true"></span>' +
-      '</button>';
-    }).join('');
-
+    // Notificações ficam só no sino do cabeçalho (painel completo) — sem card na lateral.
     // Eventos da Arena = todos os sorteios ativos (com prazo em aberto).
     var activeDraws = D.draws.filter(function (d) {
       var dl = S.deadlines['draw-' + d.id];
@@ -1998,15 +1986,6 @@
         '</div>' +
       '</a>';
     }).join('');
-
-    var notifs =
-      '<section class="card" aria-label="Últimas notificações">' +
-        '<div class="card__head">' +
-          '<h2 class="card__title">' + icon('bell') + '<span>Últimas notificações</span></h2>' +
-          '<button class="card__link" type="button" data-action="open-notif-panel">Ver todas' + icon('arrow-right') + '</button>' +
-        '</div>' +
-        '<div class="notif-list">' + notifList + '</div>' +
-      '</section>';
 
     var ev =
       '<section class="card" aria-label="Eventos da arena">' +
@@ -2117,7 +2096,7 @@
 
     var rightInfo = '<div class="side-category">' +
       '<span class="side-category__label">' + icon('info') + 'Informações</span>' +
-      goalCard + scoringCard + aiFanaticCard + top3Card + (logged ? notifs : '') + ev + partnersCardHtml() + groupsCardHtml() +
+      goalCard + scoringCard + aiFanaticCard + top3Card + ev + partnersCardHtml() + groupsCardHtml() +
     '</div>';
     var rightBonus = logged
       ? '<div class="side-category">' +
@@ -9992,7 +9971,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '4.4', date: '28/12/2026 13:19' };
+  var SITE_BUILD = { version: '4.5', date: '28/12/2026 13:32' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {

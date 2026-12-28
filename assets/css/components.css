@@ -215,6 +215,13 @@ a.card:hover {
   border: 2px solid var(--c-black);
   line-height: 1;
 }
+/* Sino: número + piscada SOMENTE quando existe notificação não lida. */
+.icon-btn.has-unread { color: var(--c-gold-light); }
+.icon-btn.has-unread .icon-btn__count { animation: notifCountPulse 1.8s var(--ease) infinite; }
+@keyframes notifCountPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(240, 201, 74, 0); }
+  50% { transform: scale(1.14); box-shadow: 0 0 0 3px rgba(240, 201, 74, .18), 0 0 12px rgba(240, 201, 74, .65); }
+}
 
 /* ==========================================================================
    BADGES, DOTS, CHIPS
