@@ -1160,6 +1160,7 @@
       rankingFull: false,
       admPrintPage: 0,
       admPrintPendingPage: 0,
+      admMembersPage: 0,
       session: null,
       accounts: {},
       profiles: {},
@@ -1660,13 +1661,17 @@
   }
 
   function groupsCardHtml() {
-    return '<section class="card side-card" aria-label="Grupos oficiais do clã">' +
-      '<div class="card__head" style="margin-bottom:10px"><h2 class="card__title" style="font-size:13px">' + icon('users') + '<span>Grupos Oficiais</span></h2></div>' +
+    return '<section class="card side-card groups-card" aria-label="Grupos oficiais do clã">' +
+      '<div class="card__head groups-card__head">' +
+        '<h2 class="card__title" style="font-size:13px">' + icon('users') + '<span>Grupos Oficiais</span></h2>' +
+        U.badge(D.groups.length + ' canais', 'gold', 'message') +
+      '</div>' +
       '<div class="groups-grid">' + D.groups.map(function (g) {
-        return '<a class="group-link" href="' + esc(g.href) + '" target="_blank" rel="noopener noreferrer">' +
+        var tone = g.tone || (/discord/i.test(g.name) ? 'discord' : (/whats/i.test(g.name) ? 'whatsapp' : ''));
+        return '<a class="group-link' + (tone ? ' group-link--' + tone : '') + '" href="' + esc(g.href) + '" target="_blank" rel="noopener noreferrer" aria-label="Entrar no ' + esc(g.name) + ' — ' + esc(g.label) + '">' +
           '<span class="group-link__icon">' + icon(g.icon) + '</span>' +
           '<span class="group-link__body"><span class="group-link__name">' + esc(g.name) + '</span><span class="group-link__label">' + esc(g.label) + '</span></span>' +
-          '<span class="group-link__arrow">' + icon('arrow-up-right') + '</span>' +
+          '<span class="group-link__cta"><span class="group-link__cta-txt">Entrar</span>' + icon('arrow-up-right') + '</span>' +
         '</a>';
       }).join('') + '</div>' +
     '</section>';
@@ -8776,6 +8781,10 @@ function openPrintImageModal(id) {
       case 'reanalyze-print': reanalyzePrint(el.dataset.id); return;
       case 'delete-print': deletePrintRecord(el.dataset.id); return;
       case 'delete-order': deleteStoreOrder(el.dataset.id); return;
+      case 'adm-members-page':
+        S.admMembersPage = Math.max(0, parseInt(el.dataset.page, 10) || 0);
+        save(); refresh();
+        return;
       case 'adm-print-page':
         S.admPrintPage = Math.max(0, parseInt(el.dataset.page, 10) || 0);
         save(); refresh();
@@ -9223,7 +9232,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '2.3', date: '27/12/2026 21:24' };
+  var SITE_BUILD = { version: '2.4', date: '27/12/2026 21:30' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {

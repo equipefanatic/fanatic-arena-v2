@@ -776,28 +776,69 @@
   .stat-tiles { gap: 7px; }
 }
 
-/* Grupos oficiais do clã */
-.groups-grid { display: flex; flex-direction: column; gap: 8px; }
+/* Grupos oficiais do clã (Discord / WhatsApp) */
+.groups-card .card__head { margin-bottom: 10px; }
+.groups-grid { display: flex; flex-direction: column; gap: 9px; }
 .group-link {
-  display: flex; align-items: center; gap: 10px;
-  padding: 9px 10px; border-radius: 10px;
+  --gl-accent: var(--c-neon);
+  --gl-accent-soft: rgba(22, 201, 0, .1);
+  --gl-accent-border: rgba(22, 201, 0, .32);
+  position: relative; overflow: hidden;
+  display: flex; align-items: center; gap: 11px;
+  padding: 10px 12px; border-radius: 12px;
   border: 1px solid var(--c-border);
-  background: rgba(17, 17, 17, .6);
+  background: linear-gradient(135deg, rgba(20, 22, 20, .92) 0%, rgba(12, 13, 12, .92) 100%);
   color: inherit; text-decoration: none;
-  transition: border-color var(--t-fast), background var(--t-fast), transform var(--t-fast);
+  transition: border-color var(--t-fast), background var(--t-fast), transform var(--t-fast), box-shadow var(--t-fast);
 }
-.group-link:hover { border-color: var(--c-border-green-strong); background: rgba(22, 201, 0, .06); transform: translateY(-1px); }
+.group-link--discord { --gl-accent: #7d92ff; --gl-accent-soft: rgba(88, 101, 242, .22); --gl-accent-border: rgba(88, 101, 242, .55); }
+.group-link--whatsapp { --gl-accent: #25d366; --gl-accent-soft: rgba(37, 211, 102, .18); --gl-accent-border: rgba(37, 211, 102, .5); }
+.group-link::before {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(120% 140% at 0% 50%, var(--gl-accent-soft) 0%, transparent 62%);
+  opacity: .55; pointer-events: none; transition: opacity var(--t-fast);
+}
+.group-link:hover, .group-link:focus-visible {
+  border-color: var(--gl-accent-border);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .45), 0 0 18px var(--gl-accent-soft);
+  outline: none;
+}
+.group-link:hover::before, .group-link:focus-visible::before { opacity: 1; }
 .group-link__icon {
-  width: 32px; height: 32px; flex: none; border-radius: 9px;
+  position: relative; z-index: 1;
+  width: 38px; height: 38px; flex: none; border-radius: 11px;
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--c-green-soft); border: 1px solid var(--c-border-green); color: var(--c-neon);
+  background: var(--gl-accent-soft);
+  border: 1px solid var(--gl-accent-border);
+  color: var(--gl-accent);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, .35), 0 0 12px var(--gl-accent-soft);
 }
-.group-link__icon .ico { width: 16px; height: 16px; }
-.group-link__body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.group-link__name { font-size: 12.5px; font-weight: 700; color: var(--c-white); }
-.group-link__label { font-size: 10.5px; color: var(--c-gray); text-transform: uppercase; letter-spacing: .08em; font-family: var(--f-alt); font-weight: 600; }
-.group-link__arrow { color: var(--c-gray); display: inline-flex; flex: none; }
-.group-link__arrow .ico { width: 13px; height: 13px; }
+.group-link__icon .ico { width: 22px; height: 22px; }
+.group-link__body { position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.group-link__name { font-family: var(--f-alt); font-size: 14px; font-weight: 700; letter-spacing: .02em; color: var(--c-white); line-height: 1.15; }
+.group-link__label { font-size: 9.5px; color: var(--c-gray); text-transform: uppercase; letter-spacing: .09em; font-family: var(--f-alt); font-weight: 600; }
+.group-link__cta {
+  position: relative; z-index: 1; flex: none;
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 5px 9px; border-radius: 999px;
+  font-family: var(--f-alt); font-size: 10px; font-weight: 700;
+  letter-spacing: .07em; text-transform: uppercase;
+  color: var(--gl-accent);
+  background: var(--gl-accent-soft);
+  border: 1px solid var(--gl-accent-border);
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.group-link__cta .ico { width: 11px; height: 11px; }
+.group-link:hover .group-link__cta, .group-link:focus-visible .group-link__cta {
+  background: var(--gl-accent); color: #07130c; border-color: var(--gl-accent);
+}
+@media (max-width: 400px) {
+  .group-link__cta-txt { display: none; }
+  .group-link { padding: 9px 10px; gap: 9px; }
+  .group-link__icon { width: 34px; height: 34px; }
+  .group-link__icon .ico { width: 19px; height: 19px; }
+}
 
 /* Cronômetro de disponibilidade dos bônus diários */
 .bonus-card__cooldown {

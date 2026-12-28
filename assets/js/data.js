@@ -55,8 +55,8 @@
 
     /* ---------- Grupos oficiais do clã ---------- */
     groups: [
-      { name: 'Discord', label: 'Comunidade', icon: 'headset', href: 'https://discord.gg/Cf9A3XmaC6' },
-      { name: 'WhatsApp', label: 'Grupo oficial', icon: 'message', href: 'https://chat.whatsapp.com/2PQMAzBpH3B98FjBNle3ji' }
+      { name: 'Discord', label: 'Comunidade', icon: 'discord', tone: 'discord', href: 'https://discord.gg/Cf9A3XmaC6' },
+      { name: 'WhatsApp', label: 'Grupo oficial', icon: 'whatsapp', tone: 'whatsapp', href: 'https://chat.whatsapp.com/2PQMAzBpH3B98FjBNle3ji' }
     ],
 
     /* ---------- Patentes PB (faixa 33–51 informada pelo Master) ----------
@@ -463,7 +463,7 @@
       { id: 'fg-2x', name: 'ITEM DE FG EM DOBRO', desc: 'Dobra todo o FG que você ganhar por 24 horas (vitórias, bônus diário e prêmios da roleta).', category: 'dobros', catLabel: 'Itens em Dobro', price: 2000, currency: 'fg', icon: 'sparkles', media: 'gold', badge: '2x', consumable: true, effect: 'fg-double' },
       { id: 'pts-2x', name: 'ITEM DE PONTOS DA TEMPORADA EM DOBRO', desc: 'Dobra os pontos conquistados nas partidas por 24 horas.', category: 'dobros', catLabel: 'Itens em Dobro', price: 1200, currency: 'fg', icon: 'trending-up', media: 'neon', badge: '2x', consumable: true, effect: 'points-double' },
       { id: 'mascote-dragao-3d', name: 'DRAGÃO 3D FANATIC', desc: 'Mascote 3D exclusivo da arena. Fica vinculado à sua conta e aparece voando ao lado do seu nick no ranking.', category: 'mascotes', catLabel: 'Mascotes 3D', price: 2500, currency: 'fg', icon: 'paw', media: 'gold', badge: '3D', consumable: false, petId: 'dragon3d' },
-      { id: 'mascote-fenix-3d', name: 'FÊNIX 3D FANATIC', desc: 'Mascote fênix que voa ao lado do nick, deixando rastro de chamas.', category: 'mascotes', catLabel: 'Mascotes 3D', price: 2800, currency: 'fg', icon: 'fire', media: 'gold', badge: '3D', consumable: false, petId: 'fenix' },
+      { id: 'mascote-fenix-3d', name: 'FÊNIX 3D FANATIC', desc: 'Mascote fênix que voa ao lado do nick, deixando rastro de chamas.', category: 'mascotes', catLabel: 'Mascotes 3D', price: 2800, currency: 'fg', icon: 'flame', media: 'gold', badge: '3D', consumable: false, petId: 'fenix' },
       { id: 'mascote-lobo-3d', name: 'LOBÃO 3D FANATIC', desc: 'Mascote lobo que anda ao lado do nick, latindo suavemente.', category: 'mascotes', catLabel: 'Mascotes 3D', price: 2200, currency: 'fg', icon: 'paw', media: 'gold', badge: '3D', consumable: false, petId: 'lobo' },
       { id: 'mascote-ursinho-3d', name: 'URSINHO DE PELÚCIA 3D', desc: 'Mascote ursinho que fica parado ao lado do nick, fofinho.', category: 'mascotes', catLabel: 'Mascotes 3D', price: 1800, currency: 'fg', icon: 'paw', media: 'gold', badge: '3D', consumable: false, petId: 'ursinho' },
       { id: 'mascote-elefante-3d', name: 'ELEFANTE 3D FANATIC', desc: 'Mascote elefante que anda ao lado do nick, balançando a tromba.', category: 'mascotes', catLabel: 'Mascotes 3D', price: 3000, currency: 'fg', icon: 'paw', media: 'gold', badge: '3D', consumable: false, petId: 'elefante' },
