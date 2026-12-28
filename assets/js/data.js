@@ -715,17 +715,12 @@
     D.playerByKey = {};
     D.players.forEach(function (p) { D.playerByKey[p.key] = p; });
 
-    /* Ranking: todo jogador tem registro; quem tem conta usa as estatísticas
-       da conta e quem não tem aparece zerado (sem números inventados). */
-    D.ranking = D.players.map(function (p) {
-      if (p.member) return Object.assign({}, p.member, { playerId: p.id, hasAccount: true, playerOrigin: p.origin });
-      return {
-        playerId: p.id, hasAccount: false, playerOrigin: p.origin,
-        nick: p.nick, initials: p.nick.slice(0, 2).toUpperCase(), tone: 'green',
-        tag: 'Sem conta', patente: null, fg: 0, points: 0, wins: 0, losses: 0,
-        matches: 0, kills: 0, deaths: 0, assists: 0, spinsTotal: 0, bonusSpins: 0,
-        results: 0, photo: null, status: 'Sem conta'
-      };
+    /* Ranking da temporada: SÓ membros confirmados da FANATIC (contas do clã,
+       membros com TAG ou sem TAG reconhecidos pelo brasão do clã em prints).
+       O catálogo geral (D.players) continua existindo para busca/histórico,
+       mas jogador de fora/sem vínculo não entra no ranking. */
+    D.ranking = D.players.filter(function (p) { return !!p.member; }).map(function (p) {
+      return Object.assign({}, p.member, { playerId: p.id, hasAccount: true, playerOrigin: p.origin });
     }).sort(function (a, b) {
       return (b.points - a.points) || (b.wins - a.wins) || (b.kills - a.kills) || String(a.nick).localeCompare(String(b.nick), 'pt-BR');
     }).map(function (m, i) {
