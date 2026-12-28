@@ -22,6 +22,38 @@ function normText(v) {
 function normKey(v) {
   return normText(v).toLowerCase().replace(/[^a-z0-9]/g, '');
 }
+/* Só memoriza um apelido quando a leitura parece o mesmo nick (erro de OCR,
+   variação de caixa/TAG) ou quando os dois têm TAG do clã. Nunca aprende um
+   nome totalmente diferente (ex.: jogador do time adversário) como se fosse
+   de um membro da FANATIC. */
+function safeLearnedAlias(read, matched) {
+  const a = normKey(read), b = normKey(matched);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.length < 3 || b.length < 3) return false;
+  const hasTag = function (s) { return /fntc|fanatic/.test(s); };
+  if (hasTag(a) && hasTag(b)) return true;
+  if (a.indexOf(b) !== -1 || b.indexOf(a) !== -1) return true;
+  const minL = Math.min(a.length, b.length);
+  let p = 0; while (p < minL && a[p] === b[p]) p++;
+  if (p >= 3) return true;
+  let sfx = 0; while (sfx < minL && a[a.length - 1 - sfx] === b[b.length - 1 - sfx]) sfx++;
+  if (sfx >= 3) return true;
+  // distância de edição pequena (erro de leitura)
+  const m = a.length, n = b.length;
+  const prev = new Array(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= m; i++) {
+    let diag = prev[0]; prev[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const tmp = prev[j];
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diag = tmp;
+    }
+  }
+  const dist = prev[n];
+  return dist <= Math.max(2, Math.floor(Math.max(m, n) * 0.28));
+}
 function cleanSide(v) {
   const s = normText(v).toLowerCase();
   if (!s) return null;
@@ -415,7 +447,7 @@ async function learnFromPrints(sql, siteData, ids, byNick) {
         if (!pl) return;
         const mNick = String(pl.matchedNick || '').trim();
         const rNick = String(pl.readNick || '').trim();
-        if (mNick && rNick && rNick.toLowerCase() !== mNick.toLowerCase() && rNick.length <= 40 && mNick.length <= 60) {
+        if (mNick && rNick && rNick.toLowerCase() !== mNick.toLowerCase() && rNick.length <= 40 && mNick.length <= 60 && safeLearnedAlias(rNick, mNick)) {
           aliases[rNick] = mNick;
         }
       });

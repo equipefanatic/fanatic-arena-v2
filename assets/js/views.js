@@ -1143,7 +1143,9 @@
     }
 
     return '<div class="print-row">' +
-      '<span class="print-row__thumb">' + ((m.thumb || m.hasThumb) ? (m.thumb ? '<img src="' + m.thumb + '" alt="Miniatura do print enviado" loading="lazy" decoding="async">' : '<img src="" alt="Miniatura do print enviado" data-print-thumb="' + esc(m.id) + '" loading="lazy" decoding="async">') : icon('image')) + '</span>' +
+      '<span class="print-row__thumb">' + (m.thumb
+        ? '<img src="' + esc(m.thumb) + '" alt="Miniatura do print enviado" loading="lazy" decoding="async">'
+        : icon('image') + (m.hasThumb ? '<img alt="Miniatura do print enviado" data-print-thumb="' + esc(m.id) + '" loading="lazy" decoding="async">' : '')) + '</span>' +
       '<div class="print-row__body">' +
         '<div class="print-row__title"><span>' + title + '</span>' + matchStatusBadge(m.status) + (a.confidence != null && m.status !== 'processing' ? U.badge('Leitura ' + a.confidence + '%', a.confidence >= 70 ? 'online' : 'muted', 'scan') : '') + (m.aiVerdict && m.aiVerdict.engine ? U.badge('IA FANATIC', m.aiVerdict.decision === 'reject' ? 'live' : (m.aiVerdict.decision === 'approve' ? 'online' : 'gold'), 'cpu') : '') + (m.review && m.review.by ? U.badge(m.review.by === 'Auxiliar' ? 'Conferida pelo Auxiliar' : 'Conferida pelo ADM', 'gold', 'shield-check') : '') + '</div>' +
         '<div class="print-row__sub">' + sub.join(' • ') + '</div>' +

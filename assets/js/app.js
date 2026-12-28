@@ -1426,7 +1426,9 @@
       if (isLoggedIn() && S.adminData && S.adminData.members) {
         // Busca o membro pelo nick canônico (deeppfntc → DéeppFNTC, HiggsFANATIC → HiggSFANATIC, etc.)
         try {
-          var selfKey = Object.keys(S.adminData.members).find(function (k) { return D && D.canonicalNick && D.canonicalNick(k) === SELF_NICK; }) || SELF_NICK;
+          var selfK = nickKeyOf(SELF_NICK);
+          var selfKey = Object.keys(S.adminData.members).find(function (k) { return nickKeyOf(k) === selfK; }) ||
+            Object.keys(S.adminData.members).find(function (k) { return D && D.canonicalNick && D.canonicalNick(k) === SELF_NICK; }) || SELF_NICK;
           var selfOv = S.adminData.members[selfKey] || {};
           if (Number(selfOv.fg) !== Number(S.fg)) {
             selfOv.fg = round2(S.fg);
@@ -1958,7 +1960,10 @@
         U.badge(Math.max(processing.length, printQueue.length) + ' na fila', 'gold', 'cpu') +
       '</div>' +
       (cur
-        ? '<div class="print-live-card__thumb">' + ((cur.thumb || cur.hasThumb) ? '<img src="' + (cur.thumb || '') + '" alt="Print em análise" data-print-thumb="' + esc(cur.id) + '">' : icon('image')) + '</div>' +
+        ? '<div class="print-live-card__thumb">' + (cur.thumb
+            ? '<img src="' + esc(cur.thumb) + '" alt="Print em análise">'
+            : '<span class="print-live-card__ph" aria-hidden="true">' + icon('image') + '</span>' +
+              (cur.hasThumb ? '<img alt="Print em análise" data-print-thumb="' + esc(cur.id) + '">' : '')) + '</div>' +
           '<div class="print-live-card__name">' + esc(cur.fileName || ('Print ' + String(cur.id || '').slice(-4).toUpperCase())) + '</div>' +
           '<div class="scan-bar">' +
             '<span class="scan-bar__txt" data-print-card-txt="' + esc(cur.id) + '">' + Math.round(cur.progress || 0) + '%</span>' +
@@ -3082,6 +3087,27 @@
     return { nick: null, how: 'desconhecido' };
   }
 
+  /* Só aprende apelido quando parece o mesmo nick (erro de leitura/caixa/TAG)
+     ou quando os dois têm TAG do clã. Nunca grava nome do time adversário como
+     apelido de um membro FANATIC. */
+  function isSafeLearnedAlias(read, matched) {
+    var a = normNick(read), b = normNick(matched);
+    if (!a || !b) return false;
+    if (a === b) return true;
+    if (a.length < 3 || b.length < 3) return false;
+    var hasTag = function (s) { return /fntc|fanatic/.test(s); };
+    if (hasTag(a) && hasTag(b)) return true;
+    if (a.indexOf(b) !== -1 || b.indexOf(a) !== -1) return true;
+    var minL = Math.min(a.length, b.length), p = 0;
+    while (p < minL && a.charAt(p) === b.charAt(p)) p++;
+    if (p >= 3) return true;
+    var sfx = 0;
+    while (sfx < minL && a.charAt(a.length - 1 - sfx) === b.charAt(b.length - 1 - sfx)) sfx++;
+    if (sfx >= 3) return true;
+    var d = levenshtein(a, b);
+    return d <= Math.max(2, Math.floor(Math.max(a.length, b.length) * 0.28));
+  }
+
   function makePrintAnalysis(rec) {
     var rng = rngFrom(rec.seed);
     var memberNicks = D.members.map(function (m) { return m.nick; });
@@ -3732,7 +3758,7 @@
       });
       S.learning = S.learning || { nickAliases: {} };
       (analysis.players || []).forEach(function (p) {
-        if (p.readNick && p.matchedNick && p.readNick !== p.matchedNick) S.learning.nickAliases[p.readNick] = p.matchedNick;
+        if (p.readNick && p.matchedNick && p.readNick !== p.matchedNick && isSafeLearnedAlias(p.readNick, p.matchedNick)) S.learning.nickAliases[p.readNick] = p.matchedNick;
       });
       autoCreditOwnPrints();
       return true;
@@ -4251,7 +4277,7 @@
       if (nick) {
         if (seen[nick]) dupNick = nick;
         seen[nick] = true;
-        if (readNick && readNick !== nick) aliases[readNick] = nick;
+        if (readNick && readNick !== nick && isSafeLearnedAlias(readNick, nick)) aliases[readNick] = nick;
       }
       var origIdx = parseInt(row.dataset.origIndex, 10);
       var origBase = (isFinite(origIdx) && origIdx >= 0 && origPlayers[origIdx]) ? origPlayers[origIdx] : {};
@@ -4467,7 +4493,9 @@
       var canon = D.canonicalNick(nick), nk = nickKeyOf(nick);
       for (var i = 0; i < core.length; i++) {
         var k = core[i];
-        if (k === nick || nickKeyOf(k) === nk || D.canonicalNick(k) === canon) return k;
+        // Casa só pelo mesmo nick (sem apelidos/aprendizado) para não gravar
+        // estatísticas de um membro na chave de outro.
+        if (k === nick || nickKeyOf(k) === nk) return k;
       }
       return canon;
     }
@@ -9977,7 +10005,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '5.2', date: '28/12/2026 14:07' };
+  var SITE_BUILD = { version: '5.3', date: '28/12/2026 14:22' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

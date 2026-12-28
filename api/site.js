@@ -9,7 +9,7 @@ const aiApprove = require('../server/lib/ai-approve');
 /* Versão publicada do site (manter igual ao SITE_BUILD.version de assets/js/app.js).
    Vai em todas as respostas de sincronização para o auto-update dos clientes:
    quem estiver com uma versão mais antiga aberta recarrega sozinho. */
-const APP_BUILD = '5.2';
+const APP_BUILD = '5.3';
 
 /* Estado compartilhado do site: leitura pública e escrita só do Master. */
 function canManage(acc) {
@@ -1220,6 +1220,28 @@ module.exports = async function handler(req, res) {
           learnedAliases: runL.learnedAliases || {},
           updatedAt: rowAfter ? rowAfter.updated_at : null
         }));
+      }
+
+      // Remove apelidos aprendidos específicos (Master) — usado para limpar
+      // associações erradas (ex.: nome do time adversário virar apelido).
+      if (action === 'ai-alias-clean') {
+        if (!canManage(acc)) return fail(res, 403, 'Somente o Master pode limpar apelidos');
+        const keysIn = Array.isArray(postBody && postBody.keys) ? postBody.keys : [];
+        const keysDel = keysIn.map(function (k) { return String(k || '').trim().slice(0, 80); }).filter(Boolean).slice(0, 100);
+        if (!keysDel.length) return fail(res, 400, 'Informe os apelidos');
+        const rowAl = (await sql`select data from site_state where id = 1 limit 1`)[0];
+        const siteAl = rowAl && rowAl.data && typeof rowAl.data === 'object' ? JSON.parse(JSON.stringify(rowAl.data)) : {};
+        siteAl.learning = (siteAl.learning && typeof siteAl.learning === 'object' && !Array.isArray(siteAl.learning)) ? siteAl.learning : {};
+        const aliasesAl = (siteAl.learning.nickAliases && typeof siteAl.learning.nickAliases === 'object' && !Array.isArray(siteAl.learning.nickAliases)) ? siteAl.learning.nickAliases : {};
+        const removed = [];
+        keysDel.forEach(function (k) {
+          if (Object.prototype.hasOwnProperty.call(aliasesAl, k)) { delete aliasesAl[k]; removed.push(k); }
+        });
+        siteAl.learning.nickAliases = aliasesAl;
+        const savedAl = (await sql`
+          update site_state set data = ${JSON.stringify(siteAl)}::jsonb, updated_at = now() where id = 1
+          returning updated_at`)[0];
+        return send(res, 200, { ok: true, removed: removed, updatedAt: savedAl ? savedAl.updated_at : null });
       }
 
       // Backups do estado compartilhado: somente Master.

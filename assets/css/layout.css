@@ -542,8 +542,11 @@
 .print-live-card__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
 .print-live-card__title { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--c-white); }
 .print-live-card__title .ico { width: 15px; height: 15px; color: var(--c-neon); }
-.print-live-card__thumb { border-radius: 9px; overflow: hidden; border: 1px solid var(--c-border); background: #0B0B0B; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; }
-.print-live-card__thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.print-live-card__thumb { position: relative; border-radius: 9px; overflow: hidden; border: 1px solid var(--c-border); background: #0B0B0B; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; }
+.print-live-card__thumb img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: contain; display: block; background: #0B0B0B; }
+.print-live-card__thumb img:not([src]) { visibility: hidden; }
+.print-live-card__ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.print-live-card__ph .ico { width: 26px; height: 26px; color: var(--c-gray); opacity: .7; }
 .print-live-card__thumb .ico { width: 26px; height: 26px; color: var(--c-gray); }
 .print-live-card__name { margin-top: 7px; font-size: 11.5px; font-weight: 600; color: #D9D9D9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .print-live-card__stage { margin-top: 5px; font-size: 11px; color: var(--c-gray); line-height: 1.4; }
