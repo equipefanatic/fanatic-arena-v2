@@ -1192,10 +1192,12 @@ module.exports = async function handler(req, res) {
         if (idxDel !== -1) { removedPrint = listDel[idxDel]; listDel.splice(idxDel, 1); }
         siteDel.matchPrints = listDel;
         // Guarda o ID como excluído: snapshots antigos de outros aparelhos não
-        // conseguem recriar o print depois.
-        const prevDelIds = cleanOrderIdList(siteDel.printsDeleted);
-        if (prevDelIds.indexOf(delId) === -1) prevDelIds.unshift(delId);
-        siteDel.printsDeleted = prevDelIds.slice(0, 300);
+        // conseguem recriar o print depois (só quando o print existia mesmo).
+        if (removedPrint) {
+          const prevDelIds = cleanOrderIdList(siteDel.printsDeleted);
+          if (prevDelIds.indexOf(delId) === -1) prevDelIds.unshift(delId);
+          siteDel.printsDeleted = prevDelIds.slice(0, 300);
+        }
         try {
           await ensurePrintImagesTable();
           await sql`delete from print_images where id = ${delId}`;
