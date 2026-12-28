@@ -140,6 +140,20 @@
     return Math.max(1, mins) + ' min';
   }
 
+  /* Cronômetro regressivo do FG: mostra minutos e segundos (ou h:mm:ss quando
+     passa de 1 hora), atualizando a cada segundo. */
+  function fgCountdownClock(ms) {
+    var totalSec = Math.ceil(Math.max(0, Number(ms) || 0) / 1000);
+    var h = Math.floor(totalSec / 3600);
+    var m = Math.floor((totalSec % 3600) / 60);
+    var s = totalSec % 60;
+    function pad(v) { return (v < 10 ? '0' : '') + v; }
+    return h > 0 ? (h + ':' + pad(m) + ':' + pad(s)) : (pad(m) + ':' + pad(s));
+  }
+  function fgTimerInner(until) {
+    return icon('clock') + '<span class="fg-timer__label">Resgate em</span><span class="fg-timer__clock">' + fgCountdownClock(Number(until) - Date.now()) + '</span>';
+  }
+
   function markRead(id) {
     if (!id) return;
     if (!Array.isArray(S.readNotifications)) S.readNotifications = [];
@@ -1768,7 +1782,7 @@
             U.badge(fgClaimableList.length + (fgClaimableList.length === 1 ? ' partida' : ' partidas'), 'gold', 'clock') +
           '</div>' +
           '<div class="side-claim-card__value"><strong>+' + fmt(fgClaimTotal) + '</strong><span>FG</span></div>' +
-          '<div class="side-claim-card__timer" data-fg-claim-timer="side" data-until="' + fgClaimSoon + '">' + icon('clock') + ' Resgate em ' + fmtRemaining(fgClaimSoon - Date.now()) + '</div>' +
+          '<div class="side-claim-card__timer" data-fg-claim-timer="side" data-until="' + fgClaimSoon + '">' + fgTimerInner(fgClaimSoon) + '</div>' +
           '<p class="side-claim-card__hint">O FG liberado pelos prints aprovados expira se não for resgatado no prazo.</p>' +
           '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="claim-all-match-fg">' + icon('coins') + 'Resgatar tudo (+' + fmt(fgClaimTotal) + ' FG)</button>' +
         '</section>';
@@ -9975,7 +9989,7 @@ function openPrintImageModal(id) {
       var fEl = fgTimers[ft];
       var fUntil = Number(fEl.dataset.until);
       if (fUntil - now <= 0) fgExpired = true;
-      else fEl.innerHTML = icon('clock') + ' Resgate em ' + shortRemaining(fUntil - now);
+      else fEl.innerHTML = icon('clock') + '<span class="fg-timer__label">Resgate em</span><span class="fg-timer__clock">' + fgCountdownClock(fUntil - now) + '</span>';
     }
     if (fgExpired && !S.spinning) refresh();
 
@@ -10005,7 +10019,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '5.4', date: '28/12/2026 14:24' };
+  var SITE_BUILD = { version: '5.5', date: '28/12/2026 14:43' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

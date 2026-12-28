@@ -1290,7 +1290,22 @@
 .reward-row__title { font-size: 13px; font-weight: 600; color: var(--c-white); }
 .reward-row__sub { font-size: 11.5px; color: var(--c-gray); margin-top: 2px; }
 .reward-row__end { flex: none; display: flex; align-items: center; gap: 8px; }
-.reward-row__timer { font-family: var(--f-alt); font-size: 11px; font-weight: 700; letter-spacing: .05em; color: var(--c-gold-light); }
+.reward-row__timer { font-family: var(--f-alt); font-size: 11px; font-weight: 700; letter-spacing: .05em; color: var(--c-gold-light); display: inline-flex; align-items: center; gap: 5px; }
+.reward-row__timer .ico { width: 12px; height: 12px; flex: none; }
+
+/* Cronômetro regressivo de FG (mm:ss / h:mm:ss) — card lateral e lista de prints */
+.fg-timer__label { font-family: var(--f-alt); font-size: 9.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--c-gold-light); opacity: .85; }
+.fg-timer__clock {
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--f-display); font-size: 13px; font-weight: 800; line-height: 1;
+  letter-spacing: .04em; color: var(--c-gold-light);
+  font-variant-numeric: tabular-nums;
+  padding: 2px 6px; border-radius: 6px;
+  background: rgba(240, 201, 74, .1); border: 1px solid rgba(240, 201, 74, .32);
+  min-width: 52px; text-align: center;
+}
+.side-claim-card__timer .fg-timer__clock { font-size: 15px; min-width: 62px; padding: 3px 8px; }
+.side-claim-card__timer { flex-wrap: wrap; row-gap: 4px; }
 
 /* Editor da tabela de pontos por tamanho de equipe */
 .points-table-edit { display: flex; flex-direction: column; }

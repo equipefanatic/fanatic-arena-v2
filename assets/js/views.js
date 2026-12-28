@@ -57,6 +57,13 @@
     var r = String(u.role || '').toLowerCase();
     return r === 'master' || r === 'auxiliar';
   }
+  // Cronômetro regressivo de FG (mm:ss ou h:mm:ss) — o tick do app atualiza a cada segundo.
+  function fgClockText(ms) {
+    var totalSec = Math.ceil(Math.max(0, Number(ms) || 0) / 1000);
+    var h = Math.floor(totalSec / 3600), m = Math.floor((totalSec % 3600) / 60), s = totalSec % 60;
+    function pad(v) { return (v < 10 ? '0' : '') + v; }
+    return h > 0 ? (h + ':' + pad(m) + ':' + pad(s)) : (pad(m) + ':' + pad(s));
+  }
 
   function titleWithHighlight(name, normalWords) {
     var words = String(name == null ? '' : name).trim().split(/\s+/).filter(Boolean);
@@ -1060,12 +1067,8 @@
         '<span style="flex:1" data-print-progress-bar="' + esc(m.id) + '">' + U.progress(Math.max(3, m.progress || 3), { sm: true }) + '</span></div>' +
       '</div>';
     } else if (fg.state === 'claimable') {
-      var minsLeft = Math.max(1, Math.ceil((fg.until - Date.now()) / 60000));
-      var leftTxt = minsLeft >= 60
-        ? Math.floor(minsLeft / 60) + 'h' + (minsLeft % 60 ? ' ' + (minsLeft % 60) + 'min' : '')
-        : minsLeft + 'min';
       end = '<div class="reward-row__end">' +
-        '<span class="reward-row__timer" data-fg-claim-timer="' + m.id + '" data-until="' + fg.until + '">' + icon('clock') + ' Resgate em ' + leftTxt + '</span>' +
+        '<span class="reward-row__timer" data-fg-claim-timer="' + m.id + '" data-until="' + fg.until + '">' + icon('clock') + '<span class="fg-timer__label">Resgate em</span><span class="fg-timer__clock">' + fgClockText(fg.until - Date.now()) + '</span></span>' +
         '<button class="btn btn--gold btn--sm" type="button" data-action="claim-match-fg" data-id="' + esc(m.id) + '">' + icon('coins') + 'Resgatar +' + U.fmt(m.fgAmount) + ' FG</button>' +
       '</div>';
     } else if (fg.state === 'claimed') {
