@@ -2090,7 +2090,7 @@
     '</section>';
 
     /* Top 3 da Semana: pódio dos jogadores que mais pontuaram nos últimos 7 dias. */
-    var hlSide = (V && V.weeklyHighlights) ? V.weeklyHighlights(S) : null;
+    var hlSide = (H && H.weeklyHighlights) ? H.weeklyHighlights(S) : null;
     var top3Side = (hlSide && Array.isArray(hlSide.playersRanked)) ? hlSide.playersRanked.slice(0, 3) : [];
     var top3Rows = top3Side.map(function (p, i) {
       var mm = (D.members || []).filter(function (x) { return x && D.canonicalNick(x.nick) === D.canonicalNick(p.nick); })[0] || null;
@@ -9992,7 +9992,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '4.2', date: '28/12/2026 13:16' };
+  var SITE_BUILD = { version: '4.3', date: '28/12/2026 13:18' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {
