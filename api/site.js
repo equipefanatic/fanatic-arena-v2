@@ -568,9 +568,10 @@ function validAutoPrint(p, serverPrints) {
   const awards = Array.isArray(p.awards) ? p.awards : [];
   if (!awards.length || awards.length > 8) return false;
   const numOk = function (v) { return typeof v === 'number' && isFinite(v) && v >= 0 && v <= 500; };
+  const numOpt = function (v) { return v === undefined || v === null || numOk(v); };
   if (!awards.every(function (a) {
     return a && typeof a.nick === 'string' && a.nick.length > 0 && a.nick.length <= 60 &&
-      numOk(a.pts) && numOk(a.kills) && numOk(a.deaths) && numOk(a.assists) && numOk(a.fg);
+      numOk(a.pts) && numOk(a.fg) && numOpt(a.kills) && numOpt(a.deaths) && numOpt(a.assists);
   })) return false;
   if (!numOk(Number(p.fgAmount || 0))) return false;
   const f = p.analysis && p.analysis.fields;

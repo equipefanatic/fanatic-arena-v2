@@ -3265,9 +3265,11 @@
           crestNew = true;
         }
       }
-      if (readNick && !matchedNick) {
-        issues.push(crestDenied ? 'Jogador sem brasão FANATIC: ' + readNick : 'Nick não cadastrado: ' + readNick);
-      } else if (matchedNick && !crestNew && res.how && res.how !== 'exato' && res.how !== 'aprendido') {
+      // Jogador sem brasão/TAG reconhecido não é do clã: apenas ignora (não bloqueia
+      // a aprovação da partida). Só marca incerteza quando o nick foi "chutado"
+      // por aproximação — erros pequenos de leitura (maiúsculas/acentos/prefixo)
+      // são aceitos.
+      if (matchedNick && !crestNew && res.how === 'aproximado') {
         issues.push('Nick incerto: ' + readNick + ' → ' + matchedNick + ' (confira)');
       }
       return {
@@ -3308,18 +3310,15 @@
       winnerSide: winnerSide,
       clanCrest: 'fanatic', enemyCrest: 'adversário'
     };
-    if (!f.map) issues.push('Mapa ilegível');
+    // Regra de aprovação automática: basta saber o RESULTADO (vitória/derrota)
+    // e os MEMBROS do clã na ordem (colocação). K/D/A e mapa não são obrigatórios.
     if (!f.result) issues.push('Resultado ilegível');
-    if (!players.length) issues.push('Nenhum jogador FANATIC identificado');
+    if (!matched.length) issues.push('Nenhum jogador FANATIC identificado');
     (fields.extraIssues || []).forEach(function (t) { issues.push(t); });
-    var legible = 0, total = 0;
-    function count(v, weight) { total += weight; if (v !== null && v !== undefined && v !== '') legible += weight; }
-    count(f.map, 3); count(f.result, 3); count(f.scoreFanatic, 1); count(f.scoreEnemy, 1);
-    players.forEach(function (p) {
-      count(p.kills, 3); count(p.deaths, 3); count(p.assists, 1);
-      count(p.headshots, 1); count(p.damage, 1); count(p.objectives, 1); count(p.patente, 1);
-    });
-    var confidence = Math.round((legible / Math.max(1, total)) * 100);
+    var confidence = 0;
+    if (matched.length) confidence += 45;
+    if (f.result === 'win' || f.result === 'loss') confidence += 35;
+    if (f.map) confidence += 20;
     if (issues.length) confidence = Math.min(confidence, 58);
     var signature = [f.map, f.scoreFanatic + 'x' + f.scoreEnemy, matched.map(function (p) { return p.matchedNick + ':' + p.kills + ':' + p.deaths; }).join(',')].join('|');
     return { fields: f, players: players, issues: issues, confidence: confidence, signature: signature, source: 'ia' };
@@ -3849,6 +3848,27 @@
   }
 
 
+  function renumberPrintPlayers() {
+    var tbody = document.getElementById('printPlayersBody');
+    if (!tbody) return;
+    var rowsN = tbody.querySelectorAll('[data-print-player]');
+    for (var i = 0; i < rowsN.length; i++) {
+      var cell = rowsN[i].querySelector('.print-pos');
+      if (cell) cell.textContent = (i + 1) + 'º';
+    }
+  }
+  function movePrintPlayerRow(el, dir) {
+    var tr = el && el.closest ? el.closest('tr') : null;
+    if (!tr || !tr.parentNode) return;
+    var d = Number(dir) < 0 ? -1 : 1;
+    if (d < 0 && tr.previousElementSibling) tr.parentNode.insertBefore(tr, tr.previousElementSibling);
+    else if (d > 0 && tr.nextElementSibling) tr.parentNode.insertBefore(tr.nextElementSibling, tr);
+    renumberPrintPlayers();
+  }
+  function printMoveButtonsHtml() {
+    return '<button type="button" class="icon-btn" data-action="move-print-player" data-dir="-1" aria-label="Subir colocação" title="Subir colocação">' + icon('chevron-up') + '</button>' +
+      '<button type="button" class="icon-btn" data-action="move-print-player" data-dir="1" aria-label="Descer colocação" title="Descer colocação">' + icon('chevron-down') + '</button>';
+  }
   function addPrintPlayerRow() {
     var tbody = document.getElementById('printPlayersBody');
     if (!tbody) return;
@@ -3859,13 +3879,12 @@
     var tr = document.createElement('tr');
     tr.setAttribute('data-print-player', '');
     tr.setAttribute('data-read-nick', '');
-    tr.innerHTML = '<td>' + (idx + 1) + '</td>' +
+    tr.innerHTML = '<td class="print-pos">' + (idx + 1) + 'º</td>' +
       '<td><select class="select" name="nick-' + idx + '">' + opts + '</select>' +
         '<div class="txt-xs muted" style="margin-top:3px">Lido: manual</div></td>' +
-      '<td><input class="input" name="kills-' + idx + '" type="number" min="0" step="1" style="width:70px" value=""></td>' +
-      '<td><input class="input" name="deaths-' + idx + '" type="number" min="0" step="1" style="width:70px" value=""></td>' +
-      '<td><input class="input" name="assists-' + idx + '" type="number" min="0" step="1" style="width:70px" value=""></td>';
+      '<td style="white-space:nowrap">' + printMoveButtonsHtml() + '</td>';
     tbody.appendChild(tr);
+    renumberPrintPlayers();
   }
   function openPrintReviewModal(id) {
     var m = findPrint(id);
@@ -3885,13 +3904,11 @@
     var rows = allPlayers.filter(function (p) { return p && p.isFanatic; }).map(function (p, i) {
       var origIdx = allPlayers.indexOf(p);
       return '<tr data-print-player data-orig-index="' + origIdx + '" data-read-nick="' + esc(p.readNick || '') + '">' +
-        '<td>' + (i + 1) + '</td>' +
+        '<td class="print-pos">' + (i + 1) + 'º</td>' +
         '<td><select class="select" name="nick-' + i + '"' + (pending ? '' : ' disabled') + '>' + memberOpts(p.matchedNick) + '</select>' +
           '<div class="txt-xs muted" style="margin-top:3px">Lido: ' + esc(p.readNick || 'null') + (p.patente ? ' • ' + esc(p.patente) : '') +
             (p.readNick ? ' <button class="nick-copy" type="button" data-action="copy-nick" data-nick="' + esc(p.readNick) + '">copiar</button>' : '') + '</div></td>' +
-        '<td><input class="input" name="kills-' + i + '" type="number" min="0" step="1" style="width:70px" value="' + (p.kills != null ? p.kills : '') + '"' + (pending ? '' : ' disabled') + '></td>' +
-        '<td><input class="input" name="deaths-' + i + '" type="number" min="0" step="1" style="width:70px" value="' + (p.deaths != null ? p.deaths : '') + '"' + (pending ? '' : ' disabled') + '></td>' +
-        '<td><input class="input" name="assists-' + i + '" type="number" min="0" step="1" style="width:70px" value="' + (p.assists != null ? p.assists : '') + '"' + (pending ? '' : ' disabled') + '></td>' +
+        '<td style="white-space:nowrap">' + (pending ? printMoveButtonsHtml() : '') + '</td>' +
       '</tr>';
     }).join('');
 
@@ -3922,17 +3939,16 @@
             adminField('Placar FANATIC', '<input class="input" name="scoreFanatic" type="number" min="0" step="1" value="' + (f.scoreFanatic != null ? f.scoreFanatic : '') + '"' + (pending ? '' : ' disabled') + '>') +
             adminField('Placar adversário', '<input class="input" name="scoreEnemy" type="number" min="0" step="1" value="' + (f.scoreEnemy != null ? f.scoreEnemy : '') + '"' + (pending ? '' : ' disabled') + '>') +
             adminField('Lado da FANATIC', '<select class="select" name="side"' + (pending ? '' : ' disabled') + '><option value="">Não identificado</option><option value="left"' + (f.side === 'left' ? ' selected' : '') + '>Esquerda</option><option value="right"' + (f.side === 'right' ? ' selected' : '') + '>Direita</option></select>') +
-            adminField('Jogadores por equipe', '<input class="input" name="teamSize" type="number" min="1" max="8" step="1" value="' + (f.teamSize != null ? f.teamSize : '') + '"' + (pending ? '' : ' disabled') + '>') +
           '</div>' +
           issues +
-          '<div class="adm-subhead">Jogadores no placar (ordem original de cima para baixo)</div>' +
+          '<div class="adm-subhead">Colocação dos membros (a ordem define 1º, 2º, 3º... na regra de pontos)</div>' +
           '<div class="print-players"><div class="table-wrap"><table>' +
-            '<thead><tr><th>#</th><th>Nick FANATIC</th><th>K</th><th>D</th><th>A</th></tr></thead>' +
+            '<thead><tr><th>#</th><th>Nick FANATIC</th><th></th></tr></thead>' +
             '<tbody id="printPlayersBody">' + rows + '</tbody>' +
           '</table></div>' +
-          (pending ? '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn btn--ghost btn--sm" data-action="add-print-player">+ Adicionar jogador</button><span class="txt-xs muted">Use se a IA não detectou algum nick.</span></div>' : '') +
+          (pending ? '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn btn--ghost btn--sm" data-action="add-print-player">+ Adicionar jogador</button><span class="txt-xs muted">Use ▲▼ para mudar a colocação e o botão acima se faltar algum membro.</span></div>' : '') +
           '</div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Ao aprovar, os pontos usam a <strong>tabela salva no envio</strong> (preservando regras antigas) e o FG fica disponível para resgate dentro do prazo. Corrigir um nick alimenta a base de aprendizado.</span></div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Para aprovar, basta escolher <strong>Vitória ou Derrota</strong> e a <strong>colocação dos membros</strong> (ordem da lista). Os pontos seguem a tabela salva no envio e o FG fica para resgate no prazo. Não é preciso preencher K/D/A.</span></div>' +
         '</form></div></div>',
       foot: foot
     });
@@ -3949,18 +3965,15 @@
     if (result !== 'win' && result !== 'loss') result = null;
     var scoreFanatic = parseInt(fd.get('scoreFanatic'), 10);
     var scoreEnemy = parseInt(fd.get('scoreEnemy'), 10);
-    var teamSize = parseInt(fd.get('teamSize'), 10);
     var players = [];
     var seen = {};
     var dupNick = null;
     var rows = form.querySelectorAll('[data-print-player]');
+    var origPlayers = Array.isArray(m.analysis.players) ? m.analysis.players : [];
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
-      var sel = row.querySelector('select[name="nick-' + i + '"]');
+      var sel = row.querySelector('select');
       var nick = sel ? sel.value : '';
-      var kills = toInt((row.querySelector('[name="kills-' + i + '"]') || {}).value, 0, 0);
-      var deaths = toInt((row.querySelector('[name="deaths-' + i + '"]') || {}).value, 0, 0);
-      var assists = toInt((row.querySelector('[name="assists-' + i + '"]') || {}).value, 0, 0);
       var readNick = row.dataset.readNick || '';
       if (nick) {
         if (seen[nick]) dupNick = nick;
@@ -3971,12 +3984,13 @@
         }
       }
       var origIdx = parseInt(row.dataset.origIndex, 10);
-      var origPlayers = Array.isArray(m.analysis.players) ? m.analysis.players : [];
       var origBase = (isFinite(origIdx) && origIdx >= 0 && origPlayers[origIdx]) ? origPlayers[origIdx] : {};
+      // A ordem das linhas na tabela = colocação (1º, 2º, 3º...). K/D/A são
+      // opcionais: mantém os valores lidos (se houver) apenas como histórico.
       players.push(Object.assign({}, origBase, {
         readNick: readNick, matchedNick: nick || null, isFanatic: !!nick,
         crestNew: !!nick && !getMember(nick) && !isDirectoryOnlyPlayer(nick),
-        kills: kills, deaths: deaths, assists: assists, order: i + 1
+        order: i + 1
       }));
     }
     var selAll = form.querySelectorAll('select[name^="nick-"]');
@@ -3996,7 +4010,7 @@
       map: map, result: result,
       scoreFanatic: isFinite(scoreFanatic) ? scoreFanatic : null,
       scoreEnemy: isFinite(scoreEnemy) ? scoreEnemy : null,
-      teamSize: isFinite(teamSize) ? Math.max(1, Math.min(8, teamSize)) : fanaticCount,
+      teamSize: Math.max(1, Math.min(8, fanaticCount)),
       side: String(fd.get('side') || '') || null
     });
     m.analysis.players = players;
@@ -8699,7 +8713,7 @@ function openPrintImageModal(id) {
       return;
     }
     /* Conferência de prints pendentes: Master e Auxiliar (no painel deles). */
-    var PRINT_REVIEW_ACTIONS = /^(review-print|approve-print|reject-print|reanalyze-print|add-print-player)$/;
+    var PRINT_REVIEW_ACTIONS = /^(review-print|approve-print|reject-print|reanalyze-print|add-print-player|move-print-player)$/;
     if (PRINT_REVIEW_ACTIONS.test(action) && (!isLoggedIn() || !(isMaster() || canAccessAux()))) {
       if (!isLoggedIn()) requireLogin('conferir prints');
       else toast('Acesso restrito', 'Somente Master e Auxiliares conferem prints.', 'gold');
@@ -8917,6 +8931,7 @@ function openPrintImageModal(id) {
         return;
       case 'approve-print': approvePrintQuick(el.dataset.id); return;
       case 'add-print-player': addPrintPlayerRow(); return;
+      case 'move-print-player': movePrintPlayerRow(el, el.dataset.dir); return;
       case 'copy-nick':
         (function (nick) {
           if (!nick) return;
@@ -9359,7 +9374,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '2.6', date: '27/12/2026 21:51' };
+  var SITE_BUILD = { version: '2.7', date: '27/12/2026 21:59' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {

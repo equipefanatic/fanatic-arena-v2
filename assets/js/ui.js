@@ -221,8 +221,6 @@
             (r.pet ? petMarkup(r.pet, { size: 60, owner: r.nick, cls: 'cell-user__pet', roam: true }) : '') +
           '</div></td>' +
           '<td class="t-right"><strong class="gold-value">' + fmt(r.points) + '</strong></td>' +
-          '<td class="t-right hide-sm">' + fmt(r.kills || 0) + '</td>' +
-          '<td class="t-right hide-sm">' + fmt(r.assists || 0) + '</td>' +
           '<td class="t-right hide-xs">' + fmt(r.matches || 0) + '</td>' +
           '<td class="t-right"><span class="rank-win">' + fmt(r.wins || 0) + '</span></td>' +
           '<td class="t-right"><span class="rank-loss">' + fmt(losses) + '</span></td>' +
@@ -241,7 +239,7 @@
     }).join('');
     if (season) {
       return '<div class="table-wrap"><table class="table table--season">' +
-        '<thead><tr><th style="width:34px">#</th><th>Nick</th><th class="t-right">PTS</th><th class="t-right hide-sm">Kills</th><th class="t-right hide-sm">Assist.</th><th class="t-right hide-xs">Partidas</th><th class="t-right">Vitórias</th><th class="t-right">Derrotas</th></tr></thead>' +
+        '<thead><tr><th style="width:34px">#</th><th>Nick</th><th class="t-right">PTS</th><th class="t-right hide-xs">Partidas</th><th class="t-right">Vitórias</th><th class="t-right">Derrotas</th></tr></thead>' +
         '<tbody>' + rows + '</tbody>' +
       '</table></div>';
     }

@@ -26,9 +26,9 @@ const PROMPT = [
   '}',
   'Regras obrigatórias:',
   '1. Existem duas tabelas lado a lado: esquerda (cabeçalho VERMELHO / FR) e direita (cabeçalho AZUL / CT). Os números grandes no topo são o placar: esquerda = FR/vermelho, direita = CT/azul.',
-  '2. PRIMEIRO identifique o lado da FANATIC pelo BRASÃO DO CLÃ: procure o ícone circular dourado/verde-oliva na primeira coluna das linhas. "side" é o lado em que os jogadores usam esse brasão FANATIC. NÃO escolha o lado pela cor, por quem venceu, por placar ou apenas pela TAG no nick.',
+  '2. PRIMEIRO identifique o lado da FANATIC pelo BRASÃO DO CLÃ: procure o ícone circular dourado/verde-oliva na primeira coluna das linhas. "side" é o lado em que os jogadores usam esse brasão FANATIC. Se o brasão não estiver nítido, use a TAG FNTC/FANATIC no nick. NÃO escolha o lado pela cor, por quem venceu ou pelo placar.',
   '3. Membros novos podem NÃO ter TAG FNTC/FANATIC (ex.: "Alice4K", "HiggsFANATIC", "KhanabS"). Se a linha tem o brasão FANATIC, o jogador é da FANATIC mesmo sem TAG e deve ser incluído. O lado adversário usa outros ícones (ex.: roxo, azul, estrela) e NÃO deve entrar em "players".',
-  '4. Liste em "players" SOMENTE as linhas do lado "side" que possuem o brasão FANATIC, mantendo a ordem exata de cima para baixo (order 1, 2, 3...) e marcando "hasClanCrest": true em cada uma. Nunca liste jogadores do lado adversário.',
+  '4. Liste em "players" as linhas do lado "side" que tenham o BRASÃO FANATIC OU a TAG FNTC/FANATIC no nick, mantendo a ordem exata de cima para baixo (a ordem define a colocação: order 1, 2, 3...). Marque "hasClanCrest": true quando houver o brasão. Nunca liste jogadores do lado adversário sem brasão/TAG.',
   '5. Leia "leftScore" e "rightScore" diretamente dos dois números grandes do topo (FR = esquerda; CT = direita), sem trocar.',
   '6. Leia "winnerSide" pela faixa do rodapé ("VITORIA VERMELHO" = "left"; "VITORIA AZUL" = "right"), independente de qual lado é a FANATIC. Se o rodapé não estiver legível, compare leftScore e rightScore.',
   '7. Só DEPOIS calcule: "scoreFanatic" = placar do lado "side"; "scoreEnemy" = placar do outro lado; "result" = "win" quando "winnerSide" === "side", senão "loss". Exemplo: brasão FANATIC à direita (side="right"), leftScore=5, rightScore=1, winnerSide="left" => scoreFanatic=1, scoreEnemy=5, result="loss".',
@@ -36,7 +36,8 @@ const PROMPT = [
   '9. Alguns nicks estão sobre cartões/banners coloridos ou escritos em azul/roxo escuro (ex.: "NeghajuFNTC") ou branco sobre fundo claro (ex.: "GrowllarFNTC"). Use a lista de nicks conhecidos abaixo e a faixa de retratos no topo para confirmar a grafia exata, mas NUNCA troque por um jogador que não está naquela linha.',
   '10. O nome do mapa fica no topo central, logo abaixo de "Destruicao" (ex.: "Mansao Secreta", "Midtown", "SandStorm", "SafeHouse").',
   '11. Se a imagem NÃO for uma tela de placar final de Point Blank, retorne "isScoreboard": false e "players": [].',
-  '12. Não invente: campo ilegível = null.'
+  '12. Não invente: campo ilegível = null.',
+  '13. As estatísticas (kills, assists, deaths, objectives, headshots, damage) são OPCIONAIS: se não der para ler, devolva null. NUNCA deixe de listar um jogador da FANATIC por não conseguir ler os números dele. O essencial é: "side", "winnerSide"/"result" e a lista ORDENADA de jogadores FANATIC (a ordem é a colocação).'
 ].join('\n');
 
 const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-2.5-flash'];
