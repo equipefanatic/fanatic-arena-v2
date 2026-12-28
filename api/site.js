@@ -4,6 +4,7 @@ const { send, fail, readBody, allowMethods } = require('../server/lib/http');
 const auth = require('../server/lib/auth');
 const backupLib = require('../server/lib/backup');
 const maintenanceLib = require('../server/lib/maintenance');
+const aiApprove = require('../server/lib/ai-approve');
 
 /* Estado compartilhado do site: leitura pública e escrita só do Master. */
 function canManage(acc) {
@@ -1101,6 +1102,17 @@ module.exports = async function handler(req, res) {
         const rr = (await sql`select data->'reactions' as reactions, updated_at from site_state where id = 1 limit 1`)[0];
         return send(res, 200, { ok: true, updatedAt: rr ? rr.updated_at : null, reactions: cleanReactions(rr && rr.reactions) });
       }
+      // Estatísticas do arquivo de treino da IA FANATIC (somente Master).
+      if (/[?&]aiDataset=1/.test(req.url || '')) {
+        const accAI = await auth.currentAccount(sql, req);
+        if (!canManage(accAI)) return fail(res, 403, 'Somente o Master pode ver o arquivo de treino da IA');
+        if (/[?&]sync=1/.test(req.url || '')) {
+          const rowS = (await sql`select data from site_state where id = 1 limit 1`)[0];
+          const dataS = rowS && rowS.data && typeof rowS.data === 'object' ? rowS.data : {};
+          await aiApprove.syncTrainingFromSite(sql, dataS, { maxImages: 300 });
+        }
+        return send(res, 200, await aiApprove.trainingStats(sql));
+      }
       if (/[?&]backups=1/.test(req.url || '')) {
         const accB = await auth.currentAccount(sql, req);
         if (!canManage(accB)) return fail(res, 403, 'Somente o Master pode ver os backups');
@@ -1175,6 +1187,16 @@ module.exports = async function handler(req, res) {
         await sql`delete from sessions where account_id = ${acc.account_id}`;
         res.setHeader('Set-Cookie', auth.clearCookie());
         return send(res, 200, { ok: true, relogin: true, message: 'Senha alterada com sucesso' });
+      }
+
+      // Sincroniza o arquivo de treino da IA FANATIC com o estado atual (Master).
+      if (action === 'ai-training-sync') {
+        if (!canManage(acc)) return fail(res, 403, 'Somente o Master pode sincronizar o treino da IA');
+        const rowT = (await sql`select data from site_state where id = 1 limit 1`)[0];
+        const dataT = rowT && rowT.data && typeof rowT.data === 'object' ? rowT.data : {};
+        const syncRes = await aiApprove.syncTrainingFromSite(sql, dataT, { maxImages: 300 });
+        const statsT = await aiApprove.trainingStats(sql);
+        return send(res, 200, Object.assign({}, statsT, { sync: syncRes }));
       }
 
       // Backups do estado compartilhado: somente Master.

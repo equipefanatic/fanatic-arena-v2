@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const { sql } = require('../../server/lib/db');
 const { send, fail, readBody, allowMethods } = require('../../server/lib/http');
 const auth = require('../../server/lib/auth');
+const aiApprove = require('../../server/lib/ai-approve');
 
 const PROMPT = [
   'Você é o leitor oficial de placares finais de Point Blank do clã FANATIC.',
@@ -209,7 +210,35 @@ module.exports = async function handler(req, res) {
     }
     await sql`insert into print_signatures (sig, player_id) values (${sig}, ${acc.player_id}) on conflict (sig) do nothing`;
     fields = normalizeFields(fields);
-    return send(res, 200, { ok: true, duplicate: false, sig: sig, fields: fields });
+
+    // Motor próprio da IA FANATIC: decide aprovar / recusar / revisar a partida
+    // com regras do clã (resultado + membros + ordem; sem exigir K/D/A ou mapa).
+    const decision = aiApprove.decidePrint(fields);
+
+    // Arquivo de treino: guarda a imagem + leitura + decisão da IA. O rótulo
+    // final (aprovada / recusada / corrigida) é sincronizado depois com o ADM.
+    try {
+      const printId = String((body && body.printId) || '').trim().slice(0, 60) ||
+        ('sig_' + sig.slice(0, 24));
+      await aiApprove.saveTrainingSample(sql, {
+        printId: printId,
+        image: image,
+        sig: sig,
+        label: null,
+        fields: { fields: fields, source: 'ia' },
+        decision: decision,
+        meta: { label: 'analise', fileName: (body && body.fileName) ? String(body.fileName).slice(0, 160) : null, at: Date.now() }
+      });
+    } catch (eTrain) { /* não bloqueia a leitura se o arquivo de treino falhar */ }
+
+    return send(res, 200, {
+      ok: true, duplicate: false, sig: sig, fields: fields, source: 'ia',
+      decision: decision,
+      ai: {
+        engine: decision.engine, decision: decision.decision, verdict: decision.verdict,
+        confidence: decision.confidence, reasons: decision.reasons
+      }
+    });
   } catch (err) {
     return fail(res, 500, err.message || 'Erro interno');
   }

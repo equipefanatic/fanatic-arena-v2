@@ -6,6 +6,7 @@
      histórico) intacto: só marca hasThumb=false no print.
    Roda no máximo 1x por hora (marcado em maintenance_log). */
 const { sql } = require('./db');
+const aiApprove = require('./ai-approve');
 
 const RETENTION_HOURS = 48;
 const CHECK_EVERY_MS = 60 * 60 * 1000;
@@ -75,6 +76,13 @@ async function maybeCleanupPrintImages() {
         changed = true;
       }
     });
+    // Antes de apagar as fotos públicas antigas, guarda uma cópia no arquivo
+    // de treino da IA FANATIC (imagem + leitura + decisão + rótulo do ADM).
+    let training = null;
+    try {
+      training = await aiApprove.syncTrainingFromSite(sql, data, { maxImages: 200 });
+    } catch (eTrain) { training = { ok: false }; }
+
     if (staleIds.length) {
       await sql`delete from print_images where id in (select jsonb_array_elements_text(${JSON.stringify(staleIds)}::jsonb))`;
       const staleSet = {};
@@ -94,7 +102,7 @@ async function maybeCleanupPrintImages() {
       data.matchPrints = list;
       await sql`update site_state set data = ${JSON.stringify(data)}::jsonb, updated_at = now() where id = 1`;
     }
-    return { cleaned: staleIds.length, changed: changed };
+    return { cleaned: staleIds.length, changed: changed, training: training };
   } catch (e) {
     return { error: true };
   }

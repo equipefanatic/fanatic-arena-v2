@@ -1,0 +1,325 @@
+'use strict';
+/* ==========================================================================
+   IA FANATIC — motor próprio de decisão + arquivo de treino
+   --------------------------------------------------------------------------
+   1) decidePrint(fields): recebe a leitura do placar (campos estruturados)
+      e decide sozinho: "approve" (aprovar), "reject" (recusar) ou "review"
+      (mandar para conferência em caso raro de contradição).
+      Regras do clã: basta resultado (vitória/derrota), membros FANATIC
+      (brasão/TAG) e ordem/colocação. K/D/A, objetivos, headshot, dano e mapa
+      NÃO bloqueiam a aprovação.
+   2) Arquivo de treino (tabela ai_training): guarda a imagem do print, a
+      leitura, a decisão da IA e o rótulo final dado pelo ADM/Auxiliar
+      (aprovada / recusada / corrigida). Serve para aprender com as correções
+      e, quando houver exemplos suficientes, treinar o modelo exclusivo.
+   ========================================================================== */
+
+const AI_ENGINE = 'fanatic-ai-1';
+
+function normText(v) {
+  return String(v == null ? '' : v).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').trim();
+}
+function normKey(v) {
+  return normText(v).toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+function cleanSide(v) {
+  const s = normText(v).toLowerCase();
+  if (!s) return null;
+  if (['left', 'esquerda', 'red', 'vermelho', 'fr'].indexOf(s) !== -1) return 'left';
+  if (['right', 'direita', 'blue', 'azul', 'ct'].indexOf(s) !== -1) return 'right';
+  return null;
+}
+function numOrNull(v) {
+  const n = Number(v);
+  return v === null || v === undefined || v === '' || !isFinite(n) ? null : n;
+}
+function isTrue(v) {
+  return v === true || v === 'true' || v === 1 || v === '1';
+}
+function isFalse(v) {
+  return v === false || v === 'false' || v === 0 || v === '0';
+}
+
+/* ---------- Motor de decisão ---------- */
+function decidePrint(fields, opts) {
+  opts = opts || {};
+  fields = (fields && typeof fields === 'object' && !Array.isArray(fields)) ? fields : {};
+  const rejectReasons = [];
+  const reviewReasons = [];
+  const checks = {};
+
+  // 1) É realmente uma tela de placar final do Point Blank?
+  if (isFalse(fields.isScoreboard)) {
+    rejectReasons.push('A imagem não é um placar final do Point Blank.');
+    checks.isScoreboard = false;
+  } else {
+    checks.isScoreboard = fields.isScoreboard === undefined ? null : true;
+  }
+
+  // 2) Membros FANATIC identificados (brasão/TAG) na ordem do placar.
+  const rawPlayers = Array.isArray(fields.players) ? fields.players : [];
+  const players = rawPlayers.map(function (p) {
+    p = p || {};
+    const nick = String(p.nick == null ? '' : p.nick).replace(/\s+/g, ' ').trim().slice(0, 60);
+    return nick ? { nick: nick, crest: isTrue(p.hasClanCrest) && !isFalse(p.hasClanCrest) } : null;
+  }).filter(Boolean);
+  checks.playerCount = players.length;
+
+  if (!players.length) {
+    rejectReasons.push('Nenhum jogador FANATIC identificado no placar (brasão do clã ou TAG FNTC/FANATIC).');
+  } else if (players.length > 8) {
+    rejectReasons.push('Mais de 8 jogadores FANATIC no placar — acima do limite de uma partida.');
+  }
+
+  // Nicks repetidos na mesma leitura = leitura suspeita/duplicada.
+  const seen = {};
+  const dups = [];
+  players.forEach(function (p) {
+    const k = normKey(p.nick);
+    if (!k) return;
+    if (seen[k]) dups.push(p.nick);
+    seen[k] = true;
+  });
+  if (dups.length) {
+    rejectReasons.push('Jogador repetido no placar: ' + dups[0] + '.');
+  }
+
+  // 3) Resultado (vitória/derrota) — essencial. Usa a mesma coerência do
+  //    cliente: lado do brasão + vencedor/placar.
+  const side = cleanSide(fields.side || fields.fanaticSide);
+  const winnerSide = cleanSide(fields.winnerSide || fields.winner);
+  const left = numOrNull(fields.leftScore);
+  const right = numOrNull(fields.rightScore);
+  let scoreFanatic = numOrNull(fields.scoreFanatic);
+  let scoreEnemy = numOrNull(fields.scoreEnemy);
+  if (side && left !== null && right !== null) {
+    scoreFanatic = side === 'left' ? left : right;
+    scoreEnemy = side === 'left' ? right : left;
+  }
+  let result = (fields.result === 'win' || fields.result === 'loss') ? fields.result : null;
+  if (side && winnerSide) {
+    result = winnerSide === side ? 'win' : 'loss';
+  } else if (result && side && (scoreFanatic !== null && scoreEnemy !== null) && scoreFanatic !== scoreEnemy) {
+    // mantém o resultado declarado; a coerência com o placar é checada abaixo
+  } else if (!result && scoreFanatic !== null && scoreEnemy !== null && scoreFanatic !== scoreEnemy) {
+    result = scoreFanatic > scoreEnemy ? 'win' : 'loss';
+  }
+  checks.result = result;
+  checks.side = side;
+  checks.scoreFanatic = scoreFanatic;
+  checks.scoreEnemy = scoreEnemy;
+
+  if (!result) {
+    rejectReasons.push('Resultado (vitória/derrota) não identificado no placar.');
+  } else if (scoreFanatic !== null && scoreEnemy !== null) {
+    if (scoreFanatic === scoreEnemy) {
+      rejectReasons.push('Placar inválido: ' + scoreFanatic + ' × ' + scoreEnemy + ' (empate não define vitória/derrota).');
+    } else if (result === 'win' && scoreFanatic < scoreEnemy) {
+      reviewReasons.push('Resultado (vitória) e placar (' + scoreFanatic + ' × ' + scoreEnemy + ') se contradizem — conferir.');
+    } else if (result === 'loss' && scoreFanatic > scoreEnemy) {
+      reviewReasons.push('Resultado (derrota) e placar (' + scoreFanatic + ' × ' + scoreEnemy + ') se contradizem — conferir.');
+    }
+  }
+
+  // 4) Decisão final
+  let decision = 'approve';
+  let confidence = 0;
+  let reasons = [];
+  if (rejectReasons.length) {
+    decision = 'reject';
+    confidence = 0;
+    reasons = rejectReasons;
+  } else if (reviewReasons.length) {
+    decision = 'review';
+    confidence = 55;
+    reasons = reviewReasons;
+  } else {
+    decision = 'approve';
+    confidence = 50; // membros
+    confidence += 35; // resultado
+    if (scoreFanatic !== null && scoreEnemy !== null) confidence += 10;
+    if (fields.map && String(fields.map).trim()) confidence += 5;
+    if (side) confidence += 5;
+    if (confidence > 100) confidence = 100;
+    reasons = ['Leitura validada pela IA FANATIC: ' + players.length + ' jogador' + (players.length === 1 ? '' : 'es') +
+      ' FANATIC • ' + (result === 'win' ? 'vitória' : 'derrota') +
+      (scoreFanatic !== null && scoreEnemy !== null ? ' • ' + scoreFanatic + ' × ' + scoreEnemy : '') + '.'];
+  }
+  void opts;
+  return {
+    engine: AI_ENGINE,
+    decision: decision,
+    verdict: decision === 'approve' ? 'aprovada' : (decision === 'reject' ? 'recusada' : 'revisar'),
+    confidence: confidence,
+    reasons: reasons,
+    checks: checks,
+    at: Date.now()
+  };
+}
+
+/* ---------- Arquivo de treino (ai_training) ---------- */
+let tableReady = false;
+async function ensureTrainingTable(sql) {
+  if (tableReady) return;
+  try {
+    await sql`create table if not exists ai_training (
+      print_id text primary key,
+      image text,
+      sig text,
+      label text,
+      fields jsonb,
+      decision jsonb,
+      meta jsonb,
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now()
+    )`;
+    tableReady = true;
+  } catch (e) { /* segue sem a tabela */ }
+}
+
+function jsonOrNull(v) {
+  return v === undefined || v === null ? null : JSON.stringify(v);
+}
+
+async function saveTrainingSample(sql, row) {
+  try {
+    await ensureTrainingTable(sql);
+    row = row || {};
+    const id = String(row.printId || '').trim().slice(0, 80);
+    if (!id) return false;
+    const image = (typeof row.image === 'string' && /^data:image\/(png|jpeg|jpg|webp);base64,/.test(row.image)) ? row.image : null;
+    await sql`
+      insert into ai_training (print_id, image, sig, label, fields, decision, meta, updated_at)
+      values (
+        ${id}, ${image}, ${row.sig ? String(row.sig).slice(0, 80) : null},
+        ${row.label ? String(row.label).slice(0, 40) : null},
+        ${jsonOrNull(row.fields)}::jsonb, ${jsonOrNull(row.decision)}::jsonb, ${jsonOrNull(row.meta)}::jsonb, now()
+      )
+      on conflict (print_id) do update set
+        image = coalesce(excluded.image, ai_training.image),
+        sig = coalesce(excluded.sig, ai_training.sig),
+        label = coalesce(excluded.label, ai_training.label),
+        fields = coalesce(excluded.fields, ai_training.fields),
+        decision = coalesce(excluded.decision, ai_training.decision),
+        meta = coalesce(excluded.meta, ai_training.meta),
+        updated_at = now()`;
+    return true;
+  } catch (e) { return false; }
+}
+
+function labelForPrint(p) {
+  if (!p) return 'pendente';
+  if (p.status === 'approved') return p.correctedAt ? 'corrigida' : 'aprovada';
+  if (p.status === 'rejected') return 'recusada';
+  if (p.status === 'processing') return 'processando';
+  return 'pendente';
+}
+
+function metaForPrint(p) {
+  if (!p) return {};
+  const a = p.analysis || {};
+  const f = a.fields || {};
+  return {
+    label: labelForPrint(p),
+    status: p.status || null,
+    owner: p.owner || null,
+    at: p.at || null,
+    approvedAt: p.approvedAt || null,
+    reviewedAt: p.reviewedAt || null,
+    correctedAt: p.correctedAt || null,
+    correctedBy: p.correctedBy || null,
+    rejectNote: p.rejectNote || null,
+    statusNote: p.statusNote || null,
+    review: p.review || null,
+    awards: p.awards || [],
+    fgAmount: p.fgAmount || 0,
+    signature: a.signature || null,
+    imageSig: p.imageSig || null,
+    fields: f,
+    players: a.players || [],
+    aiVerdict: p.aiVerdict || null,
+    labelSource: p.review ? (p.review.by || 'ADM') : (p.correctedBy || null)
+  };
+}
+
+/* Sincroniza o arquivo de treino com o estado atual: copia fotos que ainda
+   estão em print_images, atualiza leitura/decisão e grava o rótulo final
+   (aprovada / recusada / corrigida / pendente). Deve rodar ANTES da limpeza
+   das fotos públicas com mais de 48h. */
+async function syncTrainingFromSite(sql, siteData, opts) {
+  opts = opts || {};
+  try {
+    await ensureTrainingTable(sql);
+    const list = Array.isArray(siteData && siteData.matchPrints) ? siteData.matchPrints : [];
+    const maxImages = Math.max(1, Math.min(500, Number(opts.maxImages) || 200));
+    let imgMap = {};
+    try {
+      const rows = await sql`select id, image from print_images order by updated_at desc limit ${maxImages}`;
+      rows.forEach(function (r) {
+        if (r && r.id && r.image) imgMap[String(r.id).slice(0, 60)] = r.image;
+      });
+    } catch (eImg) { /* tabela pode não existir ainda */ }
+    let existingMap = {};
+    try {
+      const rows = await sql`select print_id, label from ai_training limit 2000`;
+      rows.forEach(function (r) { if (r && r.print_id) existingMap[String(r.print_id)] = r.label || ''; });
+    } catch (eEx) { /* segue */ }
+
+    let inserted = 0, updated = 0;
+    const seen = {};
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if (!p || !p.id) continue;
+      const id = String(p.id).slice(0, 60);
+      if (seen[id]) continue;
+      seen[id] = true;
+      const image = imgMap[id] || null;
+      const hasExisting = Object.prototype.hasOwnProperty.call(existingMap, id);
+      if (!image && !hasExisting) continue; // sem foto e sem registro prévio: nada a guardar
+      const a = p.analysis || {};
+      const fields = { fields: a.fields || {}, players: a.players || [], signature: a.signature || null, source: a.source || null };
+      const decision = p.aiVerdict || null;
+      const label = labelForPrint(p);
+      await saveTrainingSample(sql, {
+        printId: id, image: image, sig: p.serverSig || a.signature || null,
+        label: label, fields: fields, decision: decision,
+        meta: metaForPrint(p)
+      });
+      if (hasExisting) updated++; else inserted++;
+    }
+    return { ok: true, total: Object.keys(seen).length, inserted: inserted, updated: updated };
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e) };
+  }
+}
+
+async function trainingStats(sql) {
+  try {
+    await ensureTrainingTable(sql);
+    const totalRow = (await sql`select count(*)::int as total, count(image)::int as with_image from ai_training`)[0] || {};
+    const labelRows = await sql`select coalesce(label, 'sem_rotulo') as label, count(*)::int as n from ai_training group by coalesce(label, 'sem_rotulo')`;
+    const labels = {};
+    labelRows.forEach(function (r) { if (r && r.label) labels[r.label] = Number(r.n) || 0; });
+    const decisionRows = await sql`select coalesce(decision->>'decision', 'sem_decisao') as d, count(*)::int as n from ai_training group by coalesce(decision->>'decision', 'sem_decisao')`;
+    const decisions = {};
+    decisionRows.forEach(function (r) { if (r && r.d) decisions[r.d] = Number(r.n) || 0; });
+    return {
+      ok: true, engine: AI_ENGINE,
+      total: Number(totalRow.total) || 0,
+      withImage: Number(totalRow.with_image) || 0,
+      labels: labels, decisions: decisions
+    };
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e), total: 0, withImage: 0, labels: {}, decisions: {} };
+  }
+}
+
+module.exports = {
+  AI_ENGINE,
+  decidePrint,
+  ensureTrainingTable,
+  saveTrainingSample,
+  syncTrainingFromSite,
+  trainingStats,
+  labelForPrint
+};

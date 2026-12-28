@@ -3171,9 +3171,9 @@
         });
       };
       if (apiEnabled()) {
-        window.FANATIC_API.analyzePrint(apiImage, clanMemberNicks()).then(function (r) {
+        window.FANATIC_API.analyzePrint(apiImage, clanMemberNicks(), id).then(function (r) {
           if (r && r.duplicate) finishServer({ duplicate: true });
-          else if (r && r.fields) finishServer({ fields: r.fields, source: 'ia', sig: r.sig });
+          else if (r && r.fields) finishServer({ fields: r.fields, source: r.source || 'ia', sig: r.sig, decision: r.decision || null, ai: r.ai || null });
           else tryLocal('Resposta vazia da IA');
         }).catch(tryLocal);
       } else {
@@ -3390,6 +3390,21 @@
         ? 'Leitura local (OCR): confira o print antes de aprovar'
         : 'Leitura automática indisponível • confira o print antes de aprovar'];
     }
+    // Decisão do motor próprio IA FANATIC (vem do servidor junto com a leitura).
+    var aiDecision = srv && srv.decision && typeof srv.decision === 'object' ? srv.decision : null;
+    if (aiDecision) {
+      var aiDecisionKind = aiDecision.decision === 'approve' || aiDecision.decision === 'reject' ? aiDecision.decision : 'review';
+      rec.aiVerdict = {
+        engine: aiDecision.engine || 'fanatic-ai-1',
+        decision: aiDecisionKind,
+        verdict: aiDecision.verdict || (aiDecisionKind === 'approve' ? 'aprovada' : (aiDecisionKind === 'reject' ? 'recusada' : 'revisar')),
+        confidence: Number(aiDecision.confidence) || 0,
+        reasons: Array.isArray(aiDecision.reasons) ? aiDecision.reasons.slice(0, 4) : [],
+        at: Date.now()
+      };
+    } else {
+      delete rec.aiVerdict;
+    }
     rec.analysis = analysis;
     rec.progress = 100;
     rec.seed = rec.seed;
@@ -3403,41 +3418,66 @@
       return m.analysis && m.analysis.signature && m.analysis.signature === analysis.signature;
     })[0];
 
+    function autoApprovePrint(note) {
+      applyPrintAwards(rec);
+      if (!(rec.awards || []).length) {
+        rec.status = 'pending';
+        rec.statusNote = 'Nenhum jogador FANATIC reconhecido • aguarda o ADM';
+        return false;
+      }
+      rec.status = 'approved';
+      rec.statusNote = note;
+      rec.autoPending = true;
+      // O envio novo substitui cópias pendentes antigas do mesmo envio/dono.
+      S.matchPrints = (S.matchPrints || []).filter(function (m) {
+        if (m.id === rec.id || m.status !== 'pending') return true;
+        if ((m.owner || '') !== (rec.owner || '')) return true;
+        var sameImg = !!(rec.imageSig && m.imageSig && m.imageSig === rec.imageSig);
+        var sameSig = !!(analysis.signature && m.analysis && m.analysis.signature === analysis.signature);
+        return !(sameImg || sameSig);
+      });
+      S.learning = S.learning || { nickAliases: {} };
+      (analysis.players || []).forEach(function (p) {
+        if (p.readNick && p.matchedNick && p.readNick !== p.matchedNick) S.learning.nickAliases[p.readNick] = p.matchedNick;
+      });
+      autoCreditOwnPrints();
+      return true;
+    }
+
+    var aiKind = rec.aiVerdict && rec.aiVerdict.decision;
+    var aiReasons = (rec.aiVerdict && rec.aiVerdict.reasons) || [];
     if (dup) {
       rec.status = 'rejected';
       rec.reviewedAt = Date.now();
       rec.rejectNote = 'Partida duplicada: já registrada no print ' + String(dup.id).toUpperCase() + '.';
       rec.statusNote = 'Recusada • duplicidade comprovada';
+    } else if (aiKind === 'reject') {
+      rec.status = 'rejected';
+      rec.reviewedAt = Date.now();
+      rec.rejectNote = 'IA FANATIC: ' + (aiReasons[0] || 'print inválido para pontuar.');
+      rec.statusNote = 'Recusada pela IA FANATIC';
+    } else if (aiKind === 'review') {
+      rec.status = 'pending';
+      rec.statusNote = 'IA FANATIC em dúvida: ' + (aiReasons[0] || 'confira o print');
+    } else if (aiKind === 'approve') {
+      // Segurança extra: se ainda restar alguma pendência de leitura (ex.: nick
+      // incerto), o print vai para conferência em vez de aprovar sozinho.
+      if (analysis.issues.length) {
+        rec.status = 'pending';
+        rec.statusNote = analysis.issues[0];
+      } else {
+        autoApprovePrint('Aprovada pela IA FANATIC');
+      }
     } else if (analysis.issues.length || analysis.confidence < 60) {
       rec.status = 'pending';
       rec.statusNote = analysis.issues[0] || 'Leitura inconclusiva • conferência do ADM';
     } else {
-      applyPrintAwards(rec);
-      if (!(rec.awards || []).length) {
-        rec.status = 'pending';
-        rec.statusNote = 'Nenhum jogador FANATIC reconhecido • aguarda o ADM';
-      } else {
-        rec.status = 'approved';
-        rec.statusNote = 'Aprovada automaticamente';
-        rec.autoPending = true;
-        // O envio novo substitui cópias pendentes antigas do mesmo envio/dono.
-        S.matchPrints = (S.matchPrints || []).filter(function (m) {
-          if (m.id === rec.id || m.status !== 'pending') return true;
-          if ((m.owner || '') !== (rec.owner || '')) return true;
-          var sameImg = !!(rec.imageSig && m.imageSig && m.imageSig === rec.imageSig);
-          var sameSig = !!(analysis.signature && m.analysis && m.analysis.signature === analysis.signature);
-          return !(sameImg || sameSig);
-        });
-        S.learning = S.learning || { nickAliases: {} };
-        (analysis.players || []).forEach(function (p) {
-          if (p.readNick && p.matchedNick && p.readNick !== p.matchedNick) S.learning.nickAliases[p.readNick] = p.matchedNick;
-        });
-        autoCreditOwnPrints();
-      }
+      autoApprovePrint('Aprovada automaticamente');
     }
     var ownerLog = rec.owner || SELF_NICK;
     if (rec.status === 'approved') {
-      adminLog('Partida ' + String(rec.id).toUpperCase() + ' enviada por ' + ownerLog + ' aprovada' + (rec.autoPending ? ' automaticamente' : ' pelo ADM') + '. Pontos: ' + (printAwardsLogText(rec) || 'sem jogadores') + (rec.fgAmount > 0 ? ' • FG liberado: ' + fmt(rec.fgAmount) : '') + '.', 'GOLD', 'gold');
+      var byAI = String(rec.statusNote || '').indexOf('IA FANATIC') !== -1;
+      adminLog('Partida ' + String(rec.id).toUpperCase() + ' enviada por ' + ownerLog + ' aprovada' + (byAI ? ' pela IA FANATIC' : (rec.autoPending ? ' automaticamente' : ' pelo ADM')) + '. Pontos: ' + (printAwardsLogText(rec) || 'sem jogadores') + (rec.fgAmount > 0 ? ' • FG liberado: ' + fmt(rec.fgAmount) : '') + '.', 'GOLD', 'gold');
     } else if (rec.status === 'rejected') {
       adminLog('Partida ' + String(rec.id).toUpperCase() + ' enviada por ' + ownerLog + ' recusada: ' + (rec.rejectNote || 'não aceita') + '.', 'WARN', 'gold');
     } else {
@@ -3447,9 +3487,10 @@
     applyAdminData();
     refresh();
     if (rec.status === 'approved') {
-      toast('Partida aprovada automaticamente!', analysis.players.filter(function (p) { return p.matchedNick; }).length + ' jogador(es) pontuaram' + (rec.fgAmount > 0 ? ' • +' + fmt(rec.fgAmount) + ' FG liberados para resgate' : '') + '.', 'gold');
+      var aiApprovedTitle = String(rec.statusNote || '').indexOf('IA FANATIC') !== -1 ? 'Partida aprovada pela IA FANATIC!' : 'Partida aprovada automaticamente!';
+      toast(aiApprovedTitle, analysis.players.filter(function (p) { return p.matchedNick; }).length + ' jogador(es) pontuaram' + (rec.fgAmount > 0 ? ' • +' + fmt(rec.fgAmount) + ' FG liberados para resgate' : '') + '.', 'gold');
     } else if (rec.status === 'rejected') {
-      toast('Print recusado', rec.rejectNote, 'muted');
+      toast(String(rec.statusNote || '').indexOf('IA FANATIC') !== -1 ? 'Print recusado pela IA FANATIC' : 'Print recusado', rec.rejectNote, 'muted');
     } else {
       toast('Print enviado para conferência', 'O ADM vai revisar os dados inconclusivos. A imagem foi preservada.', 'muted');
     }
@@ -4372,7 +4413,7 @@
         toast('Sem imagem salva', 'Este print não tem imagem no servidor. Peça para o membro reenviar.', 'gold');
         return;
       }
-      window.FANATIC_API.analyzePrint(image, clanMemberNicks()).then(function (r) {
+      window.FANATIC_API.analyzePrint(image, clanMemberNicks(), id).then(function (r) {
         if (r && r.duplicate) {
           toast('Imagem duplicada', 'Esta imagem já foi analisada/enviada antes. Confira a duplicidade antes de aprovar.', 'gold');
           return;
@@ -4383,7 +4424,9 @@
         var analysis = buildServerAnalysis(r.fields);
         cur.analysis = analysis;
         if (r.sig) cur.serverSig = r.sig;
-        cur.statusNote = 'Reanálise concluída • confira antes de aprovar';
+        if (r.ai) cur.aiVerdict = Object.assign({ at: Date.now() }, r.ai);
+        var aiReasons = (r.ai && Array.isArray(r.ai.reasons) && r.ai.reasons.length) ? (' • IA FANATIC: ' + r.ai.reasons[0]) : '';
+        cur.statusNote = 'Reanálise concluída • confira antes de aprovar' + aiReasons;
         cur.stage = 'Em conferência';
         save();
         applyAdminData();
@@ -9617,7 +9660,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '3.6', date: '28/12/2026 01:18' };
+  var SITE_BUILD = { version: '3.7', date: '28/12/2026 01:37' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {
