@@ -513,9 +513,9 @@
     }
     if (hl.bestMap) {
       var wr = Math.round((hl.bestMap.wins / hl.bestMap.matches) * 100);
-      tiles += tile('map', 'target', 'Melhor aproveitamento', hl.bestMap.map, wr + '% de vitórias em ' + hl.bestMap.matches + ' partida' + (hl.bestMap.matches === 1 ? '' : 's'), 'data-action="open-map" data-map="' + esc(hl.bestMap.map) + '"', 'purple', 'Ver mapa');
+      tiles += tile('map', 'target', 'Aproveitamento', hl.bestMap.map, wr + '% de vitórias em ' + hl.bestMap.matches + ' partida' + (hl.bestMap.matches === 1 ? '' : 's'), 'data-action="open-map" data-map="' + esc(hl.bestMap.map) + '"', 'purple', 'Ver mapa');
     } else {
-      tiles += tile('map', 'target', 'Melhor aproveitamento', '—', 'Sem partidas nos últimos 7 dias', '', 'purple');
+      tiles += tile('map', 'target', 'Aproveitamento', '—', 'Sem partidas nos últimos 7 dias', '', 'purple');
     }
     return '<article class="card highlights-card anim-in" style="--i:2">' +
       cardHead('Destaques da Semana', 'trending-up', { right: U.badge('Últimos 7 dias', 'muted') }) +
