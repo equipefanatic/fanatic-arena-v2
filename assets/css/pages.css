@@ -2009,21 +2009,21 @@ button.hl-tile:hover { border-color: var(--hl-accent); background: var(--hl-acce
 .hl-tile__kicker { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-family: var(--f-alt); font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--hl-accent); line-height: 1.2; }
 .hl-tile__kicker .ico { width: 12px; height: 12px; }
 .hl-tile__media { position: relative; width: 100%; display: flex; align-items: center; justify-content: center; flex: none; }
-.hl-tile__media--person { height: 80px; }
+.hl-tile__media--person { height: auto; padding: 4px 0; }
 .hl-tile__photo {
-  width: 74px; height: 74px; border-radius: 50%; object-fit: cover; display: block;
+  width: 86%; max-width: 128px; aspect-ratio: 1 / 1; height: auto; border-radius: 50%; object-fit: cover; display: block;
   border: 2px solid var(--hl-accent);
-  box-shadow: 0 0 0 4px rgba(0, 0, 0, .35), 0 0 18px var(--hl-accent-soft);
+  box-shadow: 0 0 0 4px rgba(0, 0, 0, .35), 0 0 20px var(--hl-accent-soft);
   background: #0b0b0b;
 }
 .hl-tile__media--crest .hl-tile__crest {
-  width: 64px; height: 64px; object-fit: contain; display: block; padding: 8px;
+  width: 76%; max-width: 112px; aspect-ratio: 1 / 1; height: auto; object-fit: contain; display: block; padding: 12px;
   border-radius: 50%; border: 2px solid var(--hl-accent-border);
   background: radial-gradient(circle at 50% 45%, var(--hl-accent-soft) 0%, rgba(0, 0, 0, .35) 72%);
-  box-shadow: 0 0 16px var(--hl-accent-soft);
+  box-shadow: 0 0 18px var(--hl-accent-soft);
   filter: drop-shadow(0 0 8px var(--hl-accent-soft));
 }
-.hl-tile__media--map { height: 80px; border-radius: 10px; overflow: hidden; background: #0a0a0a; border: 1px solid var(--hl-accent-border); box-shadow: 0 0 14px var(--hl-accent-soft); }
+.hl-tile__media--map { width: 100%; aspect-ratio: 4 / 3; max-height: 160px; border-radius: 10px; overflow: hidden; background: #0a0a0a; border: 1px solid var(--hl-accent-border); box-shadow: 0 0 14px var(--hl-accent-soft); }
 .hl-tile__map { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s var(--ease); }
 button.hl-tile:hover .hl-tile__map { transform: scale(1.06); }
 .hl-tile__media--mapfallback { background: linear-gradient(135deg, hsl(var(--h, 140), 45%, 26%), #0b0b0b 80%); color: #fff; font-family: var(--f-display); font-size: 22px; font-weight: 800; letter-spacing: .06em; }
