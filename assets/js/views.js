@@ -418,15 +418,22 @@
       var win = f.result === 'win';
       var mo = maps[f.map] || (maps[f.map] = { map: f.map, matches: 0, wins: 0 });
       mo.matches++; if (win) mo.wins++;
+      var seenNick = {};
       (m.awards || []).forEach(function (a) {
         if (!a || !a.nick) return;
-        var o = by[a.nick] || (by[a.nick] = { nick: a.nick, points: 0, wins: 0, fg: 0 });
+        var o = by[a.nick] || (by[a.nick] = { nick: a.nick, points: 0, wins: 0, fg: 0, matches: 0 });
         o.points += Number(a.pts) || 0; if (win) o.wins++; o.fg += Number(a.fg) || 0;
+        if (!seenNick[a.nick]) { seenNick[a.nick] = true; o.matches++; }
       });
     });
     var players = Object.keys(by).map(function (k) { return by[k]; });
     var topPlayer = players.slice().sort(function (a, b) { return (b.points - a.points) || (b.wins - a.wins); })[0] || null;
     var topWins = players.slice().filter(function (x) { return x.wins > 0; }).sort(function (a, b) { return (b.wins - a.wins) || (b.points - a.points); })[0] || null;
+    // Quem mais jogou partidas na semana (tenta ser diferente do jogador da semana).
+    var matchList = players.slice().filter(function (x) { return x.matches > 0; })
+      .sort(function (a, b) { return (b.matches - a.matches) || (b.points - a.points) || (b.wins - a.wins); });
+    var topMatches = matchList[0] || null;
+    if (topPlayer && topMatches && topMatches.nick === topPlayer.nick && matchList.length > 1) topMatches = matchList[1];
     var mapList = Object.keys(maps).map(function (k) { return maps[k]; });
     var topMap = mapList.slice().sort(function (a, b) { return (b.matches - a.matches) || (b.wins - a.wins); })[0] || null;
     var bestMap = mapList.slice().filter(function (x) { return x.matches > 0; }).sort(function (a, b) { return ((b.wins / b.matches) - (a.wins / a.matches)) || (b.wins - a.wins) || (b.matches - a.matches); })[0] || null;
@@ -436,7 +443,7 @@
       .filter(function (x) { return x.from != null && x.to != null && x.from > x.to; })
       .map(function (x) { return { nick: x.nick, delta: x.from - x.to, to: x.to }; })
       .sort(function (a, b) { return b.delta - a.delta; })[0] || null;
-    return { count: count, topPlayer: topPlayer, topWins: topWins, topRise: topRise, topMap: topMap, bestMap: bestMap };
+    return { count: count, topPlayer: topPlayer, topWins: topWins, topMatches: topMatches, topRise: topRise, topMap: topMap, bestMap: bestMap };
   }
 
   function highlightsCard(S) {
@@ -482,7 +489,7 @@
     }
     function tile(kind, iconName, label, value, sub, attrs, tone, cta) {
       var tl = tone || 'neon';
-      var badgeIcon = kind === 'map' ? iconName : (tl === 'gold' ? 'crown' : 'flame');
+      var badgeIcon = kind === 'map' ? iconName : (tl === 'gold' ? 'crown' : (iconName === 'swords' ? 'swords' : 'flame'));
       var inner = '<span class="hl-tile__aura" aria-hidden="true"></span>' +
         '<span class="hl-tile__kicker">' + icon(iconName) + '<span>' + esc(label) + '</span></span>' +
         (kind === 'map' ? mediaMap(value, badgeIcon) : mediaPerson(value, badgeIcon)) +
@@ -499,12 +506,10 @@
     } else {
       tiles += tile('person', 'crown', 'Jogador da semana', '—', 'Sem partidas nos últimos 7 dias', '', 'gold');
     }
-    if (hl.topRise) {
-      tiles += tile('person', 'trending-up', 'Maior subida', hl.topRise.nick, '#' + hl.topRise.to + ' • +' + hl.topRise.delta + ' posição' + (hl.topRise.delta === 1 ? '' : 'ões'), 'data-action="open-member" data-nick="' + esc(hl.topRise.nick) + '"', 'neon', 'Ver perfil');
-    } else if (hl.topWins) {
-      tiles += tile('person', 'trending-up', 'Mais vitórias', hl.topWins.nick, hl.topWins.wins + ' vitória' + (hl.topWins.wins === 1 ? '' : 's') + ' nesta semana', 'data-action="open-member" data-nick="' + esc(hl.topWins.nick) + '"', 'neon', 'Ver perfil');
+    if (hl.topMatches) {
+      tiles += tile('person', 'swords', 'Mais partidas', hl.topMatches.nick, hl.topMatches.matches + ' partida' + (hl.topMatches.matches === 1 ? '' : 's') + ' na semana • ' + hl.topMatches.wins + ' vitória' + (hl.topMatches.wins === 1 ? '' : 's'), 'data-action="open-member" data-nick="' + esc(hl.topMatches.nick) + '"', 'neon', 'Ver perfil');
     } else {
-      tiles += tile('person', 'trending-up', 'Maior subida', '—', 'Aguardando mudanças no ranking', '', 'neon');
+      tiles += tile('person', 'swords', 'Mais partidas', '—', 'Sem partidas nos últimos 7 dias', '', 'neon');
     }
     if (hl.topMap) {
       tiles += tile('map', 'map-pin', 'Mapa mais jogado', hl.topMap.map, hl.topMap.matches + ' partida' + (hl.topMap.matches === 1 ? '' : 's') + ' • ' + hl.topMap.wins + ' vitória' + (hl.topMap.wins === 1 ? '' : 's'), 'data-action="open-map" data-map="' + esc(hl.topMap.map) + '"', 'blue', 'Ver mapa');
