@@ -441,39 +441,58 @@
 
   function highlightsCard(S) {
     var hl = weeklyHighlights(S);
-    function tile(iconName, label, value, sub, attrs, tone) {
+    // Mídia dos cards de pessoa: foto do perfil; sem foto => brasão do clã no centro.
+    function mediaPerson(nick) {
+      var photo = memberPhoto(nick) || '';
+      if (photo) {
+        return '<span class="hl-tile__media hl-tile__media--person">' +
+          '<img class="hl-tile__photo" src="' + esc(photo) + '" alt="Foto de ' + esc(nick) + '" width="74" height="74" loading="lazy" decoding="async"></span>';
+      }
+      return '<span class="hl-tile__media hl-tile__media--person hl-tile__media--crest">' +
+        '<img class="hl-tile__crest" src="assets/img/logo-fanatic.png" alt="Brasão FANATIC" width="64" height="64" loading="lazy" decoding="async"></span>';
+    }
+    // Mídia dos cards de mapa: imagem oficial do mapa (ou fallback com iniciais).
+    function mediaMap(mapName) {
+      var art = mapArt(mapName);
+      if (art) {
+        return '<span class="hl-tile__media hl-tile__media--map">' +
+          '<img class="hl-tile__map" src="' + esc(art) + '" alt="Mapa ' + esc(mapName) + '" loading="lazy" decoding="async"></span>';
+      }
+      return '<span class="hl-tile__media hl-tile__media--map hl-tile__media--mapfallback" style="--h:' + mapHue(mapName) + '"><span>' + esc(String(mapName || '?').trim().slice(0, 2).toUpperCase()) + '</span></span>';
+    }
+    function tile(kind, iconName, label, value, sub, attrs, tone) {
       var tl = tone || 'neon';
-      var inner = '<span class="hl-tile__icon">' + icon(iconName) + '</span>' +
-        '<span class="hl-tile__body"><span class="hl-tile__label">' + esc(label) + '</span><strong class="hl-tile__value">' + esc(value) + '</strong>' + (sub ? '<span class="hl-tile__sub">' + esc(sub) + '</span>' : '') + '</span>';
-      var cls = 'hl-tile hl-tile--' + tl;
+      var inner = '<span class="hl-tile__kicker">' + icon(iconName) + '<span>' + esc(label) + '</span></span>' +
+        (kind === 'map' ? mediaMap(value) : mediaPerson(value)) +
+        '<span class="hl-tile__body"><strong class="hl-tile__value">' + esc(value) + '</strong>' + (sub ? '<span class="hl-tile__sub">' + esc(sub) + '</span>' : '') + '</span>';
+      var cls = 'hl-tile hl-tile--' + tl + ' hl-tile--' + (kind === 'map' ? 'map' : 'person');
       return attrs
         ? '<button class="' + cls + '" type="button" ' + attrs + '>' + inner + '</button>'
         : '<div class="' + cls + '">' + inner + '</div>';
     }
     var tiles = '';
     if (hl.topPlayer) {
-      var m = memberInfo(hl.topPlayer.nick);
-      tiles += tile('crown', 'Jogador da semana', hl.topPlayer.nick, U.fmt(hl.topPlayer.points) + ' pts • ' + hl.topPlayer.wins + ' vitória' + (hl.topPlayer.wins === 1 ? '' : 's'), 'data-action="open-member" data-nick="' + esc(hl.topPlayer.nick) + '"', 'gold');
+      tiles += tile('person', 'crown', 'Jogador da semana', hl.topPlayer.nick, U.fmt(hl.topPlayer.points) + ' pts • ' + hl.topPlayer.wins + ' vitória' + (hl.topPlayer.wins === 1 ? '' : 's'), 'data-action="open-member" data-nick="' + esc(hl.topPlayer.nick) + '"', 'gold');
     } else {
-      tiles += tile('crown', 'Jogador da semana', '—', 'Sem partidas nos últimos 7 dias', '', 'gold');
+      tiles += tile('person', 'crown', 'Jogador da semana', '—', 'Sem partidas nos últimos 7 dias', '', 'gold');
     }
     if (hl.topRise) {
-      tiles += tile('trending-up', 'Maior subida', hl.topRise.nick, '#' + hl.topRise.to + ' • +' + hl.topRise.delta + ' posição' + (hl.topRise.delta === 1 ? '' : 'ões'), 'data-action="open-member" data-nick="' + esc(hl.topRise.nick) + '"', 'neon');
+      tiles += tile('person', 'trending-up', 'Maior subida', hl.topRise.nick, '#' + hl.topRise.to + ' • +' + hl.topRise.delta + ' posição' + (hl.topRise.delta === 1 ? '' : 'ões'), 'data-action="open-member" data-nick="' + esc(hl.topRise.nick) + '"', 'neon');
     } else if (hl.topWins) {
-      tiles += tile('trending-up', 'Mais vitórias', hl.topWins.nick, hl.topWins.wins + ' vitória' + (hl.topWins.wins === 1 ? '' : 's') + ' nesta semana', 'data-action="open-member" data-nick="' + esc(hl.topWins.nick) + '"', 'neon');
+      tiles += tile('person', 'trending-up', 'Mais vitórias', hl.topWins.nick, hl.topWins.wins + ' vitória' + (hl.topWins.wins === 1 ? '' : 's') + ' nesta semana', 'data-action="open-member" data-nick="' + esc(hl.topWins.nick) + '"', 'neon');
     } else {
-      tiles += tile('trending-up', 'Maior subida', '—', 'Aguardando mudanças no ranking', '', 'neon');
+      tiles += tile('person', 'trending-up', 'Maior subida', '—', 'Aguardando mudanças no ranking', '', 'neon');
     }
     if (hl.topMap) {
-      tiles += tile('map-pin', 'Mapa mais jogado', hl.topMap.map, hl.topMap.matches + ' partida' + (hl.topMap.matches === 1 ? '' : 's') + ' • ' + hl.topMap.wins + ' vitória' + (hl.topMap.wins === 1 ? '' : 's'), 'data-action="open-map" data-map="' + esc(hl.topMap.map) + '"', 'blue');
+      tiles += tile('map', 'map-pin', 'Mapa mais jogado', hl.topMap.map, hl.topMap.matches + ' partida' + (hl.topMap.matches === 1 ? '' : 's') + ' • ' + hl.topMap.wins + ' vitória' + (hl.topMap.wins === 1 ? '' : 's'), 'data-action="open-map" data-map="' + esc(hl.topMap.map) + '"', 'blue');
     } else {
-      tiles += tile('map-pin', 'Mapa mais jogado', '—', 'Sem partidas nos últimos 7 dias', '', 'blue');
+      tiles += tile('map', 'map-pin', 'Mapa mais jogado', '—', 'Sem partidas nos últimos 7 dias', '', 'blue');
     }
     if (hl.bestMap) {
       var wr = Math.round((hl.bestMap.wins / hl.bestMap.matches) * 100);
-      tiles += tile('target', 'Melhor aproveitamento', hl.bestMap.map, wr + '% de vitórias em ' + hl.bestMap.matches + ' partida' + (hl.bestMap.matches === 1 ? '' : 's'), 'data-action="open-map" data-map="' + esc(hl.bestMap.map) + '"', 'purple');
+      tiles += tile('map', 'target', 'Melhor aproveitamento', hl.bestMap.map, wr + '% de vitórias em ' + hl.bestMap.matches + ' partida' + (hl.bestMap.matches === 1 ? '' : 's'), 'data-action="open-map" data-map="' + esc(hl.bestMap.map) + '"', 'purple');
     } else {
-      tiles += tile('target', 'Melhor aproveitamento', '—', 'Sem partidas nos últimos 7 dias', '', 'purple');
+      tiles += tile('map', 'target', 'Melhor aproveitamento', '—', 'Sem partidas nos últimos 7 dias', '', 'purple');
     }
     return '<article class="card highlights-card anim-in" style="--i:2">' +
       cardHead('Destaques da Semana', 'trending-up', { right: U.badge('Últimos 7 dias', 'muted') }) +
