@@ -56,13 +56,25 @@ async function maybeCleanupPrintImages() {
     });
 
     const imgRows = await sql`select id from print_images`;
+    const imgIds = {};
     imgRows.forEach(function (r) {
       if (!r || !r.id) return;
       const id = String(r.id).slice(0, 60);
+      imgIds[id] = true;
       if (!liveIds[id] && staleIds.indexOf(id) === -1) staleIds.push(id);
     });
 
     let changed = false;
+    // Print marcado com foto mas sem imagem no banco (ex.: 404): corrige a flag.
+    list.forEach(function (p) {
+      if (!p || !p.id) return;
+      const id = String(p.id).slice(0, 60);
+      if (p.hasThumb && !imgIds[id]) {
+        p.hasThumb = false;
+        if (p.thumb !== undefined) delete p.thumb;
+        changed = true;
+      }
+    });
     if (staleIds.length) {
       await sql`delete from print_images where id in (select jsonb_array_elements_text(${JSON.stringify(staleIds)}::jsonb))`;
       const staleSet = {};

@@ -5091,8 +5091,10 @@
   /* Thumbs dos prints: gravados no servidor (tabela print_images) e
      carregados sob demanda para exibir miniaturas/imagens. */
   var printThumbCache = {};
+  var printThumbMissing = {};
   function loadPrintThumb(id) {
     if (printThumbCache[id]) return Promise.resolve(printThumbCache[id]);
+    if (printThumbMissing[id]) return Promise.resolve(null);
     var p = (S.matchPrints || []).filter(function (x) { return x && x.id === id; })[0];
     if (p && typeof p.thumb === 'string') {
       printThumbCache[id] = p.thumb;
@@ -5100,7 +5102,15 @@
     }
     if (p && p.hasThumb) {
       return fetch('/api/site?printImage=' + encodeURIComponent(id), { credentials: 'same-origin', cache: 'no-store' })
-        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (r) {
+          if (r.status === 404) {
+            // A imagem não existe mais no servidor (ex.: limpeza/exclusão): para de tentar.
+            printThumbMissing[id] = true;
+            if (p) { p.hasThumb = false; if (p.thumb !== undefined) delete p.thumb; }
+            return null;
+          }
+          return r.ok ? r.json() : null;
+        })
         .then(function (j) {
           if (j && j.ok && j.image) { printThumbCache[id] = j.image; return j.image; }
           return null;
@@ -9382,7 +9392,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '2.9', date: '28/12/2026 00:05' };
+  var SITE_BUILD = { version: '3.0', date: '28/12/2026 00:07' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {
