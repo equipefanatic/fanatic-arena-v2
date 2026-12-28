@@ -441,56 +441,79 @@
 
   function highlightsCard(S) {
     var hl = weeklyHighlights(S);
-    // Mídia dos cards de pessoa: foto do perfil; sem foto => brasão do clã no centro.
-    function mediaPerson(nick) {
+    // Mídia dos cards de pessoa: foto quadrada do perfil; sem foto => brasão do clã na moldura.
+    function mediaPerson(nick, badgeIcon) {
       var photo = memberPhoto(nick) || '';
+      var badge = '<span class="hl-tile__medal" aria-hidden="true">' + icon(badgeIcon) + '</span>';
       if (photo) {
         return '<span class="hl-tile__media hl-tile__media--person">' +
-          '<img class="hl-tile__photo" src="' + esc(photo) + '" alt="Foto de ' + esc(nick) + '" width="74" height="74" loading="lazy" decoding="async"></span>';
+          '<span class="hl-tile__frame">' +
+            '<img class="hl-tile__photo" src="' + esc(photo) + '" alt="Foto de ' + esc(nick) + '" width="128" height="128" loading="lazy" decoding="async">' +
+            badge +
+          '</span>' +
+        '</span>';
       }
       return '<span class="hl-tile__media hl-tile__media--person hl-tile__media--crest">' +
-        '<img class="hl-tile__crest" src="assets/img/logo-fanatic.png" alt="Brasão FANATIC" width="64" height="64" loading="lazy" decoding="async"></span>';
+        '<span class="hl-tile__frame hl-tile__frame--crest">' +
+          '<img class="hl-tile__crest" src="assets/img/logo-fanatic.png" alt="Brasão FANATIC" width="128" height="128" loading="lazy" decoding="async">' +
+          badge +
+        '</span>' +
+      '</span>';
     }
     // Mídia dos cards de mapa: imagem oficial do mapa (ou fallback com iniciais).
-    function mediaMap(mapName) {
+    function mediaMap(mapName, badgeIcon) {
       var art = mapArt(mapName);
+      var badge = '<span class="hl-tile__medal hl-tile__medal--map" aria-hidden="true">' + icon(badgeIcon) + '</span>';
       if (art) {
         return '<span class="hl-tile__media hl-tile__media--map">' +
-          '<img class="hl-tile__map" src="' + esc(art) + '" alt="Mapa ' + esc(mapName) + '" loading="lazy" decoding="async"></span>';
+          '<span class="hl-tile__mapwrap">' +
+            '<img class="hl-tile__map" src="' + esc(art) + '" alt="Mapa ' + esc(mapName) + '" loading="lazy" decoding="async">' +
+            '<span class="hl-tile__mapshade" aria-hidden="true"></span>' +
+            badge +
+          '</span>' +
+        '</span>';
       }
-      return '<span class="hl-tile__media hl-tile__media--map hl-tile__media--mapfallback" style="--h:' + mapHue(mapName) + '"><span>' + esc(String(mapName || '?').trim().slice(0, 2).toUpperCase()) + '</span></span>';
+      return '<span class="hl-tile__media hl-tile__media--map hl-tile__media--mapfallback">' +
+        '<span class="hl-tile__mapwrap" style="--h:' + mapHue(mapName) + '">' +
+          '<span class="hl-tile__mapinitials">' + esc(String(mapName || '?').trim().slice(0, 2).toUpperCase()) + '</span>' +
+          badge +
+        '</span>' +
+      '</span>';
     }
-    function tile(kind, iconName, label, value, sub, attrs, tone) {
+    function tile(kind, iconName, label, value, sub, attrs, tone, cta) {
       var tl = tone || 'neon';
-      var inner = '<span class="hl-tile__kicker">' + icon(iconName) + '<span>' + esc(label) + '</span></span>' +
-        (kind === 'map' ? mediaMap(value) : mediaPerson(value)) +
-        '<span class="hl-tile__body"><strong class="hl-tile__value">' + esc(value) + '</strong>' + (sub ? '<span class="hl-tile__sub">' + esc(sub) + '</span>' : '') + '</span>';
-      var cls = 'hl-tile hl-tile--' + tl + ' hl-tile--' + (kind === 'map' ? 'map' : 'person');
+      var badgeIcon = kind === 'map' ? iconName : (tl === 'gold' ? 'crown' : 'flame');
+      var inner = '<span class="hl-tile__aura" aria-hidden="true"></span>' +
+        '<span class="hl-tile__kicker">' + icon(iconName) + '<span>' + esc(label) + '</span></span>' +
+        (kind === 'map' ? mediaMap(value, badgeIcon) : mediaPerson(value, badgeIcon)) +
+        '<span class="hl-tile__body"><strong class="hl-tile__value">' + esc(value) + '</strong>' + (sub ? '<span class="hl-tile__sub">' + esc(sub) + '</span>' : '') + '</span>' +
+        (attrs ? '<span class="hl-tile__cta"><span>' + esc(cta || 'Ver detalhes') + '</span>' + icon('chevron-right') + '</span>' : '');
+      var cls = 'hl-tile hl-tile--' + tl + ' hl-tile--' + (kind === 'map' ? 'map' : 'person') + (attrs ? '' : ' hl-tile--empty');
       return attrs
         ? '<button class="' + cls + '" type="button" ' + attrs + '>' + inner + '</button>'
         : '<div class="' + cls + '">' + inner + '</div>';
     }
     var tiles = '';
     if (hl.topPlayer) {
-      tiles += tile('person', 'crown', 'Jogador da semana', hl.topPlayer.nick, U.fmt(hl.topPlayer.points) + ' pts • ' + hl.topPlayer.wins + ' vitória' + (hl.topPlayer.wins === 1 ? '' : 's'), 'data-action="open-member" data-nick="' + esc(hl.topPlayer.nick) + '"', 'gold');
+      tiles += tile('person', 'crown', 'Jogador da semana', hl.topPlayer.nick, U.fmt(hl.topPlayer.points) + ' pts • ' + hl.topPlayer.wins + ' vitória' + (hl.topPlayer.wins === 1 ? '' : 's'), 'data-action="open-member" data-nick="' + esc(hl.topPlayer.nick) + '"', 'gold', 'Ver perfil');
     } else {
       tiles += tile('person', 'crown', 'Jogador da semana', '—', 'Sem partidas nos últimos 7 dias', '', 'gold');
     }
     if (hl.topRise) {
-      tiles += tile('person', 'trending-up', 'Maior subida', hl.topRise.nick, '#' + hl.topRise.to + ' • +' + hl.topRise.delta + ' posição' + (hl.topRise.delta === 1 ? '' : 'ões'), 'data-action="open-member" data-nick="' + esc(hl.topRise.nick) + '"', 'neon');
+      tiles += tile('person', 'trending-up', 'Maior subida', hl.topRise.nick, '#' + hl.topRise.to + ' • +' + hl.topRise.delta + ' posição' + (hl.topRise.delta === 1 ? '' : 'ões'), 'data-action="open-member" data-nick="' + esc(hl.topRise.nick) + '"', 'neon', 'Ver perfil');
     } else if (hl.topWins) {
-      tiles += tile('person', 'trending-up', 'Mais vitórias', hl.topWins.nick, hl.topWins.wins + ' vitória' + (hl.topWins.wins === 1 ? '' : 's') + ' nesta semana', 'data-action="open-member" data-nick="' + esc(hl.topWins.nick) + '"', 'neon');
+      tiles += tile('person', 'trending-up', 'Mais vitórias', hl.topWins.nick, hl.topWins.wins + ' vitória' + (hl.topWins.wins === 1 ? '' : 's') + ' nesta semana', 'data-action="open-member" data-nick="' + esc(hl.topWins.nick) + '"', 'neon', 'Ver perfil');
     } else {
       tiles += tile('person', 'trending-up', 'Maior subida', '—', 'Aguardando mudanças no ranking', '', 'neon');
     }
     if (hl.topMap) {
-      tiles += tile('map', 'map-pin', 'Mapa mais jogado', hl.topMap.map, hl.topMap.matches + ' partida' + (hl.topMap.matches === 1 ? '' : 's') + ' • ' + hl.topMap.wins + ' vitória' + (hl.topMap.wins === 1 ? '' : 's'), 'data-action="open-map" data-map="' + esc(hl.topMap.map) + '"', 'blue');
+      tiles += tile('map', 'map-pin', 'Mapa mais jogado', hl.topMap.map, hl.topMap.matches + ' partida' + (hl.topMap.matches === 1 ? '' : 's') + ' • ' + hl.topMap.wins + ' vitória' + (hl.topMap.wins === 1 ? '' : 's'), 'data-action="open-map" data-map="' + esc(hl.topMap.map) + '"', 'blue', 'Ver mapa');
     } else {
       tiles += tile('map', 'map-pin', 'Mapa mais jogado', '—', 'Sem partidas nos últimos 7 dias', '', 'blue');
     }
     if (hl.bestMap) {
       var wr = Math.round((hl.bestMap.wins / hl.bestMap.matches) * 100);
-      tiles += tile('map', 'target', 'Melhor aproveitamento', hl.bestMap.map, wr + '% de vitórias em ' + hl.bestMap.matches + ' partida' + (hl.bestMap.matches === 1 ? '' : 's'), 'data-action="open-map" data-map="' + esc(hl.bestMap.map) + '"', 'purple');
+      tiles += tile('map', 'target', 'Melhor aproveitamento', hl.bestMap.map, wr + '% de vitórias em ' + hl.bestMap.matches + ' partida' + (hl.bestMap.matches === 1 ? '' : 's'), 'data-action="open-map" data-map="' + esc(hl.bestMap.map) + '"', 'purple', 'Ver mapa');
     } else {
       tiles += tile('map', 'target', 'Melhor aproveitamento', '—', 'Sem partidas nos últimos 7 dias', '', 'purple');
     }
