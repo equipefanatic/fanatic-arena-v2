@@ -2116,6 +2116,14 @@
   }
 
   function confirmModal(opts) {
+    var action = opts.confirmAction || 'confirm-modal';
+    var confirmAttrs = ' data-action="' + esc(action) + '"';
+    if (opts.confirmData && typeof opts.confirmData === 'object') {
+      Object.keys(opts.confirmData).forEach(function (k) {
+        var attr = 'data-' + String(k).replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); });
+        confirmAttrs += ' ' + attr + '="' + esc(opts.confirmData[k]) + '"';
+      });
+    }
     openModal({
       title: opts.title,
       eyebrow: opts.eyebrow || 'Confirmação',
@@ -2123,9 +2131,9 @@
       tone: opts.tone || 'neon',
       body: opts.body,
       foot: '<button class="btn btn--secondary" type="button" data-action="close-modal">Cancelar</button>' +
-            '<button class="btn ' + (opts.tone === 'gold' ? 'btn--gold' : 'btn--primary') + '" type="button" data-action="confirm-modal">' + opts.confirmLabel + '</button>'
+            '<button class="btn ' + (opts.tone === 'gold' ? 'btn--gold' : 'btn--primary') + '" type="button"' + confirmAttrs + '>' + opts.confirmLabel + '</button>'
     });
-    pendingConfirm = opts.onConfirm;
+    pendingConfirm = typeof opts.onConfirm === 'function' ? opts.onConfirm : null;
   }
 
   /* ==========================================================================
@@ -3709,28 +3717,57 @@
     m.fgCredited = false;
   }
 
+  /* Exclui o print de verdade: remove no servidor (ação dedicada) e localmente.
+     Libera a assinatura da foto para permitir reenvio. */
+  function performDeletePrint(id) {
+    if (!isMaster() || !isLoggedIn()) { toast('Acesso restrito', 'Somente o Master pode excluir um envio.', 'gold'); return; }
+    var m = findPrint(id);
+    if (!m) { refresh(); return; }
+    if (m.status === 'approved') revertPrintAwards(m);
+    if (apiEnabled()) {
+      fetch('/api/site', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete-print', id: String(id) })
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (j && j.updatedAt) sharedVersion = j.updatedAt;
+          refresh();
+        });
+      }).catch(function () {
+        toast('Exclusão local', 'Não foi possível confirmar no servidor agora. A sincronização vai tentar novamente.', 'gold');
+      });
+    }
+    if (m.serverSig && apiEnabled()) window.FANATIC_API.forgetPrint(m.serverSig).catch(function () { });
+    clearPrintJobTimers(id);
+    if (printCurrentId === id) { printQueueBusy = false; printCurrentId = null; }
+    pqDelete(id);
+    unmarkLocalPrint(id);
+    S.matchPrints = (S.matchPrints || []).filter(function (x) { return x.id !== id; });
+    save();
+    closeModal();
+    applyAdminData();
+    refresh();
+    toast('Print excluído', 'A foto pode ser enviada novamente.', 'muted');
+    try { pumpPrintQueue(); } catch (eQ) {}
+  }
+
   function deletePrintRecord(id) {
     var m = findPrint(id);
     if (!m) return;
+    if (!isMaster() || !isLoggedIn()) { toast('Acesso restrito', 'Somente o Master pode excluir um envio.', 'gold'); return; }
     confirmModal({
       title: 'Excluir este envio?',
       eyebrow: 'Painel ADM • ' + String(m.id).toUpperCase(),
       icon: 'trash',
       tone: 'gold',
       confirmLabel: 'Excluir print',
+      confirmAction: 'delete-print-confirm',
+      confirmData: { id: String(m.id) },
       body: '<p>O print sai do histórico' + (m.status === 'approved' ? ' (os pontos e o FG já creditados <strong>não</strong> são removidos automaticamente — use "Desfazer" antes se quiser estornar)' : '') + '.</p>' +
-        '<p class="txt-sm muted">Depois disso a mesma foto pode ser enviada novamente.</p>',
-      onConfirm: function () {
-        if (m.status === 'approved') revertPrintAwards(m);
-        if (m.serverSig && apiEnabled()) window.FANATIC_API.forgetPrint(m.serverSig).catch(function () { });
-        pqDelete(id);
-        unmarkLocalPrint(id);
-        S.matchPrints = (S.matchPrints || []).filter(function (x) { return x.id !== id; });
-        save();
-        applyAdminData();
-        refresh();
-        toast('Print excluído', 'A foto pode ser enviada novamente.', 'muted');
-      }
+        '<p class="txt-sm muted">A foto é apagada do servidor e pode ser enviada novamente depois.</p>',
+      onConfirm: function () { performDeletePrint(m.id); }
     });
   }
 
@@ -8780,6 +8817,12 @@ function openPrintImageModal(id) {
       case 'review-print': openPrintReviewModal(el.dataset.id); return;
       case 'reanalyze-print': reanalyzePrint(el.dataset.id); return;
       case 'delete-print': deletePrintRecord(el.dataset.id); return;
+      case 'delete-print-confirm': {
+        var delPrintId = el.dataset.id;
+        closeModal();
+        performDeletePrint(delPrintId);
+        return;
+      }
       case 'delete-order': deleteStoreOrder(el.dataset.id); return;
       case 'adm-members-page':
         S.admMembersPage = Math.max(0, parseInt(el.dataset.page, 10) || 0);
@@ -9232,7 +9275,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '2.4', date: '27/12/2026 21:30' };
+  var SITE_BUILD = { version: '2.5', date: '27/12/2026 21:43' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {

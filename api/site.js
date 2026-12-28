@@ -3,6 +3,7 @@ const { sql } = require('../server/lib/db');
 const { send, fail, readBody, allowMethods } = require('../server/lib/http');
 const auth = require('../server/lib/auth');
 const backupLib = require('../server/lib/backup');
+const maintenanceLib = require('../server/lib/maintenance');
 
 /* Estado compartilhado do site: leitura pública e escrita só do Master. */
 function canManage(acc) {
@@ -1083,8 +1084,22 @@ module.exports = async function handler(req, res) {
         const rr = (await sql`select data->'reactions' as reactions, updated_at from site_state where id = 1 limit 1`)[0];
         return send(res, 200, { ok: true, updatedAt: rr ? rr.updated_at : null, reactions: cleanReactions(rr && rr.reactions) });
       }
+      if (/[?&]backups=1/.test(req.url || '')) {
+        const accB = await auth.currentAccount(sql, req);
+        if (!canManage(accB)) return fail(res, 403, 'Somente o Master pode ver os backups');
+        await backupLib.ensureBackupTable();
+        const rowsB = await sql`select id, label, created_at, length(data::text) as bytes from site_backups order by id desc limit 60`;
+        return send(res, 200, {
+          ok: true,
+          backups: rowsB.map(function (r) {
+            return { id: r.id, label: r.label, at: r.created_at, bytes: Number(r.bytes) || 0 };
+          })
+        });
+      }
       // Backup automático oportunista (no máximo a cada 12h) ao carregar o site.
       try { await backupLib.maybeAutoBackup(); } catch (eBackup) { /* não bloqueia */ }
+      // Limpeza automática das fotos de prints antigos (mantém pontos/FG/histórico).
+      try { await maintenanceLib.maybeCleanupPrintImages(); } catch (eMaint) { /* não bloqueia */ }
       const row = (await sql`select data, updated_at from site_state where id = 1 limit 1`)[0];
       // Migração: thumbs existentes vao para a tabela print_images.
       try { await migratePrintThumbRow(row); } catch (e) { /* segue */ }
@@ -1143,6 +1158,53 @@ module.exports = async function handler(req, res) {
         await sql`delete from sessions where account_id = ${acc.account_id}`;
         res.setHeader('Set-Cookie', auth.clearCookie());
         return send(res, 200, { ok: true, relogin: true, message: 'Senha alterada com sucesso' });
+      }
+
+      // Backups do estado compartilhado: somente Master.
+      if (action === 'backup-snapshot' || action === 'backup-restore') {
+        if (!canManage(acc)) return fail(res, 403, 'Somente o Master pode gerenciar backups');
+        if (action === 'backup-snapshot') {
+          const savedSnap = await backupLib.createSnapshot('manual ' + backupLib.autoLabel().replace('auto ', '') + ' por ' + acc.nick);
+          return send(res, 200, { ok: true, backupId: savedSnap.id, createdAt: savedSnap.created_at });
+        }
+        const idB = parseInt(postBody && postBody.id, 10) || 0;
+        if (!idB) return fail(res, 400, 'Informe o backup');
+        await backupLib.ensureBackupTable();
+        const bRow = (await sql`select id, data, created_at from site_backups where id = ${idB} limit 1`)[0];
+        if (!bRow) return fail(res, 404, 'Backup não encontrado');
+        await sql`
+          insert into site_state (id, data, updated_at) values (1, ${JSON.stringify(bRow.data)}::jsonb, now())
+          on conflict (id) do update set data = excluded.data, updated_at = now()`;
+        return send(res, 200, { ok: true, restoredFrom: bRow.id, backupAt: bRow.created_at, restoredBy: acc.nick });
+      }
+
+      // Excluir um envio de print (somente Master). Remove do estado no servidor
+      // e a foto da tabela print_images; libera também a assinatura anti-duplicata.
+      if (action === 'delete-print') {
+        if (!canManage(acc)) return fail(res, 403, 'Somente o Master pode excluir um envio');
+        const delId = String((postBody && postBody.id) || '').trim().slice(0, 80);
+        if (!delId) return fail(res, 400, 'Informe o print');
+        const rowDel = (await sql`select data, updated_at from site_state where id = 1 limit 1`)[0];
+        const siteDel = rowDel && rowDel.data && typeof rowDel.data === 'object' ? JSON.parse(JSON.stringify(rowDel.data)) : {};
+        const listDel = Array.isArray(siteDel.matchPrints) ? siteDel.matchPrints : [];
+        const idxDel = listDel.findIndex(function (p) { return p && String(p.id) === delId; });
+        let removedPrint = null;
+        if (idxDel !== -1) { removedPrint = listDel[idxDel]; listDel.splice(idxDel, 1); }
+        siteDel.matchPrints = listDel;
+        try {
+          await ensurePrintImagesTable();
+          await sql`delete from print_images where id = ${delId}`;
+        } catch (eImgDel) { /* segue */ }
+        if (removedPrint && removedPrint.serverSig && /^[a-f0-9]{64}$/.test(String(removedPrint.serverSig))) {
+          try {
+            await sql`create table if not exists print_signatures (sig text primary key, player_id uuid not null, created_at timestamptz not null default now())`;
+            await sql`delete from print_signatures where sig = ${String(removedPrint.serverSig)}`;
+          } catch (eSigDel) { /* segue */ }
+        }
+        const savedDel = (await sql`
+          update site_state set data = ${JSON.stringify(siteDel)}::jsonb, updated_at = now() where id = 1
+          returning updated_at`)[0];
+        return send(res, 200, { ok: true, removed: idxDel !== -1, updatedAt: savedDel ? savedDel.updated_at : null });
       }
 
       // Ações administrativas: somente Master.
