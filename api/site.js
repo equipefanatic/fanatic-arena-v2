@@ -560,7 +560,8 @@ function mergeMascots(serverRaw, incomingRaw, onlyNick) {
   return out;
 }
 
-/* Só aprova sozinho print com leitura completa, placar válido, sem duplicidade. */
+/* Só aprova sozinho print com leitura completa, placar válido, prêmios
+   coerentes com os jogadores identificados e sem duplicidade. */
 function validAutoPrint(p, serverPrints) {
   const awards = Array.isArray(p.awards) ? p.awards : [];
   if (!awards.length || awards.length > 8) return false;
@@ -572,20 +573,62 @@ function validAutoPrint(p, serverPrints) {
   if (!numOk(Number(p.fgAmount || 0))) return false;
   const f = p.analysis && p.analysis.fields;
   if (!f || (f.result !== 'win' && f.result !== 'loss')) return false;
+
+  // Prêmios só para jogadores realmente identificados na leitura (membro do clã
+  // no placar), sem repetir o mesmo nick e dentro de limites de uma partida.
+  const matched = {};
+  ((p.analysis && p.analysis.players) || []).forEach(function (pl) {
+    if (pl && pl.matchedNick) matched[normNick(canonicalDisplayNick(pl.matchedNick))] = true;
+  });
+  const seenAward = {};
+  for (let i = 0; i < awards.length; i++) {
+    const a = awards[i];
+    const key = normNick(canonicalDisplayNick(a.nick));
+    if (!key || seenAward[key] || !matched[key]) return false;
+    seenAward[key] = true;
+    if (Number(a.pts) > 50 || Number(a.fg) > 5) return false;
+  }
+  // FG informado precisa bater com a soma dos prêmios (máx. 10 FG por partida).
+  const sumFg = Math.round(awards.reduce(function (s, a) { return s + (Number(a.fg) || 0); }, 0) * 100) / 100;
+  if (sumFg > 10 || Math.abs(sumFg - (Number(p.fgAmount) || 0)) > 0.011) return false;
+
   const sig = p.analysis && p.analysis.signature;
   // Só partida já APROVADA bloqueia duplicidade; rascunhos/recusados antigos
   // (ex.: reenvio corrigido do mesmo print) não impedem a aprovação nova.
   const dup = serverPrints.some(function (q) {
     if (!q || q.id === p.id || q.status !== 'approved') return false;
-    if (p.imageSig && q.imageSig === p.imageSig) return true;
-    // adicional: mesma owner + mesma assinatura de análise bloqueia duplicidade
-    if (p.analysis && q.analysis && p.analysis.fields.result === q.analysis.fields.result &&
-        p.analysis.fields.clanCrest === q.analysis.fields.clanCrest &&
-        p.analysis.fields.result === q.analysis.fields.result &&
-        normNick(p.owner) === normNick(q.owner)) return true;
+    if (p.imageSig && q.imageSig && q.imageSig === p.imageSig) return true;
     return !!(sig && q.analysis && q.analysis.signature === sig);
   });
   return !dup;
+}
+
+/* Ao aprovar uma partida, o cliente envia a linha do membro já com os novos
+   pontos/vitórias. O servidor nunca aceita cargo/status/foto vindos daí:
+   copia apenas os campos estatísticos permitidos do próprio membro. */
+function cleanAwardedMemberRow(incomingRow, prevRow) {
+  const prev = (prevRow && typeof prevRow === 'object' && !Array.isArray(prevRow)) ? prevRow : {};
+  const out = Object.assign({}, prev);
+  if (!incomingRow || typeof incomingRow !== 'object' || Array.isArray(incomingRow)) return out;
+  if (typeof incomingRow.nick === 'string' && incomingRow.nick.trim()) out.nick = incomingRow.nick.trim().slice(0, 60);
+  ['points', 'wins', 'losses', 'deaths', 'kills', 'assists'].forEach(function (k) {
+    if (incomingRow[k] === undefined) return;
+    const n = Number(incomingRow[k]);
+    if (isFinite(n)) out[k] = Math.max(0, Math.round(n));
+  });
+  if (incomingRow.fg !== undefined) {
+    const fg = Number(incomingRow.fg);
+    if (isFinite(fg)) out.fg = Math.round(Math.max(0, Math.min(1000000, fg)) * 100) / 100;
+  }
+  ['bonusSpins', 'spinsTotal', 'results'].forEach(function (k) {
+    if (incomingRow[k] === undefined) return;
+    const n = Number(incomingRow[k]);
+    if (isFinite(n)) out[k] = Math.max(0, Math.min(1000000, Math.round(n)));
+  });
+  if (incomingRow._crestMember === true) out._crestMember = true;
+  if (!out.role) out.role = 'Membro';
+  if (!out.status) out.status = 'Sem conta';
+  return out;
 }
 
 /* Decisão do auxiliar sobre print PENDENTE (conferência/reanálise), já validada:
@@ -1187,7 +1230,7 @@ module.exports = async function handler(req, res) {
           const adm = Object.assign({}, current.adminData || {});
           const members = Object.assign({}, adm.members || {});
           Object.keys(nicks).forEach(function (n) {
-            if (incoming[n] && typeof incoming[n] === 'object') members[n] = incoming[n];
+            if (incoming[n] && typeof incoming[n] === 'object') members[n] = cleanAwardedMemberRow(incoming[n], members[n]);
           });
           adm.members = members;
           next.adminData = adm;
@@ -1232,7 +1275,7 @@ module.exports = async function handler(req, res) {
             const adm = Object.assign({}, currentNow.adminData || {});
             const members = Object.assign({}, adm.members || {});
             Object.keys(nicks).forEach(function (n) {
-              if (incomingAdm[n] && typeof incomingAdm[n] === 'object') members[n] = incomingAdm[n];
+              if (incomingAdm[n] && typeof incomingAdm[n] === 'object') members[n] = cleanAwardedMemberRow(incomingAdm[n], members[n]);
             });
             adm.members = members;
             next.adminData = adm;

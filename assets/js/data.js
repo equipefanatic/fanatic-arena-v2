@@ -11,7 +11,6 @@
       nick: 'NeghajuFNTC',
       tag: '@neghajufntc',
       initials: 'NE',
-      email: 'neghaju@fanatic.gg',
       team: 'FANATIC',
       plan: 'Master',
       role: 'master',

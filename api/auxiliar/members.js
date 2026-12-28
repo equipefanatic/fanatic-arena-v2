@@ -3,11 +3,31 @@ const { sql } = require('../../server/lib/db');
 const { send, fail, readBody, allowMethods } = require('../../server/lib/http');
 const auth = require('../../server/lib/auth');
 
+const AUX_NICKS = ['DéeppFNTC', 'GrowllarFNTC', 'KevinFANATIC', 'OrDepFNTC', 'OrDepFANATIC', 'RockLeeFANATIC'];
+function normKey(v) { return String(v == null ? '' : v).normalize('NFKC').trim().toLowerCase(); }
+
 function isMaster(acc) {
   if (!acc) return false;
-  if (String(acc.role || '').toLowerCase() === 'master') return true;
-  const master = String(process.env.MASTER_NICK || 'neghajufntc').normalize('NFKC').trim().toLowerCase();
-  return String(acc.nick || '').normalize('NFKC').trim().toLowerCase() === master;
+  if (normKey(acc.role) === 'master') return true;
+  const master = normKey(process.env.MASTER_NICK || 'neghajufntc');
+  return normKey(acc.nick) === master;
+}
+
+/* Auxiliar ou Master: pelo cargo da conta, pelos nicks da equipe ou pelo
+   cargo gravado no cadastro de membros do estado compartilhado. */
+function isAuxStaff(acc, site) {
+  if (!acc) return false;
+  if (isMaster(acc)) return true;
+  if (normKey(acc.role) === 'auxiliar') return true;
+  const key = normKey(acc.nick);
+  if (!key) return false;
+  if (AUX_NICKS.some(function (n) { return normKey(n) === key; })) return true;
+  const members = site && site.adminData && site.adminData.members;
+  if (members && typeof members === 'object' && !Array.isArray(members)) {
+    const hit = Object.keys(members).filter(function (k) { return normKey(k) === key; })[0];
+    if (hit && /^(auxiliar|master)$/i.test(String((members[hit] || {}).role || ''))) return true;
+  }
+  return false;
 }
 
 /* GET  /api/auxiliar/members  -> membros recrutados pela conta logada
@@ -45,6 +65,11 @@ module.exports = async function handler(req, res) {
     if (!fg && !spins) return fail(res, 400, 'Informe FG ou giros');
     if (nick.toLowerCase() === String(acc.nick).toLowerCase()) return fail(res, 400, 'Não pode enviar para a própria conta');
 
+    const siteRow = (await sql`select data from site_state where id = 1 limit 1`)[0];
+    const site = (siteRow && siteRow.data) || {};
+    // Distribuir FG/giros é ação exclusiva de Auxiliares e do Master.
+    if (!isAuxStaff(acc, site)) return fail(res, 403, 'Somente Auxiliares e o Master podem distribuir FG/giros');
+
     const targetRows = await sql`
       select a.id as account_id, a.player_id, a.aux_nick, p.nick
       from players p join accounts a on a.player_id = p.id
@@ -55,8 +80,6 @@ module.exports = async function handler(req, res) {
       return fail(res, 403, 'Este membro não foi recrutado por você');
     }
 
-    const siteRow = (await sql`select data from site_state where id = 1 limit 1`)[0];
-    const site = (siteRow && siteRow.data) || {};
     const wallets = site.auxWallets || {};
     const wallet = wallets[acc.nick] || { fg: 100, spins: 100, at: Date.now() };
     if (fg > (Number(wallet.fg) || 0) || spins > (Number(wallet.spins) || 0)) {
@@ -64,7 +87,7 @@ module.exports = async function handler(req, res) {
     }
     // Limite por membro: cada auxiliar envia no máximo 10 FG e 10 giros para o mesmo membro.
     const MAX_FG = 10, MAX_SPINS = 10;
-    const fromKey = String(acc.nick || '').normalize('NFKC').trim().toLowerCase();
+    const fromKey = normKey(acc.nick);
     const toKey = auth.nickKey(target.nick);
     const auxGiven = site.auxGiven && typeof site.auxGiven === 'object' ? site.auxGiven : {};
     const givenBy = auxGiven[fromKey] && typeof auxGiven[fromKey] === 'object' ? auxGiven[fromKey] : {};

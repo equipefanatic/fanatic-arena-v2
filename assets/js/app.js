@@ -1586,7 +1586,7 @@
     var unlocked = D.achievements.filter(function (a) { return U.achievementInfo(a, S).unlocked; }).length;
     document.getElementById('userPanel').innerHTML =
       '<div class="dropdown__user">' + (logged ? U.avatar(u.initials, 'gold', { size: 42, ring: 'gold', photo: u.photo || null }) : '<span class="user-chip__avatar" style="width:42px;height:42px">' + icon('user') + '</span>') +
-        '<div style="min-width:0"><div class="dropdown__user-name">' + (logged ? esc(u.nick) : 'Fora da sessão') + '</div><div class="dropdown__user-mail truncate">' + (logged ? esc(u.email) : 'Entre para jogar, girar e resgatar') + '</div>' +
+        '<div style="min-width:0"><div class="dropdown__user-name">' + (logged ? esc(u.nick) : 'Fora da sessão') + '</div><div class="dropdown__user-mail truncate">' + (logged ? esc((u.role === 'master' ? 'Master' : (u.role === 'auxiliar' ? 'Auxiliar' : 'Membro')) + ' • ' + (u.team || 'FANATIC')) : 'Entre para jogar, girar e resgatar') + '</div>' +
           (logged && S.session.nick !== u.nick ? '<div class="dropdown__user-mail truncate" style="color:var(--c-gold-light)">Sessão: ' + esc(S.session.nick) + '</div>' : '') +
         '</div></div>' +
       '<div class="dropdown__sep"></div>' +
@@ -9223,7 +9223,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '2.2', date: '27/12/2026 21:18' };
+  var SITE_BUILD = { version: '2.3', date: '27/12/2026 21:24' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {

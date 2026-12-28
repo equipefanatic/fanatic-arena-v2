@@ -9,8 +9,10 @@ module.exports = async function handler(req, res) {
     const body = await readBody(req);
     const nick = String(body.nick || '').trim();
     const password = String(body.password || '');
-    const aux = String(body.aux || '').trim().slice(0, 40);
-    if (nick.length < 2 || nick.length > 32) return fail(res, 400, 'ID inválido (use de 2 a 32 caracteres)');
+    const aux = String(body.aux || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
+    if (nick.length < 2 || nick.length > 32 || /[;\u0000-\u001f\u007f]/.test(nick)) {
+      return fail(res, 400, 'ID inválido (use de 2 a 32 caracteres, sem ";" ou caracteres de controle)');
+    }
     if (password.length < 6) return fail(res, 400, 'A senha precisa ter pelo menos 6 caracteres');
 
     const key = await auth.resolveNickKey(sql, auth.nickKey(nick));
