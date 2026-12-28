@@ -2057,28 +2057,14 @@
 
     var scoringCard = (route === 'temporada' && H.temporadaScoringCard) ? H.temporadaScoringCard(S) : '';
 
-    /* IA FANATIC: status ao vivo + atalho para o painel ADM (Master) ou envio. */
-    var aiDecided = (S.matchPrints || []).filter(function (m) { return m && m.aiVerdict && m.aiVerdict.decision; });
-    var aiApproveCount = aiDecided.filter(function (m) { return m.aiVerdict.decision === 'approve'; }).length;
-    var aiRejectCount = aiDecided.filter(function (m) { return m.aiVerdict.decision === 'reject'; }).length;
-    var aiStatsHtml = (aiApproveCount || aiRejectCount)
-      ? '<div class="side-ai__stats">' +
-          '<div class="side-ai__stat"><span>Aprovou</span><strong>' + aiApproveCount + '</strong></div>' +
-          '<div class="side-ai__stat"><span>Recusou</span><strong>' + aiRejectCount + '</strong></div>' +
-        '</div>'
-      : '';
-    var aiBtnHtml = (logged && isMaster())
-      ? '<button class="btn btn--secondary btn--sm btn--block" type="button" data-action="open-ai-adm">' + icon('cpu') + 'Abrir IA no painel ADM</button>'
-      : '<button class="btn btn--primary btn--sm btn--block" type="button" data-action="open-print-upload">' + icon('upload') + 'Enviar print para a IA</button>';
-    var aiFanaticCard = '<section class="card side-ai" aria-label="IA FANATIC">' +
-      '<div class="side-ai__head">' +
-        '<span class="side-ai__title">' + icon('cpu') + 'IA FANATIC</span>' +
-        U.badge('Ativa', 'online', 'check-circle') +
-      '</div>' +
-      aiStatsHtml +
-      '<p class="side-ai__text"><strong>Aprova ou recusa sozinha</strong> os prints: basta resultado (vitória/derrota), membros FANATIC (brasão/TAG) e a ordem/colocação. O que ficar ilegível vai para conferência do ADM.</p>' +
-      aiBtnHtml +
-    '</section>';
+    /* IA FANATIC: card compacto só com o status (verde Ativa / vermelho Desativada).
+       Para o Master o próprio card é clicável e abre a IA no painel ADM. */
+    var aiActive = S.aiFanaticEnabled !== false;
+    var aiStatusBadge = U.badge(aiActive ? 'Ativa' : 'Desativada', aiActive ? 'online' : 'banned', aiActive ? 'check-circle' : 'x-circle');
+    var aiInner = '<span class="side-ai__title">' + icon('cpu') + 'IA FANATIC</span>' + aiStatusBadge;
+    var aiFanaticCard = (logged && isMaster())
+      ? '<button class="card side-ai side-ai--compact side-ai--click' + (aiActive ? '' : ' side-ai--off') + '" type="button" data-action="open-ai-adm" aria-label="IA FANATIC — ' + (aiActive ? 'Ativa' : 'Desativada') + ' (abrir no painel ADM)" title="Abrir IA FANATIC no painel ADM">' + aiInner + '</button>'
+      : '<section class="card side-ai side-ai--compact' + (aiActive ? '' : ' side-ai--off') + '" aria-label="IA FANATIC — ' + (aiActive ? 'Ativa' : 'Desativada') + '">' + aiInner + '</section>';
 
     /* Top 3 da Semana: pódio dos jogadores que mais pontuaram nos últimos 7 dias. */
     var hlSide = (H && H.weeklyHighlights) ? H.weeklyHighlights(S) : null;
@@ -9983,7 +9969,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '4.6', date: '28/12/2026 13:38' };
+  var SITE_BUILD = { version: '4.7', date: '28/12/2026 13:45' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {

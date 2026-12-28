@@ -1031,6 +1031,28 @@
 .side-ai__text { font-size: 10.5px; color: var(--c-gray); line-height: 1.45; margin-bottom: 9px; }
 .side-ai__text strong { color: var(--c-neon-hover); }
 
+/* Card compacto da IA FANATIC na lateral: só título + selo de status */
+.side-ai--compact {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 12px;
+}
+.side-ai--compact .side-ai__title { font-size: 12.5px; letter-spacing: .03em; }
+.side-ai--compact .side-ai__title .ico { width: 15px; height: 15px; }
+.side-ai--compact .badge { flex: none; }
+.side-ai--off {
+  border-color: rgba(229, 72, 77, .42);
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(229, 72, 77, .15) 0%, rgba(0, 0, 0, 0) 62%),
+    linear-gradient(180deg, #141414 0%, #0a0a0a 100%);
+}
+.side-ai--off .side-ai__title .ico { color: #ff7b7b; }
+button.side-ai--click {
+  width: 100%; text-align: left; color: inherit; cursor: pointer;
+  transition: border-color .18s var(--ease), box-shadow .18s var(--ease), transform .18s var(--ease-out);
+}
+button.side-ai--click:hover { border-color: var(--c-neon); box-shadow: 0 0 16px rgba(22, 201, 0, .14); transform: translateY(-1px); }
+button.side-ai--click.side-ai--off:hover { border-color: #e5484d; box-shadow: 0 0 16px rgba(229, 72, 77, .18); }
+
 .side-top3__list { display: flex; flex-direction: column; gap: 6px; }
 .side-top3__row {
   display: flex; align-items: center; gap: 8px; width: 100%;
