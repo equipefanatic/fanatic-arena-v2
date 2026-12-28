@@ -187,7 +187,7 @@
   }
   function fntcSeal(r) {
     if (!isFntcTag(r)) return '';
-    return '<span class="fntc-seal" title="Membro FNTC / FANATIC" aria-label="Membro FNTC">' + icon('shield-check') + '</span>';
+    return '<span class="fntc-seal" title="Membro FNTC / FANATIC" aria-label="Membro FNTC"><img class="fntc-seal__img" src="assets/img/logo-fanatic.png" alt="" width="14" height="14" loading="lazy" decoding="async"></span>';
   }
   function isMeNick(nick) {
     var u = window.FANATIC_DATA && window.FANATIC_DATA.user;

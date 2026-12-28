@@ -594,6 +594,33 @@
     '</article>';
   }
 
+  /* Letreiro (estilo painel de LED) com quem pontuou na última partida enviada.
+     Mostra o nick e quantos pontos cada membro ganhou, rolando devagar. */
+  function lastMatchTickerHtml(S) {
+    var approved = (S.matchPrints || []).filter(function (m) { return m && m.status === 'approved'; });
+    if (!approved.length) return '';
+    var last = approved.slice().sort(function (a, b) {
+      return (Number(b.approvedAt || b.at) || 0) - (Number(a.approvedAt || a.at) || 0);
+    })[0];
+    var awards = (last && Array.isArray(last.awards) ? last.awards : []).filter(function (a) {
+      return a && a.nick && (Number(a.pts) || 0) > 0;
+    }).sort(function (a, b) { return (Number(b.pts) || 0) - (Number(a.pts) || 0); });
+    if (!awards.length) return '';
+    var f = (last.analysis && last.analysis.fields) || {};
+    var itemsHtml = awards.map(function (a) {
+      var pts = Number(a.pts) || 0;
+      return '<span class="led-ticker__item">' + esc(a.nick) + ' <b>+' + U.fmt(pts) + ' pt' + (pts === 1 ? '' : 's') + '</b></span>';
+    }).join('');
+    var dur = Math.max(12, awards.length * 4);
+    return '<div class="led-ticker" role="group" aria-label="Últimos pontuadores da última partida enviada' + (f.map ? ': ' + esc(f.map) : '') + '">' +
+      '<span class="led-ticker__tag">' + icon('crown') + 'Pontuaram</span>' +
+      '<div class="led-ticker__screen"><div class="led-ticker__track" style="--led-dur:' + dur + 's">' +
+        '<span class="led-ticker__group">' + itemsHtml + '</span>' +
+        '<span class="led-ticker__group" aria-hidden="true">' + itemsHtml + '</span>' +
+      '</div></div>' +
+    '</div>';
+  }
+
   function viewHome(S) {
     var pct = seasonPercent(S);
     var top3 = D.ranking.slice(0, 3);
@@ -684,6 +711,7 @@
     var ranking =
       '<article class="card anim-in" style="--i:5">' +
         cardHead('Ranking Geral', 'medal', { link: { label: 'Ranking completo', href: '#/temporada' } }) +
+        lastMatchTickerHtml(S) +
         U.rankingTable(D.ranking, { limit: 6, compact: true }) +
       '</article>';
 

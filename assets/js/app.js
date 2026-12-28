@@ -141,7 +141,9 @@
   }
 
   function markRead(id) {
-    if (!id || S.readNotifications.indexOf(id) !== -1) return;
+    if (!id) return;
+    if (!Array.isArray(S.readNotifications)) S.readNotifications = [];
+    if (S.readNotifications.indexOf(id) !== -1) return;
     S.readNotifications.push(id);
     if (S.readNotifications.length > 200) S.readNotifications = S.readNotifications.slice(-200);
   }
@@ -1509,7 +1511,8 @@
      LAYOUT COMPARTILHADO — CABEÇALHO
      ========================================================================== */
   function unreadNotifications() {
-    return D.notifications.filter(function (n) { return S.readNotifications.indexOf(n.id) === -1; });
+    var read = Array.isArray(S.readNotifications) ? S.readNotifications : [];
+    return (D.notifications || []).filter(function (n) { return n && read.indexOf(n.id) === -1; });
   }
 
   function renderNav() {
@@ -1556,8 +1559,9 @@
       return;
     }
     var unread = unreadNotifications().length;
-    var items = D.notifications.map(function (n) {
-      var read = S.readNotifications.indexOf(n.id) !== -1;
+    var readList = Array.isArray(S.readNotifications) ? S.readNotifications : [];
+    var items = (D.notifications || []).map(function (n) {
+      var read = readList.indexOf(n.id) !== -1;
       return '<button class="notif-item' + (n.tone === 'gold' ? ' notif-item--gold' : '') + (read ? ' is-read' : '') + '" type="button" data-action="open-notification" data-id="' + n.id + '" data-route="' + n.route + '" data-print="' + esc(n.printId || '') + '" data-adm-tab="' + esc(n.admTab || '') + '">' +
         '<span class="notif-item__icon">' + icon(n.icon) + '</span>' +
         '<span class="notif-item__body"><span class="notif-item__title">' + esc(n.title) + '</span><span class="notif-item__text">' + esc(n.text) + '</span>' + notifTimeHtml(n) + '</span>' +
@@ -1848,13 +1852,14 @@
     var goldPrice = Number((D.products.filter(function (x) { return x.effect === 'fg-double' && x.active !== false; })[0] || {}).price) || 0;
     var pointsPrice = Number((D.products.filter(function (x) { return x.effect === 'points-double' && x.active !== false; })[0] || {}).price) || 0;
 
-    var notifList = D.notifications.slice().sort(function (a, b) {
+    var readListRight = Array.isArray(S.readNotifications) ? S.readNotifications : [];
+    var notifList = (D.notifications || []).slice().sort(function (a, b) {
       var ea = a.kind === 'event' ? 1 : 0, eb = b.kind === 'event' ? 1 : 0;
       if (ea !== eb) return eb - ea;
       if (ea && eb) return (b.at || 0) - (a.at || 0);
       return b.priority - a.priority;
     }).slice(0, 4).map(function (n) {
-      var read = S.readNotifications.indexOf(n.id) !== -1;
+      var read = readListRight.indexOf(n.id) !== -1;
       return '<button class="notif-item' + (n.tone === 'gold' ? ' notif-item--gold' : '') + (read ? ' is-read' : '') + '" type="button" data-action="open-notification" data-id="' + n.id + '" data-route="' + n.route + '" data-print="' + esc(n.printId || '') + '" data-adm-tab="' + esc(n.admTab || '') + '">' +
         '<span class="notif-item__icon">' + icon(n.icon) + '</span>' +
         '<span class="notif-item__body"><span class="notif-item__title">' + esc(n.title) + '</span><span class="notif-item__text">' + esc(n.text) + '</span>' + notifTimeHtml(n) + '</span>' +
@@ -2533,9 +2538,13 @@
   var printQueue = [];
   var printQueueBusy = false;
   var printJobs = {};
+  var printWatchdogs = {};
   var printQueueResumed = false;
   var printCurrentId = null;
   var searchDebounce = null;
+  // Tempo máximo que um print pode ficar em análise antes de ser finalizado
+  // à força (vira pendente para conferência). Garante que a fila nunca trave.
+  var PRINT_JOB_WATCHDOG_MS = 75000;
 
   /* ---------- Fila de análise persistente (IndexedDB) ----------
      As imagens em alta resolução usadas pela IA não cabem no localStorage.
@@ -2612,17 +2621,18 @@
   }
 
   /* Reduz o print para uma miniatura legível (economiza o localStorage) e calcula a semente. */
-  function processPrintFile(file, cb) {
+  function processPrintFile(file, cb, onError) {
+    function abort(msg) { try { toast(msg.t, msg.m, 'gold'); } catch (e) {} try { if (onError) onError(); } catch (e2) {} }
     if (!file || String(file.type || '').indexOf('image/') !== 0) {
-      toast('Arquivo inválido', 'Envie o print em PNG, JPG ou WEBP.', 'gold');
+      abort({ t: 'Arquivo inválido', m: 'Envie o print em PNG, JPG ou WEBP.' });
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      toast('Print muito grande', 'Envie uma imagem de até 10 MB.', 'gold');
+      abort({ t: 'Print muito grande', m: 'Envie uma imagem de até 10 MB.' });
       return;
     }
     var reader = new FileReader();
-    function fail() { toast('Não foi possível ler o print', 'Tente outro arquivo de imagem.', 'gold'); }
+    function fail() { abort({ t: 'Não foi possível ler o print', m: 'Tente outro arquivo de imagem.' }); }
     reader.onerror = fail;
     reader.onload = function () {
       var raw = String(reader.result);
@@ -2666,9 +2676,18 @@
     reader.readAsDataURL(file);
   }
 
+  var pendingPrintLoading = 0;
+
   function pickPrintFile(file) {
+    if (!file) return;
+    pendingPrintLoading++;
+    renderPendingPrints();
     processPrintFile(file, function (info) {
+      pendingPrintLoading = Math.max(0, pendingPrintLoading - 1);
       pendingPrints.push(info);
+      renderPendingPrints();
+    }, function () {
+      pendingPrintLoading = Math.max(0, pendingPrintLoading - 1);
       renderPendingPrints();
     });
   }
@@ -2676,7 +2695,10 @@
   function renderPendingPrints() {
     var box = document.querySelector('[data-print-preview]');
     if (!box) return;
-    box.innerHTML = pendingPrints.length
+    var loading = pendingPrintLoading > 0
+      ? '<p class="txt-xs muted" style="margin-top:8px">' + icon('scan') + ' Preparando ' + pendingPrintLoading + ' imagem' + (pendingPrintLoading > 1 ? 'ns' : '') + '... aguarde para enviar.</p>'
+      : '';
+    box.innerHTML = (pendingPrints.length
       ? '<div class="print-pending">' + pendingPrints.map(function (info, i) {
           return '<div class="print-preview print-preview--sm">' +
             '<img src="' + info.thumb + '" alt="Print ' + (i + 1) + ' selecionado">' +
@@ -2686,12 +2708,13 @@
           '</div>';
         }).join('') + '</div>' +
         '<p class="txt-xs muted" style="margin-top:8px">' + pendingPrints.length + ' print' + (pendingPrints.length > 1 ? 's' : '') + ' selecionado' + (pendingPrints.length > 1 ? 's' : '') + '. Cada imagem é analisada separadamente.</p>'
-      : '';
+      : '') + loading;
   }
 
   function openPrintUploadModal() {
     if (!requireLogin('enviar o print da partida')) return;
     pendingPrints = [];
+    pendingPrintLoading = 0;
     openModal({
       title: 'Enviar print da partida',
       eyebrow: 'Temporada • Leitura automática do placar',
@@ -3104,9 +3127,14 @@
     };
   }
 
+  function clearPrintJobTimers(id) {
+    if (printJobs[id]) { clearInterval(printJobs[id]); delete printJobs[id]; }
+    if (printWatchdogs[id]) { clearTimeout(printWatchdogs[id]); delete printWatchdogs[id]; }
+  }
+
   function startPrintAnalysis(id, apiImage) {
     var rec = findPrint(id);
-    if (!rec) { try { releasePrintQueue(); } catch (e) {} return; }
+    if (!rec) { try { releasePrintQueue(id); } catch (e) {} return; }
     var stages = ['Preparando imagem', 'Localizando o placar', 'Lendo nicks FANATIC', 'Cruzando brasões e TAGs', 'Extraindo estatísticas', 'Validando duplicidade'];
     var serverDone = !apiImage;
     var serverResult = null;
@@ -3119,7 +3147,9 @@
       };
       var tryLocal = function (aiErr) {
         var curRec = findPrint(id);
-        if (curRec && aiErr) {
+        // Já finalizado pelo cão de guarda (ou removido): não gasta OCR à toa.
+        if (!curRec || curRec.status !== 'processing') return;
+        if (aiErr) {
           curRec.aiError = String((aiErr && aiErr.message) || aiErr || 'falha desconhecida').slice(0, 300);
           save();
         }
@@ -3137,10 +3167,25 @@
         tryLocal();
       }
     }
-    if (printJobs[id]) clearInterval(printJobs[id]);
+    clearPrintJobTimers(id);
+    // Cão de guarda: se a leitura não terminar a tempo (IA lenta, rede caída,
+    // aba suspensa no celular...), finaliza o print como pendente para
+    // conferência e libera a fila — nunca exige recarregar a página.
+    printWatchdogs[id] = setTimeout(function () {
+      delete printWatchdogs[id];
+      var cur = findPrint(id);
+      if (!cur || cur.status !== 'processing') { try { releasePrintQueue(id); } catch (e) {} return; }
+      serverDone = true; // ignora resposta atrasada da IA depois do prazo
+      if (printJobs[id]) { clearInterval(printJobs[id]); delete printJobs[id]; }
+      cur.progress = 100;
+      if (!serverResult) cur.statusNote = 'Leitura demorou demais • confira ou reenvie';
+      else cur.statusNote = '';
+      finishPrintAnalysis(id, serverResult);
+    }, PRINT_JOB_WATCHDOG_MS);
     printJobs[id] = setInterval(function () {
       var m = findPrint(id);
       if (!m) { clearInterval(printJobs[id]); delete printJobs[id]; return; }
+      if (m.status !== 'processing') { clearInterval(printJobs[id]); delete printJobs[id]; return; }
       var inc = 6 + Math.random() * 9;
       m.progress = Math.min(100, (m.progress || 0) + inc);
       m.stage = stages[Math.min(stages.length - 1, Math.floor((m.progress / 100) * stages.length))];
@@ -3267,7 +3312,29 @@
     return { fields: f, players: players, issues: issues, confidence: confidence, signature: signature, source: 'ia' };
   }
 
+  /* Finaliza um print e SEMPRE libera a fila (mesmo já decidido ou com erro). */
   function finishPrintAnalysis(id, srv) {
+    clearPrintJobTimers(id);
+    try {
+      finishPrintAnalysisCore(id, srv);
+    } catch (errFinish) {
+      console.warn('[print] falha ao finalizar análise', errFinish);
+      try {
+        var stuck = findPrint(id);
+        if (stuck && stuck.status === 'processing') {
+          stuck.status = 'pending';
+          stuck.progress = 100;
+          stuck.statusNote = 'Falha ao concluir a análise • confira ou reenvie';
+          save();
+          refresh();
+        }
+      } catch (eRecover) {}
+    } finally {
+      try { releasePrintQueue(id); } catch (eRel) {}
+    }
+  }
+
+  function finishPrintAnalysisCore(id, srv) {
     pqDelete(id);
     unmarkLocalPrint(id);
     var rec = findPrint(id);
@@ -3285,7 +3352,6 @@
       applyAdminData();
       refresh();
       toast('Print recusado', rec.rejectNote, 'muted');
-      releasePrintQueue();
       return;
     }
     var analysis = null;
@@ -3293,10 +3359,24 @@
       try { analysis = buildServerAnalysis(srv.fields); if (analysis && srv.source) analysis.source = srv.source; } catch (errIa) { analysis = null; }
     }
     if (srv && srv.sig) rec.serverSig = srv.sig;
-    if (!analysis) analysis = makePrintAnalysis(rec);
-    // Leitura local (OCR heurístico) nunca aprova sozinha: vai para conferência.
-    if (analysis.source === 'ocr' && !(analysis.issues || []).length) {
-      analysis.issues = ['Leitura local (OCR): confira o print antes de aprovar'];
+    if (!analysis) {
+      // Sem leitura confiável (IA indisponível e OCR local não leu): NUNCA inventa
+      // dados. O print vai para conferência com o motivo explícito.
+      analysis = {
+        fields: { map: null, result: null, scoreFanatic: null, scoreEnemy: null, teamSize: 0, enemySize: 0, side: null, leftScore: null, rightScore: null, winnerSide: null, clanCrest: 'fanatic', enemyCrest: 'adversário' },
+        players: [],
+        issues: ['Leitura automática indisponível • confira o print ou reenvie'],
+        confidence: 0,
+        signature: 'sem-leitura-' + rec.id,
+        source: 'indisponivel'
+      };
+    }
+    // Só a leitura da IA pode aprovar sozinha. OCR local (ou sem leitura) vai
+    // sempre para conferência do ADM/Auxiliar.
+    if (analysis.source !== 'ia' && !(analysis.issues || []).length) {
+      analysis.issues = [analysis.source === 'leitor'
+        ? 'Leitura local (OCR): confira o print antes de aprovar'
+        : 'Leitura automática indisponível • confira o print antes de aprovar'];
     }
     rec.analysis = analysis;
     rec.progress = 100;
@@ -3361,11 +3441,14 @@
     } else {
       toast('Print enviado para conferência', 'O ADM vai revisar os dados inconclusivos. A imagem foi preservada.', 'muted');
     }
-    releasePrintQueue();
   }
 
   function submitPrintUpload(form) {
     if (!requireLogin('enviar o print da partida')) return;
+    if (pendingPrintLoading > 0) {
+      toast('Aguarde as imagens', pendingPrintLoading + ' imagem(ns) ainda estão sendo preparadas. Aguarde um instante e envie novamente.', 'gold');
+      return;
+    }
     if (!pendingPrints.length) {
       toast('Nenhum print selecionado', 'Escolha uma ou mais imagens do placar antes de enviar.', 'gold');
       return;
@@ -3456,17 +3539,42 @@
       if (!cur || cur.status !== 'processing') { printQueueBusy = false; printCurrentId = null; }
       else return;
     }
-    if (!printQueue.length) return;
-    printQueueBusy = true;
-    var job = printQueue.shift();
-    printCurrentId = job.id;
-    // O card lateral acompanha o print que está sendo analisado.
-    try { renderRight(); } catch (eCard) { }
-    try { startPrintAnalysis(job.id, job.image); } catch (e) { console.warn('[printQueue] start falhou', e); try { releasePrintQueue(); } catch (e2) {} }
+    while (printQueue.length) {
+      var job = printQueue.shift();
+      var rec = findPrint(job && job.id);
+      // Job antigo/já decidido (ou print apagado): descarta e segue para o próximo.
+      if (!job || !job.id || !rec || rec.status !== 'processing') continue;
+      printQueueBusy = true;
+      printCurrentId = job.id;
+      // O card lateral acompanha o print que está sendo analisado.
+      try { renderRight(); } catch (eCard) { }
+      try {
+        startPrintAnalysis(job.id, job.image);
+      } catch (e) {
+        console.warn('[printQueue] start falhou', e);
+        printQueueBusy = false;
+        printCurrentId = null;
+        try {
+          var failed = findPrint(job.id);
+          if (failed && failed.status === 'processing') {
+            failed.status = 'pending';
+            failed.progress = 100;
+            failed.statusNote = 'Falha ao iniciar a análise • confira ou reenvie';
+            save();
+            refresh();
+          }
+        } catch (eFailed) {}
+        continue;
+      }
+      return;
+    }
   }
 
-  function releasePrintQueue() {
+  function releasePrintQueue(jobId) {
+    // Só libera se ainda for o job atual (evita destravar/duplicar outro job).
+    if (jobId && printCurrentId && jobId !== printCurrentId) return;
     printQueueBusy = false;
+    printCurrentId = null;
     pumpPrintQueue();
   }
 
@@ -3482,7 +3590,10 @@
       var localIds = localPrintIds();
       var keptIds = [];
       var changed = false;
-      (S.matchPrints || []).forEach(function (m) {
+      var pendingJobs = [];
+      // Percorre do envio mais antigo para o mais novo (a lista fica em ordem
+      // inversa); empates de horário seguem a ordem original de envio.
+      (S.matchPrints || []).slice().reverse().forEach(function (m) {
         if (!m || !m.id) return;
         var isMine = (m.owner || SELF_NICK) === SELF_NICK;
         if (m.status !== 'processing') {
@@ -3493,7 +3604,7 @@
         if (!isMine) return;
         var job = byId[m.id];
         if (job) {
-          enqueuePrintJob({ id: m.id, image: job.image, at: job.at });
+          pendingJobs.push({ id: m.id, image: job.image, at: job.at, order: Number(m.at) || 0 });
           keptIds.push(m.id);
           delete byId[m.id];
         } else if (localIds.indexOf(m.id) !== -1) {
@@ -3506,6 +3617,10 @@
       });
       Object.keys(byId).forEach(function (id) { pqDelete(id); });
       setLocalPrintIds(localIds.filter(function (id) { return keptIds.indexOf(id) !== -1; }));
+      // Processa na ordem de envio (mais antigo primeiro), igual à fila original.
+      // (a lista já foi percorrida em ordem cronológica; o sort mantém o empate estável)
+      pendingJobs.sort(function (a, b) { return a.order - b.order; });
+      pendingJobs.forEach(function (p) { enqueuePrintJob({ id: p.id, image: p.image, at: p.at }); });
       if (changed) save();
       pumpPrintQueue();
       try { renderRight(); } catch (eCard) { }
@@ -3647,8 +3762,10 @@
         return '<option value="' + esc(mm.nick) + '"' + (sel === mm.nick ? ' selected' : '') + '>' + esc(mm.nick) + '</option>';
       }).join('') + extra;
     };
-    var rows = ((a.players || []).filter(function (p) { return p.isFanatic; }) || []).map(function (p, i) {
-      return '<tr data-print-player data-read-nick="' + esc(p.readNick || '') + '">' +
+    var allPlayers = Array.isArray(a.players) ? a.players : [];
+    var rows = allPlayers.filter(function (p) { return p && p.isFanatic; }).map(function (p, i) {
+      var origIdx = allPlayers.indexOf(p);
+      return '<tr data-print-player data-orig-index="' + origIdx + '" data-read-nick="' + esc(p.readNick || '') + '">' +
         '<td>' + (i + 1) + '</td>' +
         '<td><select class="select" name="nick-' + i + '"' + (pending ? '' : ' disabled') + '>' + memberOpts(p.matchedNick) + '</select>' +
           '<div class="txt-xs muted" style="margin-top:3px">Lido: ' + esc(p.readNick || 'null') + (p.patente ? ' • ' + esc(p.patente) : '') +
@@ -3734,7 +3851,10 @@
           S.learning.nickAliases[readNick] = nick;
         }
       }
-      players.push(Object.assign({}, (m.analysis.players || [])[i] || {}, {
+      var origIdx = parseInt(row.dataset.origIndex, 10);
+      var origPlayers = Array.isArray(m.analysis.players) ? m.analysis.players : [];
+      var origBase = (isFinite(origIdx) && origIdx >= 0 && origPlayers[origIdx]) ? origPlayers[origIdx] : {};
+      players.push(Object.assign({}, origBase, {
         readNick: readNick, matchedNick: nick || null, isFanatic: !!nick,
         crestNew: !!nick && !getMember(nick) && !isDirectoryOnlyPlayer(nick),
         kills: kills, deaths: deaths, assists: assists, order: i + 1
@@ -4652,6 +4772,7 @@
     try { S.ownedItems = cleanOwnedItems(S.ownedItems); } catch (e) {}
     try { S.onboarding = (snap && snap.onboarding) || { tourSeen: false, dismissed: false }; } catch (e) {}
     try { S.missions = (snap && snap.missions) || {}; } catch (e) {}
+    try { S.readNotifications = Array.isArray(S.readNotifications) ? S.readNotifications.filter(Boolean).map(String) : []; } catch (eRead) { S.readNotifications = []; }
     SELF_NICK = nick;
     try { S.session = { nick: nick, at: Date.now() }; } catch (e) {}
   }
@@ -4758,6 +4879,7 @@
         ACCOUNT_FIELDS.forEach(function (f) {
           try { if (data[f] !== undefined) S[f] = data[f]; } catch (e) { /* ignora atribuicao problematica */ }
         });
+        if (!Array.isArray(S.readNotifications)) S.readNotifications = [];
         try { S.ownedItems = cleanOwnedItems(S.ownedItems); } catch (e) {}
         syncAccountMascot();
         // --- CORRECAO reforcada: garante status correto ao fazer login ---
@@ -5267,6 +5389,7 @@
             accountVersion = j.updatedAt || meta.updatedAt;
             if (hashText(JSON.stringify(server)) === accountSnapshotHash()) return;
             ACCOUNT_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
+            if (!Array.isArray(S.readNotifications)) S.readNotifications = [];
             var mascotChanged = syncAccountMascot();
             accountSavedHash = accountSnapshotHash();
             if (mascotChanged) maybeSaveShared();
@@ -8498,17 +8621,24 @@ function openPrintImageModal(id) {
       case 'close-panels': closePanels(); return;
       case 'open-notif-panel': togglePanel('notif'); return 'keep';
       case 'read-all-notifs':
-        S.readNotifications = D.notifications.map(function (n) { return n.id; });
+        if (!isLoggedIn()) return 'keep';
+        if (!Array.isArray(S.readNotifications)) S.readNotifications = [];
+        // Inclui as notificações atuais e qualquer uma recém-gerada (evita
+        // sobrar notificação não lida que surgiu entre o render e o clique).
+        var allNotifIds = (D.notifications || []).map(function (n) { return n && n.id; });
+        try {
+          buildNotifications().forEach(function (n) {
+            if (n && n.id && allNotifIds.indexOf(n.id) === -1) allNotifIds.push(n.id);
+          });
+        } catch (eNotifIds) { /* usa a lista atual */ }
+        allNotifIds.forEach(function (nid) { markRead(nid); });
         save();
         renderHeaderBits(); renderNotifPanel(); renderRight();
         toast('Notificações marcadas como lidas', null, 'muted');
         return 'keep';
       case 'open-notification': {
         var id = el.dataset.id;
-        if (id && S.readNotifications.indexOf(id) === -1) {
-          S.readNotifications.push(id);
-          save();
-        }
+        if (id) { markRead(id); save(); }
         renderHeaderBits(); renderNotifPanel(); renderRight();
         var href = el.dataset.route || '#/inicio';
         var printId = el.dataset.print || '';
@@ -9079,6 +9209,12 @@ function openPrintImageModal(id) {
 
     // Mantém as notificações (sino, painel e card lateral) sincronizadas em tempo real.
     if (tickCount % 5 === 0 && isLoggedIn()) syncNotifications();
+
+    // Fila de análise de prints: retoma sozinha se sobrou print aguardando ou
+    // se a fila ficou marcada como ocupada depois de o print ser finalizado.
+    if (tickCount % 2 === 0 && isLoggedIn() && (printQueue.length || printQueueBusy)) {
+      try { pumpPrintQueue(); } catch (eQueue) {}
+    }
   }
 
   /* ==========================================================================
@@ -9087,7 +9223,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '2.1', date: '27/12/2026 16:10' };
+  var SITE_BUILD = { version: '2.2', date: '27/12/2026 21:18' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {
@@ -9129,6 +9265,11 @@ function openPrintImageModal(id) {
       }
     });
     if (changed) save();
+    // Se a fila estava presa num print que acabou de ser curado (ou há jobs
+    // aguardando), continua do próximo sem exigir recarregar a página.
+    if (changed || (printQueue.length && !printQueueBusy)) {
+      try { setTimeout(function () { try { pumpPrintQueue(); renderRight(); } catch (e) {} }, 0); } catch (e) {}
+    }
   }
 
   function checkForUpdates() {
@@ -9229,6 +9370,7 @@ function openPrintImageModal(id) {
         return window.FANATIC_API.getState().then(function (out) {
           var data = out.data || {};
           ACCOUNT_FIELDS.forEach(function (f) { if (data[f] !== undefined) S[f] = data[f]; });
+          if (!Array.isArray(S.readNotifications)) S.readNotifications = [];
           accountSavedHash = accountSnapshotHash();
           if (out.updatedAt) accountVersion = out.updatedAt;
           save();

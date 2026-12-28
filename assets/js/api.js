@@ -9,14 +9,31 @@
   // API sempre ativada para produção no Vercel
   var enabled = true;
 
+  // Tempo máximo de espera por resposta do servidor. Sem isso, uma leitura de
+  // IA lenta (ou uma aba suspensa no celular) deixava a promessa pendurada
+  // para sempre e travava a fila de prints até recarregar a página.
+  var DEFAULT_TIMEOUT_MS = 30000;
+
   function call(path, opts) {
     opts = opts || {};
-    return fetch(path, {
+    var timeoutMs = Number(opts.timeout) > 0 ? Number(opts.timeout) : DEFAULT_TIMEOUT_MS;
+    var fetchOpts = {
       method: opts.method || 'GET',
       credentials: 'same-origin',
       headers: opts.body ? { 'Content-Type': 'application/json' } : {},
       body: opts.body ? JSON.stringify(opts.body) : undefined
-    }).then(function (res) {
+    };
+    var timer = null;
+    var ctrl = null;
+    if (typeof AbortController !== 'undefined') {
+      ctrl = new AbortController();
+      fetchOpts.signal = ctrl.signal;
+      timer = setTimeout(function () {
+        try { ctrl.abort(); } catch (e) { /* ignora */ }
+      }, timeoutMs);
+    }
+    function clear() { if (timer) { clearTimeout(timer); timer = null; } }
+    return fetch(path, fetchOpts).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (!res.ok) {
           var err = new Error(data.error || 'Falha na comunicação com o servidor');
@@ -25,6 +42,17 @@
         }
         return data;
       });
+    }).then(function (data) {
+      clear();
+      return data;
+    }, function (err) {
+      clear();
+      if (err && err.name === 'AbortError') {
+        var te = new Error('Tempo esgotado ao falar com o servidor');
+        te.timeout = true;
+        throw te;
+      }
+      throw err;
     });
   }
 
@@ -43,7 +71,7 @@
     auxSend: function (nick, fg, spins) { return call('/api/auxiliar/members', { method: 'POST', body: { nick: nick, fg: fg, spins: spins } }); },
     changePassword: function (nick, newPassword) { return call('/api/auth/password', { method: 'POST', body: { nick: nick, newPassword: newPassword } }); },
     renamePlayer: function (nick, newNick) { return call('/api/site', { method: 'POST', body: { action: 'rename-player', nick: nick, newNick: newNick } }); },
-    analyzePrint: function (image, known) { return call('/api/print/analyze', { method: 'POST', body: { image: image, known: known || [] } }); },
+    analyzePrint: function (image, known) { return call('/api/print/analyze', { method: 'POST', body: { image: image, known: known || [] }, timeout: 60000 }); },
     forgetPrint: function (sig) { return call('/api/print/forget', { method: 'POST', body: { sig: sig } }); }
   };
 })();

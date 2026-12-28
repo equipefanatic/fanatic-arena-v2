@@ -1878,6 +1878,7 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
   color: var(--c-gold-light); vertical-align: middle; flex: none;
 }
 .fntc-seal .ico { width: 11px; height: 11px; }
+.fntc-seal__img { width: 13px; height: 13px; object-fit: contain; display: block; }
 .podium__name .fntc-seal { vertical-align: -2px; }
 
 /* Ranking — busca, destaque do usuário */
@@ -2183,4 +2184,80 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
   .season-numbers-card { padding: 11px; }
   .home-prize { flex-wrap: wrap; }
   .home-prize__body { flex-basis: 55%; }
+}
+
+/* ==========================================================================
+   LETREIRO LED — quem pontuou na última partida enviada (card Ranking Geral)
+   Pequeno, discreto, estilo painel de LED rolando.
+   ========================================================================== */
+.led-ticker {
+  display: flex; align-items: center; gap: 8px;
+  height: 30px; margin: 0 0 10px; padding: 0 10px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #060a06 0%, #030503 100%);
+  border: 1px solid rgba(22, 201, 0, .26);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .03), inset 0 0 16px rgba(0, 0, 0, .95), 0 0 12px rgba(22, 201, 0, .07);
+  overflow: hidden; position: relative;
+}
+.led-ticker__tag {
+  flex: none;
+  display: inline-flex; align-items: center; gap: 4px;
+  padding-right: 8px;
+  border-right: 1px solid rgba(22, 201, 0, .22);
+  font-family: var(--f-display); font-size: 7.5px; font-weight: 800;
+  letter-spacing: .1em; text-transform: uppercase;
+  color: #8dff7a; text-shadow: 0 0 6px rgba(22, 201, 0, .75);
+  white-space: nowrap;
+}
+.led-ticker__tag .ico { width: 10px; height: 10px; opacity: .9; }
+.led-ticker__tag::before {
+  content: ''; width: 5px; height: 5px; border-radius: 50%; flex: none;
+  background: #8dff7a; box-shadow: 0 0 7px 1px rgba(34, 224, 0, .85);
+  animation: ledTickerBlink 1.8s steps(2, start) infinite;
+}
+.led-ticker__screen {
+  flex: 1; min-width: 0; overflow: hidden; position: relative;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
+}
+.led-ticker__track {
+  display: inline-flex; align-items: center;
+  white-space: nowrap; will-change: transform;
+  animation: ledTickerScroll var(--led-dur, 16s) linear infinite;
+}
+.led-ticker:hover .led-ticker__track { animation-play-state: paused; }
+.led-ticker__group { display: inline-flex; align-items: center; flex: none; }
+.led-ticker__item {
+  display: inline-flex; align-items: baseline; gap: 4px;
+  padding: 0 12px; position: relative;
+  font-family: var(--f-alt); font-size: 12.5px; font-weight: 700;
+  letter-spacing: .035em; line-height: 1;
+  color: #c9ffc0; text-shadow: 0 0 6px rgba(34, 224, 0, .5);
+}
+.led-ticker__item + .led-ticker__item::before {
+  content: ''; position: absolute; left: 0; top: 50%;
+  width: 3px; height: 3px; margin-top: -1.5px; border-radius: 50%;
+  background: #3d8f33;
+}
+.led-ticker__item b {
+  font-weight: 800; color: #f3cf55;
+  text-shadow: 0 0 7px rgba(240, 201, 74, .55);
+  font-variant-numeric: tabular-nums;
+}
+@keyframes ledTickerScroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes ledTickerBlink {
+  50% { opacity: .25; }
+}
+@media (max-width: 640px) {
+  .led-ticker { height: 27px; padding: 0 8px; gap: 6px; margin-bottom: 8px; }
+  .led-ticker__tag { font-size: 7px; padding-right: 6px; }
+  .led-ticker__item { font-size: 11.5px; padding: 0 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .led-ticker__track { animation: none; }
+  .led-ticker__screen { overflow-x: auto; scrollbar-width: none; }
+  .led-ticker__tag::before { animation: none; }
 }
