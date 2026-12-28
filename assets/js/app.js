@@ -5068,6 +5068,14 @@
       finishLogin();
     });
   }
+
+  /* ---------- Estado compartilhado do site ---------- */
+  var sharedVersion = null;
+  var sharedSavedHash = null;
+  var sharedSaveTimer = null;
+  var saveSharedWarned = false;
+  var reactionsVersion = null;
+
   function sharedSnapshot() {
     var o = {};
     SHARED_FIELDS.forEach(function (f) { o[f] = S[f]; });
@@ -9374,7 +9382,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '2.8', date: '27/12/2026 22:18' };
+  var SITE_BUILD = { version: '2.9', date: '28/12/2026 00:05' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css'];
 
   function fetchAssetVersion() {
