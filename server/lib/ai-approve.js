@@ -66,12 +66,13 @@ function decidePrint(fields, opts) {
   checks.playerCount = players.length;
 
   if (!players.length) {
-    rejectReasons.push('Nenhum jogador FANATIC identificado no placar (brasão do clã ou TAG FNTC/FANATIC).');
+    reviewReasons.push('Não consegui confirmar os jogadores FANATIC no placar (brasão/TAG) — conferir.');
   } else if (players.length > 8) {
-    rejectReasons.push('Mais de 8 jogadores FANATIC no placar — acima do limite de uma partida.');
+    reviewReasons.push('Mais de 8 jogadores FANATIC no placar — conferir.');
   }
 
-  // Nicks repetidos na mesma leitura = leitura suspeita/duplicada.
+  // Nicks repetidos na mesma leitura = leitura suspeita/duplicada → conferir
+  // (não recusar sozinho, para não perder partida boa por erro de leitura).
   const seen = {};
   const dups = [];
   players.forEach(function (p) {
@@ -81,7 +82,7 @@ function decidePrint(fields, opts) {
     seen[k] = true;
   });
   if (dups.length) {
-    rejectReasons.push('Jogador repetido no placar: ' + dups[0] + '.');
+    reviewReasons.push('Jogador repetido no placar: ' + dups[0] + ' — conferir.');
   }
 
   // 3) Resultado (vitória/derrota) — essencial. Usa a mesma coerência do
@@ -110,10 +111,10 @@ function decidePrint(fields, opts) {
   checks.scoreEnemy = scoreEnemy;
 
   if (!result) {
-    rejectReasons.push('Resultado (vitória/derrota) não identificado no placar.');
+    reviewReasons.push('Resultado (vitória/derrota) não identificado no placar — conferir.');
   } else if (scoreFanatic !== null && scoreEnemy !== null) {
     if (scoreFanatic === scoreEnemy) {
-      rejectReasons.push('Placar inválido: ' + scoreFanatic + ' × ' + scoreEnemy + ' (empate não define vitória/derrota).');
+      reviewReasons.push('Placar ' + scoreFanatic + ' × ' + scoreEnemy + ' (empate) não define vitória/derrota — conferir.');
     } else if (result === 'win' && scoreFanatic < scoreEnemy) {
       reviewReasons.push('Resultado (vitória) e placar (' + scoreFanatic + ' × ' + scoreEnemy + ') se contradizem — conferir.');
     } else if (result === 'loss' && scoreFanatic > scoreEnemy) {

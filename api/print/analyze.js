@@ -36,9 +36,11 @@ const PROMPT = [
   '8. ATENÇÃO À ORDEM DAS COLUNAS NUMÉRICAS DO POINT BLANK: "K / A / D" | "Objetivo" | "Headshot" | "Dano". O 1º número de K/A/D é "kills" (K); o 2º (do meio) é "assists" (A); o 3º é "deaths" (D). NUNCA inverta assists com deaths.',
   '9. Alguns nicks estão sobre cartões/banners coloridos ou escritos em azul/roxo escuro (ex.: "NeghajuFNTC") ou branco sobre fundo claro (ex.: "GrowllarFNTC"). Use a lista de nicks conhecidos abaixo e a faixa de retratos no topo para confirmar a grafia exata, mas NUNCA troque por um jogador que não está naquela linha.',
   '10. O nome do mapa fica no topo central, logo abaixo de "Destruicao" (ex.: "Mansao Secreta", "Midtown", "SandStorm", "SafeHouse").',
-  '11. Se a imagem NÃO for uma tela de placar final de Point Blank, retorne "isScoreboard": false e "players": [].',
+  '11. Se a imagem NÃO for uma tela de placar final de Point Blank, retorne "isScoreboard": false e "players": []. Mesmo com imagem borrada, escura, cortada ou de baixa qualidade, TENTE AO MÁXIMO ler o placar: só use "isScoreboard": false quando realmente não for uma tela de placar final de Point Blank.',
   '12. Não invente: campo ilegível = null.',
-  '13. As estatísticas (kills, assists, deaths, objectives, headshots, damage) são OPCIONAIS: se não der para ler, devolva null. NUNCA deixe de listar um jogador da FANATIC por não conseguir ler os números dele. O essencial é: "side", "winnerSide"/"result" e a lista ORDENADA de jogadores FANATIC (a ordem é a colocação).'
+  '13. As estatísticas (kills, assists, deaths, objectives, headshots, damage) são OPCIONAIS: se não der para ler, devolva null. NUNCA deixe de listar um jogador da FANATIC por não conseguir ler os números dele. O essencial é: "side", "winnerSide"/"result" e a lista ORDENADA de jogadores FANATIC (a ordem é a colocação).',
+  '14. MEMÓRIA DO EMBLEMA E DAS TAGS DO CLÃ: o brasão FANATIC é o emblema/escudo dourado e verde-oliva (símbolo do clã) que aparece na primeira coluna das linhas dos jogadores FANATIC. As TAGs do clã podem variar (FNTC, FANATIC, Fanatic, fntc, com acento ou espaço); trate todas como FANATIC. Procure primeiro o emblema e depois a TAG — os dois confirmam o jogador do clã.',
+  '15. POSIÇÃO/COLOCAÇÃO: a colocação de cada jogador é a ordem das linhas de CIMA PARA BAIXO no lado FANATIC (1º, 2º, 3º...). Liste TODOS os membros do clã nessa ordem exata, mesmo que alguns estejam sem K/D/A legível. Se o placar estiver com baixa qualidade, confie no emblema e nas TAGs para identificar os membros e tente aprovar/entregar a leitura completa.'
 ].join('\n');
 
 const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-2.5-flash'];
@@ -171,8 +173,17 @@ module.exports = async function handler(req, res) {
       .map(function (n) { return String(n || '').trim(); })
       .filter(function (n) { return n && n.length <= 60; })
       .slice(0, 80);
+    // Apelidos/nomes já confirmados pelo ADM (aprendizado das correções): ajudam
+    // a IA a reconhecer o nick certo, o emblema e a posição de cada jogador.
+    const aliasIn = (body.aliases && typeof body.aliases === 'object' && !Array.isArray(body.aliases)) ? body.aliases : {};
+    const aliasPairs = Object.keys(aliasIn).slice(0, 40).map(function (k) {
+      const a = String(k || '').trim().slice(0, 40), b = String(aliasIn[k] || '').trim().slice(0, 60);
+      return (a && b && a.toLowerCase() !== b.toLowerCase()) ? (a + ' → ' + b) : '';
+    }).filter(Boolean);
     const hint = 'Leia este print do placar e devolva o JSON no formato pedido.' +
-      (known.length ? ' Nicks conhecidos do clã FANATIC: ' + known.join(', ') + '.' : '');
+      (known.length ? ' Nicks conhecidos do clã FANATIC: ' + known.join(', ') + '.' : '') +
+      (aliasPairs.length ? ' Apelidos/nomes já confirmados pelo ADM (leitura → nick oficial): ' + aliasPairs.join('; ') + '.' : '') +
+      ' Procure o emblema/brasão do clã FANATIC (dourado/verde-oliva) e as TAGs FNTC/FANATIC/Fanatic/fntc; mantenha a ordem de cima para baixo = colocação (1º, 2º, 3º...).';
 
     const url = process.env.VISION_API_URL || 'https://api.openai.com/v1/chat/completions';
     const models = modelList(process.env.VISION_MODEL || 'gpt-4o-mini');

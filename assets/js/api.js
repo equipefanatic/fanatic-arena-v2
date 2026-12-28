@@ -71,7 +71,7 @@
     auxSend: function (nick, fg, spins) { return call('/api/auxiliar/members', { method: 'POST', body: { nick: nick, fg: fg, spins: spins } }); },
     changePassword: function (nick, newPassword) { return call('/api/auth/password', { method: 'POST', body: { nick: nick, newPassword: newPassword } }); },
     renamePlayer: function (nick, newNick) { return call('/api/site', { method: 'POST', body: { action: 'rename-player', nick: nick, newNick: newNick } }); },
-    analyzePrint: function (image, known, printId) { return call('/api/print/analyze', { method: 'POST', body: { image: image, known: known || [], printId: printId || '' }, timeout: 60000 }); },
+    analyzePrint: function (image, known, printId, aliases) { return call('/api/print/analyze', { method: 'POST', body: { image: image, known: known || [], printId: printId || '', aliases: aliases || {} }, timeout: 60000 }); },
     forgetPrint: function (sig) { return call('/api/print/forget', { method: 'POST', body: { sig: sig } }); }
   };
 })();

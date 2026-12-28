@@ -3440,7 +3440,7 @@
         });
       };
       if (apiEnabled()) {
-        window.FANATIC_API.analyzePrint(apiImage, clanMemberNicks(), id).then(function (r) {
+        window.FANATIC_API.analyzePrint(apiImage, clanMemberNicks(), id, (S.learning && S.learning.nickAliases) || {}).then(function (r) {
           if (r && r.duplicate) finishServer({ duplicate: true });
           else if (r && r.fields) finishServer({ fields: r.fields, source: r.source || 'ia', sig: r.sig, decision: r.decision || null, ai: r.ai || null });
           else tryLocal('Resposta vazia da IA');
@@ -3754,11 +3754,16 @@
       rec.status = 'pending';
       rec.statusNote = 'IA FANATIC em dúvida: ' + (aiReasons[0] || 'confira o print');
     } else if (aiKind === 'approve') {
-      // Segurança extra: se ainda restar alguma pendência de leitura (ex.: nick
-      // incerto), o print vai para conferência em vez de aprovar sozinho.
-      if (analysis.issues.length) {
+      // Aprovar o máximo possível: pendências leves de leitura (nick aproximado
+      // já reconhecido ou divergência de quantidade) NÃO impedem a aprovação
+      // quando o motor já confirmou resultado + membros + ordem. Só vai para
+      // conferência se houver uma pendência realmente bloqueante.
+      var blocking = (analysis.issues || []).filter(function (t) {
+        return !/^Nick incerto:/i.test(t) && !/^Quantidade de jogadores FANATIC/i.test(t);
+      });
+      if (blocking.length) {
         rec.status = 'pending';
-        rec.statusNote = analysis.issues[0];
+        rec.statusNote = blocking[0];
       } else {
         autoApprovePrint('Aprovada pela IA FANATIC');
       }
@@ -4707,7 +4712,7 @@
         toast('Sem imagem salva', 'Este print não tem imagem no servidor. Peça para o membro reenviar.', 'gold');
         return;
       }
-      window.FANATIC_API.analyzePrint(image, clanMemberNicks(), id).then(function (r) {
+      window.FANATIC_API.analyzePrint(image, clanMemberNicks(), id, (S.learning && S.learning.nickAliases) || {}).then(function (r) {
         if (r && r.duplicate) {
           toast('Imagem duplicada', 'Esta imagem já foi analisada/enviada antes. Confira a duplicidade antes de aprovar.', 'gold');
           return;
@@ -9972,7 +9977,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '5.0', date: '28/12/2026 14:02' };
+  var SITE_BUILD = { version: '5.1', date: '28/12/2026 14:05' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
