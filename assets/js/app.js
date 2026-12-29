@@ -4763,6 +4763,8 @@
         m.status = 'rejected';
         m.rejectNote = 'Aprovação desfeita pelo ADM';
         m.statusNote = 'Aprovação desfeita';
+        m.reviewedAt = Date.now();
+        m.review = { by: isMaster() ? 'Master' : 'Auxiliar', at: m.reviewedAt };
         adminLog('Partida ' + String(m.id).toUpperCase() + ' enviada por ' + (m.owner || SELF_NICK) + ': aprovação desfeita pelo ADM (pontos e FG estornados).', 'WARN', 'gold');
         save();
         applyAdminData();
@@ -10095,7 +10097,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '5.6', date: '29/12/2026 02:20' };
+  var SITE_BUILD = { version: '5.7', date: '29/12/2026 02:45' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

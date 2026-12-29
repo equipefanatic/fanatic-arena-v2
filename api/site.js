@@ -9,7 +9,7 @@ const aiApprove = require('../server/lib/ai-approve');
 /* Versão publicada do site (manter igual ao SITE_BUILD.version de assets/js/app.js).
    Vai em todas as respostas de sincronização para o auto-update dos clientes:
    quem estiver com uma versão mais antiga aberta recarrega sozinho. */
-const APP_BUILD = '5.6';
+const APP_BUILD = '5.7';
 
 /* Estado compartilhado do site: leitura pública e escrita só do Master. */
 function canManage(acc) {
@@ -869,6 +869,191 @@ function mergeServerPrintCredits(data, currentNow) {
       });
       if (Number(q.fgAmount) > 0) p.fgCredited = true;
     });
+  } catch (e) { /* não bloqueia o salvamento */ }
+}
+
+function rawNorm(v) { return String(v == null ? '' : v).normalize('NFKC').trim().toLowerCase(); }
+function exactMemberKey(members, nick) {
+  const nk = rawNorm(nick);
+  if (!nk) return null;
+  const keys = Object.keys(members || {});
+  let hit = keys.filter(function (k) { return rawNorm(k) === nk; })[0];
+  if (!hit) hit = keys.filter(function (k) { const r = members[k]; return r && r.nick && rawNorm(r.nick) === nk; })[0];
+  return hit || null;
+}
+function printRevision(p) {
+  return Math.max(
+    Number(p && p.correctedAt) || 0,
+    Number(p && p.reviewedAt) || 0,
+    Number(p && p.approvedAt) || 0,
+    Number(p && p.at) || 0
+  );
+}
+
+/* Partidas: um snapshot antigo do Master nunca apaga nem rebaixa partidas que
+   o servidor já tem (aprovada/corrigida/recusada). Para cada id fica a versão
+   mais recente (revisão = maior timestamp de decisão/correção). Exclusão só
+   pela ação delete-print (printsDeleted). */
+function mergePrintsForMaster(incomingList, currentList, deletedIds) {
+  const del = {};
+  (Array.isArray(deletedIds) ? deletedIds : []).forEach(function (id) { del[String(id)] = true; });
+  const byId = {};
+  const order = [];
+  function add(p) {
+    if (!p || !p.id) return;
+    const id = String(p.id);
+    if (del[id]) return;
+    if (!byId[id]) { byId[id] = p; order.push(id); return; }
+    if (printRevision(p) > printRevision(byId[id])) byId[id] = p;
+  }
+  (Array.isArray(currentList) ? currentList : []).forEach(add);
+  (Array.isArray(incomingList) ? incomingList : []).forEach(add);
+  return order.map(function (id) { return byId[id]; });
+}
+
+/* Estatísticas (pontos/V/D/K/D/A) derivadas no servidor: base guardada em
+   __statsGuard + prêmios das partidas aprovadas desde o corte. Assim nenhum
+   snapshot atrasado consegue reverter pontos, e recusar/desfazer/corrigir uma
+   partida recalcula tudo certo automaticamente. */
+function reconcileStatsGuard(data, currentNow) {
+  try {
+    const curGuard = (currentNow && currentNow.__statsGuard && typeof currentNow.__statsGuard === 'object' && currentNow.__statsGuard.base) ? currentNow.__statsGuard : null;
+    const incGuard = (data && data.__statsGuard && typeof data.__statsGuard === 'object' && data.__statsGuard.base) ? data.__statsGuard : null;
+    const guard = incGuard || curGuard;
+    if (!guard) return;
+    const cutoff = Number(guard.cutoff) || 0;
+    data.__statsGuard = { cutoff: cutoff, base: guard.base };
+    data.adminData = (data.adminData && typeof data.adminData === 'object' && !Array.isArray(data.adminData)) ? data.adminData : {};
+    data.adminData.members = (data.adminData.members && typeof data.adminData.members === 'object' && !Array.isArray(data.adminData.members)) ? data.adminData.members : {};
+    const members = data.adminData.members;
+    const ps = Array.isArray(data.matchPrints) ? data.matchPrints : [];
+    const acc = {};
+    ps.forEach(function (p) {
+      if (!p || p.status !== 'approved') return;
+      if ((Number(p.approvedAt || p.at) || 0) < cutoff) return;
+      const f = (p.analysis && p.analysis.fields) || {};
+      const win = f.result === 'win';
+      const loss = f.result === 'loss';
+      (Array.isArray(p.awards) ? p.awards : []).forEach(function (a) {
+        if (!a || !a.nick) return;
+        const rowKey = exactMemberKey(members, a.nick) || canonicalDisplayNick(a.nick);
+        const o = acc[rowKey] || (acc[rowKey] = { pts: 0, wins: 0, losses: 0, kills: 0, deaths: 0, assists: 0 });
+        o.pts += Number(a.pts) || 0;
+        if (win) o.wins += 1; else if (loss) o.losses += 1;
+        o.kills += Number(a.kills) || 0;
+        o.deaths += Number(a.deaths) || 0;
+        o.assists += Number(a.assists) || 0;
+      });
+    });
+    const doneRows = {};
+    const base = guard.base || {};
+    Object.keys(base).forEach(function (oldKey) {
+      const curKey = exactMemberKey(members, oldKey) || exactMemberKey(members, canonicalDisplayNick(oldKey));
+      if (!curKey || doneRows[curKey]) return;
+      const row = members[curKey];
+      const old = base[oldKey] || {};
+      if (!row) return;
+      const a = acc[curKey] || { pts: 0, wins: 0, losses: 0, kills: 0, deaths: 0, assists: 0 };
+      row.points = Math.max(0, Math.round((Number(old.points) || 0) + a.pts));
+      row.wins = Math.max(0, Math.round((Number(old.wins) || 0) + a.wins));
+      row.losses = Math.max(0, Math.round((Number(old.losses) || 0) + a.losses));
+      row.kills = Math.max(0, Math.round((Number(old.kills) || 0) + a.kills));
+      row.deaths = Math.max(0, Math.round((Number(old.deaths) || 0) + a.deaths));
+      row.assists = Math.max(0, Math.round((Number(old.assists) || 0) + a.assists));
+      doneRows[curKey] = true;
+    });
+    Object.keys(acc).forEach(function (curKey) {
+      if (doneRows[curKey]) return;
+      if (exactMemberKey(base, curKey)) return;
+      const row = members[curKey];
+      if (!row || row._deleted) return;
+      const a = acc[curKey];
+      row.points = Math.max(0, Math.round(a.pts));
+      row.wins = Math.max(0, Math.round(a.wins));
+      row.losses = Math.max(0, Math.round(a.losses));
+      row.kills = Math.max(0, Math.round(a.kills));
+      row.deaths = Math.max(0, Math.round(a.deaths));
+      row.assists = Math.max(0, Math.round(a.assists));
+      doneRows[curKey] = true;
+    });
+  } catch (e) { /* não bloqueia o salvamento */ }
+}
+
+/* Créditos de FG/giros das partidas: o que o servidor já concedeu (fila de
+   prêmios + marcador do print) fica registrado em __fgGuard e é reaplicado se
+   um snapshot atrasado não trouxer. Nunca credita duas vezes (id do prêmio). */
+function reconcileFgGuard(data, currentNow) {
+  try {
+    const curG = (currentNow && currentNow.__fgGuard && typeof currentNow.__fgGuard === 'object') ? currentNow.__fgGuard : {};
+    const incG = (data && data.__fgGuard && typeof data.__fgGuard === 'object') ? data.__fgGuard : {};
+    const grants = Object.assign({}, curG.grants || {}, incG.grants || {});
+    const claimFix = incG.claimFix || curG.claimFix || null;
+    data.adminData = (data.adminData && typeof data.adminData === 'object' && !Array.isArray(data.adminData)) ? data.adminData : {};
+    data.adminData.members = (data.adminData.members && typeof data.adminData.members === 'object' && !Array.isArray(data.adminData.members)) ? data.adminData.members : {};
+    const members = data.adminData.members;
+    // Aprende/registra os créditos já concedidos (entradas de fila printfg-/printspin-).
+    [members, (currentNow && currentNow.adminData && currentNow.adminData.members) || {}].forEach(function (mem) {
+      Object.keys(mem || {}).forEach(function (k) {
+        const row = mem[k];
+        if (!row || !Array.isArray(row.prizeQueue)) return;
+        row.prizeQueue.forEach(function (g) {
+          if (!g || !g.id) return;
+          const gid = String(g.id);
+          if (!/^printfg-|^printspin-/.test(gid)) return;
+          if (!grants[gid]) {
+            grants[gid] = {
+              id: gid, nick: (row.nick || k),
+              fg: g.type === 'fg' ? (Number(g.qty) || 0) : 0,
+              spin: g.type === 'spins' ? 1 : 0,
+              printId: g.printId || null, at: g.at || Date.now()
+            };
+          }
+        });
+      });
+    });
+    // Reaplica na fila/saldo quem faltar (snapshot antigo) e garante credited no print.
+    const ps = Array.isArray(data.matchPrints) ? data.matchPrints : [];
+    const printById = {};
+    ps.forEach(function (p) { if (p && p.id) printById[String(p.id)] = p; });
+    Object.keys(grants).forEach(function (gid) {
+      const g = grants[gid];
+      if (!g || !g.nick) return;
+      const ck = canonicalDisplayNick(g.nick);
+      const rowKey = exactMemberKey(members, ck) || ck;
+      let row = members[rowKey];
+      if (!row) {
+        const curRow = (currentNow && currentNow.adminData && currentNow.adminData.members && exactMemberKey(currentNow.adminData.members, ck)) ? currentNow.adminData.members[exactMemberKey(currentNow.adminData.members, ck)] : null;
+        row = members[rowKey] = Object.assign({ nick: ck, role: 'Membro', status: 'Sem conta', fg: 0 }, curRow || {});
+      }
+      row.prizeQueue = Array.isArray(row.prizeQueue) ? row.prizeQueue.slice() : [];
+      const has = row.prizeQueue.some(function (x) { return x && String(x.id) === gid; });
+      if (!has) {
+        const entry = {
+          id: gid, type: g.spin ? 'spins' : 'fg', qty: g.spin ? 1 : (Number(g.fg) || 0),
+          label: g.spin ? ('+1 giro bônus • 25 vitórias (partida ' + String(g.printId || '').toUpperCase() + ')')
+            : ('+' + String(g.fg || 0).replace('.', ',') + ' FG • Partida ' + String(g.printId || '').toUpperCase()),
+          source: 'FG de partida aprovada', by: 'IA FANATIC', printId: g.printId, at: g.at || Date.now()
+        };
+        row.prizeQueue.push(entry);
+        if (Number(g.fg) > 0) row.fg = round2n(Math.max(0, (Number(row.fg) || 0) + (Number(g.fg) || 0)));
+      }
+      members[rowKey] = row;
+      const p = g.printId ? printById[String(g.printId)] : null;
+      if (p) {
+        p.credited = (p.credited && typeof p.credited === 'object' && !Array.isArray(p.credited)) ? p.credited : {};
+        p.credited[ck] = true;
+      }
+    });
+    if (claimFix && claimFix.nick && claimFix.marker) {
+      const ck = canonicalDisplayNick(claimFix.nick);
+      const rowKey = exactMemberKey(members, ck) || ck;
+      const row = members[rowKey];
+      if (row && !row[claimFix.marker]) {
+        row.fg = round2n(Math.max(0, (Number(row.fg) || 0) + (Number(claimFix.delta) || 0)));
+        row[claimFix.marker] = true;
+      }
+    }
+    data.__fgGuard = { grants: grants, claimFix: claimFix };
   } catch (e) { /* não bloqueia o salvamento */ }
 }
 
@@ -1958,6 +2143,15 @@ module.exports = async function handler(req, res) {
     } else {
       // Master: preserva logs/pedidos criados por membros em snapshots antigos.
       data = Object.assign({}, data);
+      // Partidas: um snapshot antigo nunca apaga nem rebaixa partidas já
+      // decididas/corrigidas no servidor (só a ação delete-print exclui).
+      const masterDeletedPrints = cleanOrderIdList(
+        (Array.isArray(currentNow.printsDeleted) ? currentNow.printsDeleted : []).concat(
+          Array.isArray(data.printsDeleted) ? data.printsDeleted : []
+        )
+      );
+      data.printsDeleted = masterDeletedPrints;
+      data.matchPrints = mergePrintsForMaster(data.matchPrints, currentNow.matchPrints, masterDeletedPrints);
       if (data.bingo !== undefined) data.bingo = mergeBingo(currentNow.bingo, data.bingo, true, acc.nick);
       if (data.drawResults !== undefined) data.drawResults = mergeDrawResults(currentNow.drawResults, data.drawResults);
       if (data.learning !== undefined) data.learning = mergeLearningAliases(currentNow.learning, data.learning, (currentNow.adminData && currentNow.adminData.members) || {});
@@ -1976,6 +2170,10 @@ module.exports = async function handler(req, res) {
       // Partidas aprovadas neste snapshot: pontos/estatísticas aplicados no
       // servidor sobre o estado atual, garantindo distribuição 100% correta.
       reconcileMasterApproved(data, currentNow);
+      // Estatísticas derivadas (base + partidas aprovadas) e créditos de FG
+      // blindados contra snapshots atrasados.
+      reconcileStatsGuard(data, currentNow);
+      reconcileFgGuard(data, currentNow);
     }
 
     // Prints excluídos pelo Master nunca voltam por snapshots antigos/outros aparelhos.
