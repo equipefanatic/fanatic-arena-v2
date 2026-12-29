@@ -1214,6 +1214,7 @@
       seasonPayout: null,
       admTab: 'overview',
       profile: null,
+      pbGoal: null,
       adminData: emptyAdminData(),
       deadlines: {}
     };
@@ -5490,6 +5491,186 @@
   }
 
   /* ==========================================================================
+     OBJETIVO DE PATENTE PB — cronograma de XP do membro (painel do membro)
+     XP atual, XP da meta, prazo (ou XP por dia) e registros diários ficam
+     salvos na conta do membro (S.pbGoal, sincronizado pelo /api/state).
+     ========================================================================== */
+  function pbLocalDateKey(ts) {
+    var d = new Date(Number(ts) || Date.now());
+    var m = d.getMonth() + 1, day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+  }
+
+  /* Aceita "12.000.000", "12mi", "52,3mi", "500mil", "500k", "1.500.000" etc. */
+  function parseXpInput(raw) {
+    var s = String(raw == null ? '' : raw).trim().toLowerCase();
+    if (!s) return NaN;
+    s = s.replace(/\s+/g, '').replace(/xp/g, '').replace(/pontos?/g, '');
+    var mult = 1;
+    var m = s.match(/(milhões|milhoes|milhão|milhao|mil|mi|m|k|bi|b)$/);
+    if (m) {
+      var suf = m[1];
+      s = s.slice(0, s.length - suf.length);
+      if (suf === 'b' || suf === 'bi') mult = 1000000000;
+      else if (suf === 'k' || suf === 'mil') mult = 1000;
+      else mult = 1000000;
+    }
+    if (!s || !/^[0-9.,]+$/.test(s)) return NaN;
+    var hasDot = s.indexOf('.') !== -1, hasComma = s.indexOf(',') !== -1;
+    var numStr;
+    if (hasDot && hasComma) {
+      if (s.lastIndexOf(',') > s.lastIndexOf('.')) numStr = s.replace(/\./g, '').replace(',', '.');
+      else numStr = s.replace(/,/g, '');
+    } else if (hasComma) {
+      var commas = s.split(',');
+      if (commas.length > 2 || (commas.length === 2 && commas[1].length === 3 && commas[0].length >= 1 && commas[0].length <= 3 && mult === 1)) {
+        numStr = s.replace(/,/g, '');
+      } else {
+        numStr = s.replace(',', '.');
+      }
+    } else if (hasDot) {
+      var dots = s.split('.');
+      if (dots.length > 2 || (dots.length === 2 && dots[1].length === 3)) numStr = s.replace(/\./g, '');
+      else numStr = s;
+    } else {
+      numStr = s;
+    }
+    var n = parseFloat(numStr);
+    if (!isFinite(n) || n < 0) return NaN;
+    return Math.round(n * mult);
+  }
+
+  function pbGoalEditFormHtml(plan) {
+    var entries = (plan && Array.isArray(plan.entries)) ? plan.entries : [];
+    var sumEntries = entries.reduce(function (s, e) { return s + (Number(e.xp) || 0); }, 0);
+    var currentXp = plan ? (Math.max(0, Number(plan.baseXp) || 0) + sumEntries) : 0;
+    var mode = plan && plan.mode === 'perDay' && Number(plan.perDayGoal) > 0 ? 'perDay' : 'days';
+    if (plan && mode === 'days' && !(Number(plan.daysGoal) > 0) && Number(plan.perDayGoal) > 0) mode = 'perDay';
+    var daysVal = plan && Number(plan.daysGoal) > 0 ? String(plan.daysGoal) : '';
+    var perVal = plan && Number(plan.perDayGoal) > 0 ? fmt(plan.perDayGoal) : '';
+    function pbModeField(fieldMode, label, inputId, name, placeholder, value, hidden) {
+      return '<div class="field" data-pb-field="' + fieldMode + '"' + (hidden ? ' style="display:none"' : '') + '>' +
+        '<label class="field__label" for="' + inputId + '">' + esc(label) + '</label>' +
+        '<input class="input" id="' + inputId + '" name="' + name + '" type="text" inputmode="decimal" autocomplete="off" placeholder="' + esc(placeholder) + '" value="' + esc(value) + '"></div>';
+    }
+    return '<form id="pbGoalModalForm" data-admin-form="pbgoal" novalidate>' +
+      '<div class="form-grid">' +
+        adminField('Patente atual (opcional)', '<input class="input" id="pbgFrom" name="fromLabel" type="text" maxlength="24" placeholder="Ex.: 2 estrelas" value="' + esc(plan && plan.fromLabel || '') + '" autocomplete="off">', { id: 'pbgFrom' }) +
+        adminField('Patente meta (opcional)', '<input class="input" id="pbgTo" name="toLabel" type="text" maxlength="24" placeholder="Ex.: 4 estrelas" value="' + esc(plan && plan.toLabel || '') + '" autocomplete="off">', { id: 'pbgTo' }) +
+        adminField('XP atual', '<input class="input" id="pbgBase" name="baseXp" type="text" inputmode="decimal" placeholder="Ex.: 12.000.000 ou 12mi" value="' + esc(plan ? currentXp : '') + '" autocomplete="off" required>', { id: 'pbgBase' }) +
+        adminField('XP da meta', '<input class="input" id="pbgTarget" name="targetXp" type="text" inputmode="decimal" placeholder="Ex.: 52.300.000 ou 52,3mi" value="' + esc(plan && Number(plan.targetXp) > 0 ? fmt(plan.targetXp) : '') + '" autocomplete="off" required>', { id: 'pbgTarget' }) +
+        adminField('Calcular com base em', '<select class="select" id="pbgMode" name="planMode" data-pb-mode>' +
+          '<option value="days"' + (mode === 'days' ? ' selected' : '') + '>Prazo em dias</option>' +
+          '<option value="perDay"' + (mode === 'perDay' ? ' selected' : '') + '>XP por dia</option>' +
+        '</select>', { id: 'pbgMode' }) +
+      '</div>' +
+      '<div class="form-grid" style="margin-top:12px">' +
+        pbModeField('days', 'Prazo (dias)', 'pbgDays', 'daysGoal', 'Ex.: 30', daysVal, mode !== 'days') +
+        pbModeField('perDay', 'XP por dia', 'pbgPerDay', 'perDayGoal', 'Ex.: 500.000 ou 500mil', perVal, mode !== 'perDay') +
+      '</div>' +
+      (sumEntries > 0 ? '<p class="pb-goal__hint">Você já registrou <strong>' + fmt(sumEntries) + ' XP</strong> em ' + entries.length + ' dia(s). Ao editar, o XP atual digitado mantém esses registros (a base é ajustada automaticamente).</p>' : '') +
+      adminFormFoot('Salvar meta', 'target') +
+    '</form>';
+  }
+
+  function openPbGoalModal() {
+    var plan = (S.pbGoal && typeof S.pbGoal === 'object') ? S.pbGoal : null;
+    openModal({
+      title: 'Editar meta de patente PB',
+      eyebrow: 'Área do Membro',
+      icon: 'target',
+      body: pbGoalEditFormHtml(plan)
+    });
+  }
+
+  function submitPbGoal(form) {
+    if (!requireLogin('planejar sua meta de XP')) return;
+    var fd = new FormData(form);
+    var fromLabel = String(fd.get('fromLabel') || '').trim().slice(0, 24);
+    var toLabel = String(fd.get('toLabel') || '').trim().slice(0, 24);
+    var baseXp = parseXpInput(fd.get('baseXp'));
+    var targetXp = parseXpInput(fd.get('targetXp'));
+    if (!isFinite(baseXp) || baseXp < 0) { toast('XP atual inválido', 'Digite o XP atual. Ex.: 12.000.000 ou 12mi.', 'gold'); return; }
+    if (!isFinite(targetXp) || targetXp <= 0) { toast('XP da meta inválido', 'Digite o XP que você quer alcançar. Ex.: 52.300.000 ou 52,3mi.', 'gold'); return; }
+    if (targetXp <= baseXp) { toast('Meta menor que o XP atual', 'O XP da meta precisa ser maior que o XP atual.', 'gold'); return; }
+    if (targetXp > 999999999999) { toast('XP muito alto', 'Confira o valor da meta (limite 999 bilhões).', 'gold'); return; }
+    var mode = String(fd.get('planMode') || 'days') === 'perDay' ? 'perDay' : 'days';
+    var daysGoal = 0, perDayGoal = 0;
+    if (mode === 'days') {
+      daysGoal = parseInt(fd.get('daysGoal'), 10);
+      if (!isFinite(daysGoal) || daysGoal < 1 || daysGoal > 3650) { toast('Prazo inválido', 'Informe o prazo em dias (1 a 3650).', 'gold'); return; }
+    } else {
+      perDayGoal = parseXpInput(fd.get('perDayGoal'));
+      if (!isFinite(perDayGoal) || perDayGoal <= 0) { toast('XP por dia inválido', 'Informe quanto de XP pretende fazer por dia. Ex.: 500.000 ou 500mil.', 'gold'); return; }
+      if (perDayGoal > 999999999999) { toast('XP por dia muito alto', 'Confira o valor informado.', 'gold'); return; }
+    }
+    var prev = (S.pbGoal && typeof S.pbGoal === 'object') ? S.pbGoal : null;
+    var entries = [];
+    if (prev && Array.isArray(prev.entries)) {
+      entries = prev.entries.filter(function (e) { return e && /^\d{4}-\d{2}-\d{2}$/.test(String(e.date)) && Number(e.xp) > 0; })
+        .map(function (e) { return { date: String(e.date).slice(0, 10), xp: Math.round(Number(e.xp) || 0), at: Number(e.at) || Date.now() }; });
+    }
+    var sumEntries = entries.reduce(function (s, e) { return s + (Number(e.xp) || 0); }, 0);
+    if (sumEntries > baseXp) {
+      toast('XP atual menor que os registros', 'Você já registrou ' + fmt(sumEntries) + ' XP nos registros diários. Remova algum registro ou informe um XP atual maior ou igual.', 'gold');
+      return;
+    }
+    var newBaseXp = Math.round(baseXp - sumEntries);
+    var now = Date.now();
+    S.pbGoal = {
+      fromLabel: fromLabel, toLabel: toLabel,
+      baseXp: newBaseXp, targetXp: Math.round(targetXp),
+      mode: mode, daysGoal: daysGoal, perDayGoal: perDayGoal,
+      startAt: prev && prev.startAt ? Number(prev.startAt) : now,
+      entries: entries,
+      createdAt: prev && prev.createdAt ? prev.createdAt : now,
+      updatedAt: now
+    };
+    save();
+    var wasModal = !!(form.closest && form.closest('#modalRoot'));
+    if (wasModal) closeModal();
+    refresh();
+    var falta = Math.max(0, targetXp - baseXp);
+    if (mode === 'days') {
+      toast('Cronograma salvo!', 'Faltam ' + fmt(falta) + ' XP: ' + fmt(Math.ceil(falta / daysGoal)) + ' XP/dia durante ' + daysGoal + ' dias.', 'gold');
+    } else {
+      var dNeed = Math.ceil(falta / perDayGoal);
+      toast('Cronograma salvo!', 'Faltam ' + fmt(falta) + ' XP: ' + dNeed + ' dia' + (dNeed === 1 ? '' : 's') + ' no ritmo de ' + fmt(perDayGoal) + ' XP/dia.', 'gold');
+    }
+  }
+
+  function submitPbGoalLog(form) {
+    if (!requireLogin('registrar XP diário')) return;
+    var plan = S.pbGoal;
+    if (!plan || typeof plan !== 'object' || !(Number(plan.targetXp) > 0)) {
+      toast('Crie sua meta primeiro', 'Defina XP atual, XP da meta e o prazo para começar a registrar o XP diário.', 'gold');
+      return;
+    }
+    var fd = new FormData(form);
+    var todayKey = pbLocalDateKey(Date.now());
+    var dateKey = String(fd.get('xpDate') || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) dateKey = todayKey;
+    if (dateKey > todayKey) { toast('Data inválida', 'Não dá para registrar XP de uma data futura.', 'gold'); return; }
+    var xp = parseXpInput(fd.get('xpAmount'));
+    if (!isFinite(xp) || xp <= 0) { toast('XP inválido', 'Informe a quantidade de XP ganha no dia. Ex.: 800.000 ou 1,5mi.', 'gold'); return; }
+    if (xp > 999999999999) { toast('Valor muito alto', 'Confira o XP informado.', 'gold'); return; }
+    plan.entries = Array.isArray(plan.entries) ? plan.entries.slice() : [];
+    var hit = plan.entries.filter(function (e) { return e && e.date === dateKey; })[0];
+    if (hit) { hit.xp = Math.round((Number(hit.xp) || 0) + xp); hit.at = Date.now(); }
+    else plan.entries.push({ date: dateKey, xp: Math.round(xp), at: Date.now() });
+    plan.entries.sort(function (a, b) { return String(a.date) < String(b.date) ? -1 : (String(a.date) > String(b.date) ? 1 : 0); });
+    if (plan.entries.length > 500) plan.entries = plan.entries.slice(-500);
+    plan.updatedAt = Date.now();
+    save();
+    refresh();
+    var total = (Number(plan.baseXp) || 0) + plan.entries.reduce(function (s, e) { return s + (Number(e.xp) || 0); }, 0);
+    var remaining = Math.max(0, (Number(plan.targetXp) || 0) - total);
+    var whenTxt = dateKey === todayKey ? 'hoje' : dateKey.split('-').reverse().join('/');
+    if (remaining <= 0) toast('Meta de patente batida!', '+' + fmt(xp) + ' XP em ' + whenTxt + '. Você alcançou a meta de ' + fmt(plan.targetXp) + ' XP!', 'gold');
+    else toast('XP registrado!', '+' + fmt(xp) + ' XP em ' + whenTxt + '. Faltam ' + fmt(remaining) + ' XP para a meta.', 'neon');
+  }
+
+  /* ==========================================================================
      SESSÃO / LOGIN
      Jogar bingo, girar a roleta ou resgatar prêmios exige sessão iniciada.
      ========================================================================== */
@@ -5503,7 +5684,7 @@
      carregados. A identidade exibida acompanha a sessão. */
   var ACCOUNT_FIELDS = ['fg', 'bonusSpins', 'lastBonusDate', 'lastSpinBonusDate', 'lastBonusAmount', 'bonusStreak',
     'goldDoubleUntil', 'pointsDoubleUntil', 'spins', 'ledger', 'claimedAchievements', 'ownedItems', 'tickets', 'ticketNumbers', 'ticketSeq',
-    'myPrizes', 'claimedAdminPrizes', 'readNotifications', 'profile', 'onboarding', 'missions', 'equippedPet'];
+    'myPrizes', 'claimedAdminPrizes', 'readNotifications', 'profile', 'onboarding', 'missions', 'equippedPet', 'pbGoal'];
 
   /* Campos COMPARTILHADOS do site (todos os visitantes veem o mesmo):
      configuração do ADM, ranking, loja, bingo, sorteios, XP do clã, etc. */
@@ -5545,7 +5726,7 @@
       lastBonusDate: null, lastSpinBonusDate: null, lastBonusAmount: 0, bonusStreak: 0,
       goldDoubleUntil: 0, pointsDoubleUntil: 0,
       spins: [], ledger: [], claimedAchievements: [], ownedItems: [], tickets: {}, ticketNumbers: {}, ticketSeq: 14561,
-      myPrizes: [], claimedAdminPrizes: [], readNotifications: [], profile: null,
+      myPrizes: [], claimedAdminPrizes: [], readNotifications: [], profile: null, pbGoal: null,
       onboarding: { tourSeen: false, dismissed: false }, missions: {}, equippedPet: ''
     };
   }
@@ -9248,6 +9429,8 @@ function openPrintImageModal(id) {
       case 'renameplayer': submitAdminRenamePlayer(form); return;
       case 'selfnick': submitChangeNick(form); return;
       case 'selfpass': submitChangePassword(form); return;
+      case 'pbgoal': submitPbGoal(form); return;
+      case 'pblog': submitPbGoalLog(form); return;
       case 'register': submitRegister(form); return;
       case 'recover': submitRecover(form); return;
       case 'auxsend': submitAuxSend(form); return;
@@ -9575,6 +9758,33 @@ function openPrintImageModal(id) {
       case 'edit-profile': if (!requireLogin('editar o perfil')) return; openEditProfile(); return;
       case 'change-nick': if (!requireLogin('alterar o nick')) return; openChangeNickModal(); return;
       case 'change-password': if (!requireLogin('alterar a senha')) return; openChangePasswordModal(); return;
+      case 'pbgoal-edit': if (!requireLogin('editar sua meta de patente')) return; openPbGoalModal(); return;
+      case 'pbgoal-clear':
+        if (!requireLogin('limpar sua meta de patente')) return;
+        confirmModal({
+          tone: 'gold', icon: 'trash', eyebrow: 'Objetivo de Patente PB', title: 'Limpar meta de XP?', confirmLabel: 'Limpar meta',
+          body: '<p>O cronograma e os registros diários de XP serão apagados da sua conta.</p>',
+          onConfirm: function () {
+            S.pbGoal = null;
+            save();
+            refresh();
+            toast('Meta removida', 'Você pode montar um novo cronograma quando quiser.', 'muted');
+          }
+        });
+        return;
+      case 'pblog-del': {
+        if (!requireLogin('remover registro de XP')) return;
+        var delPbDate = String(el.dataset.date || '');
+        var planDel = S.pbGoal;
+        if (planDel && Array.isArray(planDel.entries) && delPbDate) {
+          planDel.entries = planDel.entries.filter(function (e) { return !e || e.date !== delPbDate; });
+          planDel.updatedAt = Date.now();
+          save();
+          refresh();
+          toast('Registro removido', 'O XP de ' + delPbDate.split('-').reverse().join('/') + ' saiu do progresso.', 'muted');
+        }
+        return;
+      }
       case 'take-ticket': {
         var tid = el.dataset.id;
         S.auxTickets[tid] = 'mine';
@@ -9784,6 +9994,15 @@ function openPrintImageModal(id) {
             : t.value === 'other' ? 'Descreva o prêmio (obrigatório para "Outro prêmio")'
               : t.value === 'mascot' ? 'Observação opcional (ex.: motivo do prêmio)'
                 : 'Ex.: motivo do prêmio, evento, correção...';
+      }
+    } else if (t.matches('[data-pb-mode]')) {
+      var pbFormEl = t.closest ? t.closest('form') : null;
+      if (pbFormEl) {
+        var pbModeSel = t.value === 'perDay' ? 'perDay' : 'days';
+        var pbModeFields = pbFormEl.querySelectorAll('[data-pb-field]');
+        for (var pbI = 0; pbI < pbModeFields.length; pbI++) {
+          pbModeFields[pbI].style.display = pbModeFields[pbI].getAttribute('data-pb-field') === pbModeSel ? '' : 'none';
+        }
       }
     } else if (t.dataset.seloColors) {
       updateSeloPreview(t.dataset.seloColors);
@@ -10097,7 +10316,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '5.8', date: '29/12/2026 03:00' };
+  var SITE_BUILD = { version: '5.9', date: '29/12/2026 03:20' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

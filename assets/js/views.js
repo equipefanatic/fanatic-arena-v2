@@ -2039,6 +2039,194 @@
   /* ==========================================================================
      ÁREA DO MEMBRO
      ========================================================================== */
+  /* ==========================================================================
+     OBJETIVO DE PATENTE PB — cronograma de XP (painel do membro)
+     O membro coloca XP atual, XP da meta e o prazo (ou XP por dia); o site
+     calcula o cronograma e acompanha os registros diários de XP.
+     ========================================================================== */
+  function pbVDateKey(ts) {
+    var d = new Date(Number(ts) || Date.now());
+    var m = d.getMonth() + 1, day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+  }
+  function pbVParseKey(key) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ''));
+    if (!m) return null;
+    var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function pbVFmtDate(key) {
+    var p = String(key || '').split('-');
+    if (p.length !== 3) return String(key || '');
+    return p[2] + '/' + p[1] + '/' + p[0];
+  }
+  function pbVDayLabel(key, todayKey) {
+    if (key === todayKey) return 'Hoje';
+    var tk = pbVParseKey(todayKey), dk = pbVParseKey(key);
+    if (tk && dk && Math.round((tk.getTime() - dk.getTime()) / 86400000) === 1) return 'Ontem';
+    var p = String(key || '').split('-');
+    return p.length === 3 ? p[2] + '/' + p[1] : String(key || '');
+  }
+  function pbGoalCard(S) {
+    var plan = (S.pbGoal && typeof S.pbGoal === 'object') ? S.pbGoal : null;
+    var todayKey = pbVDateKey(Date.now());
+    var modeField = function (fieldMode, label, inputId, name, placeholder, value, hidden) {
+      return '<div class="field" data-pb-field="' + fieldMode + '"' + (hidden ? ' style="display:none"' : '') + '>' +
+        '<label class="field__label" for="' + inputId + '">' + esc(label) + '</label>' +
+        '<input class="input" id="' + inputId + '" name="' + name + '" type="text" inputmode="decimal" autocomplete="off" placeholder="' + esc(placeholder) + '" value="' + esc(value) + '"></div>';
+    };
+    var formHtml = function (p) {
+      var isEdit = !!p;
+      var entries = p && Array.isArray(p.entries) ? p.entries : [];
+      var sumEntries = entries.reduce(function (s, e) { return s + (Number(e.xp) || 0); }, 0);
+      var currentXp = p ? (Math.max(0, Number(p.baseXp) || 0) + sumEntries) : 0;
+      var mode = p && p.mode === 'perDay' && Number(p.perDayGoal) > 0 ? 'perDay' : 'days';
+      if (p && mode === 'days' && !(Number(p.daysGoal) > 0) && Number(p.perDayGoal) > 0) mode = 'perDay';
+      var daysVal = p && Number(p.daysGoal) > 0 ? String(p.daysGoal) : '';
+      var perVal = p && Number(p.perDayGoal) > 0 ? U.fmt(p.perDayGoal) : '';
+      return '<form class="pb-goal-form" data-admin-form="pbgoal" novalidate>' +
+        '<div class="form-grid">' +
+          fld('Patente atual (opcional)', '<input class="input" id="pbFromLabel" name="fromLabel" type="text" maxlength="24" placeholder="Ex.: 2 estrelas" value="' + esc(p && p.fromLabel || '') + '" autocomplete="off">', { id: 'pbFromLabel' }) +
+          fld('Patente meta (opcional)', '<input class="input" id="pbToLabel" name="toLabel" type="text" maxlength="24" placeholder="Ex.: 4 estrelas" value="' + esc(p && p.toLabel || '') + '" autocomplete="off">', { id: 'pbToLabel' }) +
+          fld('XP atual', '<input class="input" id="pbBaseXp" name="baseXp" type="text" inputmode="decimal" placeholder="Ex.: 12.000.000 ou 12mi" value="' + esc(isEdit ? currentXp : '') + '" autocomplete="off" required>', { id: 'pbBaseXp' }) +
+          fld('XP da meta', '<input class="input" id="pbTargetXp" name="targetXp" type="text" inputmode="decimal" placeholder="Ex.: 52.300.000 ou 52,3mi" value="' + esc(p && Number(p.targetXp) > 0 ? U.fmt(p.targetXp) : '') + '" autocomplete="off" required>', { id: 'pbTargetXp' }) +
+          fld('Calcular com base em', '<select class="select" id="pbPlanMode" name="planMode" data-pb-mode>' +
+            '<option value="days"' + (mode === 'days' ? ' selected' : '') + '>Prazo em dias</option>' +
+            '<option value="perDay"' + (mode === 'perDay' ? ' selected' : '') + '>XP por dia</option>' +
+          '</select>', { id: 'pbPlanMode' }) +
+        '</div>' +
+        '<div class="form-grid" style="margin-top:12px">' +
+          modeField('days', 'Prazo (dias)', 'pbDaysGoal', 'daysGoal', 'Ex.: 30', daysVal, mode !== 'days') +
+          modeField('perDay', 'XP por dia', 'pbPerDayGoal', 'perDayGoal', 'Ex.: 500.000 ou 500mil', perVal, mode !== 'perDay') +
+        '</div>' +
+        (sumEntries > 0 ? '<p class="pb-goal__hint">Você já registrou <strong>' + U.fmt(sumEntries) + ' XP</strong> em ' + entries.length + ' dia(s); ao editar, o XP atual mantém esses registros.</p>' : '') +
+        '<div class="pb-goal-form__actions">' +
+          '<button class="btn btn--gold" type="submit">' + icon('target') + (isEdit ? 'Salvar meta' : 'Calcular cronograma') + '</button>' +
+        '</div>' +
+        '<p class="pb-goal__hint">Dica: aceita <strong>12mi</strong>, <strong>52,3mi</strong>, <strong>500mil</strong> ou o número completo. Preencha o prazo <strong>ou</strong> o XP por dia.</p>' +
+      '</form>';
+    };
+    if (!plan || !(Number(plan.targetXp) > 0)) {
+      return '<article class="card pb-goal anim-in" style="--i:2" id="pbGoalCard">' +
+        '<div class="card__head pb-goal__head">' +
+          '<h2 class="card__title">' + icon('target') + '<span>Objetivo de Patente PB</span></h2>' +
+          '<div class="pb-goal__badges">' + U.badge('Monte seu cronograma de XP', 'gold', 'flag') + '</div>' +
+        '</div>' +
+        '<p class="pb-goal__lead">Coloque seu <strong>XP atual</strong>, o <strong>XP da patente</strong> que você quer alcançar e o <strong>prazo</strong> (ou quanto pretende fazer por dia). O site calcula quantos dias você precisa jogar e quanto de XP por dia, e depois é só ir registrando o XP diário para acompanhar o progresso.</p>' +
+        formHtml(null) +
+      '</article>';
+    }
+    /* ---- plano existente: calcula o cronograma ---- */
+    var entries = Array.isArray(plan.entries) ? plan.entries.filter(function (e) { return e && /^\d{4}-\d{2}-\d{2}$/.test(String(e.date)) && Number(e.xp) > 0; }).slice() : [];
+    var sumEntries = entries.reduce(function (s, e) { return s + (Number(e.xp) || 0); }, 0);
+    var baseXp = Math.max(0, Number(plan.baseXp) || 0);
+    var targetXp = Math.max(0, Number(plan.targetXp) || 0);
+    var currentXp = baseXp + sumEntries;
+    var remaining = Math.max(0, targetXp - currentXp);
+    var journey = Math.max(1, targetXp - baseXp);
+    var pct = remaining <= 0 ? 100 : Math.max(0, Math.min(100, ((currentXp - baseXp) / journey) * 100));
+    var startKey = pbVDateKey(plan.startAt || plan.createdAt || Date.now());
+    var startD = pbVParseKey(startKey), todayD = pbVParseKey(todayKey);
+    var elapsedDays = (startD && todayD) ? Math.max(0, Math.round((todayD.getTime() - startD.getTime()) / 86400000)) : 0;
+    var distinct = {};
+    entries.forEach(function (e) { distinct[e.date] = true; });
+    var loggedDays = Object.keys(distinct).length;
+    var avgLogged = loggedDays ? (sumEntries / loggedDays) : 0;
+    var daysGoal = Math.max(0, parseInt(plan.daysGoal, 10) || 0);
+    var perDayGoal = Math.max(0, Number(plan.perDayGoal) || 0);
+    var mode = (plan.mode === 'perDay' && perDayGoal > 0) ? 'perDay' : 'days';
+    if (mode === 'days' && daysGoal <= 0 && perDayGoal > 0) mode = 'perDay';
+    var todayEntry = entries.filter(function (e) { return e.date === todayKey; })[0];
+    var todayXp = todayEntry ? (Number(todayEntry.xp) || 0) : 0;
+    entries.sort(function (a, b) { return String(a.date) < String(b.date) ? 1 : (String(a.date) > String(b.date) ? -1 : 0); });
+    var status = { label: 'Comece hoje', tone: 'muted', icon: 'flag' };
+    var leftLabel = '', leftValue = '', info = [];
+    if (remaining <= 0) {
+      status = { label: 'Meta batida!', tone: 'online', icon: 'check-circle' };
+      leftLabel = 'Meta'; leftValue = 'Concluída';
+      info.push('Você alcançou <strong>' + U.fmt(targetXp) + ' XP</strong>' + (plan.toLabel ? ' (' + esc(plan.toLabel) + ')' : '') + '!');
+    } else if (mode === 'days' && daysGoal > 0) {
+      var plannedPerDay = journey / daysGoal;
+      var daysLeft = Math.max(0, daysGoal - elapsedDays);
+      var needPerDay = Math.ceil(remaining / Math.max(1, daysLeft));
+      var finishKey = pbVDateKey((startD ? startD.getTime() : Date.now()) + daysGoal * 86400000);
+      leftLabel = daysLeft > 0 ? 'XP por dia' : 'Faltam';
+      leftValue = daysLeft > 0 ? U.fmt(needPerDay) + ' XP/dia' : U.fmt(remaining) + ' XP';
+      info.push('Plano de <strong>' + daysGoal + ' dias</strong> (' + U.fmt(Math.ceil(plannedPerDay)) + ' XP/dia)');
+      if (daysLeft > 0) info.push('Restam <strong>' + daysLeft + ' dia' + (daysLeft === 1 ? '' : 's') + '</strong> • data alvo <strong>' + pbVFmtDate(finishKey) + '</strong>');
+      else info.push('<strong>Prazo encerrado</strong> — conclua o restante para bater a meta');
+      if (loggedDays > 0) {
+        if (daysLeft <= 0) status = { label: 'Prazo vencido', tone: 'live', icon: 'clock' };
+        else if (avgLogged >= plannedPerDay * 0.95) status = { label: 'Em dia', tone: 'online', icon: 'check-circle' };
+        else if (avgLogged >= plannedPerDay * 0.7) status = { label: 'Quase no ritmo', tone: 'gold', icon: 'clock' };
+        else status = { label: 'Abaixo do ritmo', tone: 'gold', icon: 'trending-down' };
+      }
+    } else if (mode === 'perDay' && perDayGoal > 0) {
+      var daysNeed = Math.ceil(remaining / perDayGoal);
+      var finishKey2 = pbVDateKey((todayD ? todayD.getTime() : Date.now()) + daysNeed * 86400000);
+      leftLabel = 'Faltam';
+      leftValue = daysNeed + ' dia' + (daysNeed === 1 ? '' : 's');
+      info.push('Ritmo de <strong>' + U.fmt(perDayGoal) + ' XP/dia</strong>');
+      info.push('Faltam <strong>' + daysNeed + ' dia' + (daysNeed === 1 ? '' : 's') + '</strong> nesse ritmo • previsão <strong>' + pbVFmtDate(finishKey2) + '</strong>');
+      if (loggedDays > 0) {
+        if (avgLogged >= perDayGoal * 0.95) status = { label: 'Em dia', tone: 'online', icon: 'check-circle' };
+        else if (avgLogged >= perDayGoal * 0.7) status = { label: 'Quase no ritmo', tone: 'gold', icon: 'clock' };
+        else status = { label: 'Abaixo do ritmo', tone: 'gold', icon: 'trending-down' };
+      }
+    } else {
+      leftLabel = 'Faltam'; leftValue = U.fmt(remaining) + ' XP';
+      info.push('Defina um prazo em "Editar meta" para calcular o XP por dia.');
+    }
+    var rankBadge = (plan.fromLabel || plan.toLabel)
+      ? U.badge((plan.fromLabel || 'Hoje') + ' → ' + (plan.toLabel || 'Meta'), 'gold', 'star')
+      : '';
+    var listHtml = entries.length
+      ? '<div class="pb-goal__entries">' + entries.slice(0, 10).map(function (e) {
+          return '<div class="pb-goal__entry">' +
+            '<span class="pb-goal__entry-date">' + esc(pbVDayLabel(e.date, todayKey)) + (e.date !== todayKey ? ' • ' + esc(pbVFmtDate(e.date).slice(0, 5)) : '') + '</span>' +
+            '<strong class="pb-goal__entry-xp">+' + U.fmt(e.xp) + ' XP</strong>' +
+            '<button class="icon-btn" type="button" data-action="pblog-del" data-date="' + esc(e.date) + '" aria-label="Remover registro de XP de ' + esc(pbVFmtDate(e.date)) + '" title="Remover registro">' + icon('trash') + '</button>' +
+          '</div>';
+        }).join('') + (entries.length > 10 ? '<p class="pb-goal__hint">Mostrando os 10 registros mais recentes de ' + entries.length + '.</p>' : '') + '</div>'
+      : '<div class="empty" style="margin-top:12px">' + icon('calendar') + '<strong>Nenhum XP registrado ainda</strong><span>Registre o XP que você fez hoje para o cronograma acompanhar seu ritmo.</span></div>';
+    return '<article class="card pb-goal anim-in" style="--i:2" id="pbGoalCard">' +
+      '<div class="card__head pb-goal__head">' +
+        '<h2 class="card__title">' + icon('target') + '<span>Objetivo de Patente PB</span></h2>' +
+        '<div class="pb-goal__badges">' + rankBadge + U.badge(status.label, status.tone, status.icon) + '</div>' +
+      '</div>' +
+      '<div class="pb-goal__top">' +
+        '<div>' +
+          '<span class="pb-goal__eyebrow">XP atual' + (plan.fromLabel ? ' • ' + esc(plan.fromLabel) : '') + '</span>' +
+          '<strong class="pb-goal__xp">' + U.fmt(currentXp) + '<small>XP</small></strong>' +
+          '<span class="pb-goal__target">Meta: ' + U.fmt(targetXp) + ' XP' + (plan.toLabel ? ' • ' + esc(plan.toLabel) : '') + '</span>' +
+        '</div>' +
+        '<div class="pb-goal__chips">' +
+          '<div class="pb-goal__chip"><span>Falta</span><strong>' + U.fmt(remaining) + ' XP</strong></div>' +
+          '<div class="pb-goal__chip pb-goal__chip--gold"><span>' + esc(leftLabel) + '</span><strong>' + esc(leftValue) + '</strong></div>' +
+        '</div>' +
+      '</div>' +
+      U.progressBlock('Progresso até a meta', pct, Math.round(pct) + '% • ' + U.fmt(currentXp - baseXp) + ' de ' + U.fmt(journey) + ' XP', { gold: true, lg: true }) +
+      '<p class="pb-goal__plan">' + info.join(' • ') + '</p>' +
+      '<p class="pb-goal__meta">Registrado: <strong>' + U.fmt(sumEntries) + ' XP</strong> em ' + loggedDays + ' dia' + (loggedDays === 1 ? '' : 's') + ' • Média nos dias registrados: <strong>' + (loggedDays ? U.fmt(Math.round(avgLogged)) + ' XP/dia' : '—') + '</strong></p>' +
+      '<div class="pb-goal__log">' +
+        '<div class="pb-goal__log-head">' +
+          '<h3>' + icon('calendar') + 'Registrar XP diário</h3>' +
+          '<span>' + (todayXp > 0 ? 'Hoje: +' + U.fmt(todayXp) + ' XP' : 'Hoje ainda não registrado') + '</span>' +
+        '</div>' +
+        '<form class="pb-goal__log-form" data-admin-form="pblog" novalidate>' +
+          '<div class="field"><label class="field__label" for="pbLogDate">Dia</label><input class="input" id="pbLogDate" name="xpDate" type="date" value="' + esc(todayKey) + '" max="' + esc(todayKey) + '"></div>' +
+          '<div class="field"><label class="field__label" for="pbLogXp">XP ganho no dia</label><input class="input" id="pbLogXp" name="xpAmount" type="text" inputmode="decimal" placeholder="Ex.: 800.000 ou 1,5mi" autocomplete="off" required></div>' +
+          '<button class="btn btn--primary" type="submit">' + icon('plus') + 'Registrar XP</button>' +
+        '</form>' +
+        listHtml +
+      '</div>' +
+      '<div class="pb-goal__foot">' +
+        '<button class="btn btn--secondary btn--sm" type="button" data-action="pbgoal-edit">' + icon('settings') + 'Editar meta</button>' +
+        '<button class="btn btn--ghost btn--sm" type="button" data-action="pbgoal-clear">' + icon('trash') + 'Limpar meta</button>' +
+      '</div>' +
+    '</article>';
+  }
+
   function viewMembro(S) {
     var u = D.user;
     var matches = u.matches || 0;
@@ -2232,7 +2420,7 @@
       '<div class="notice" style="margin-top:12px">' + icon('cpu') + '<span><strong>IA FANATIC ativa:</strong> ela lê o placar de cima para baixo, identifica os nicks FANATIC, o mapa, o resultado e as estatísticas e <strong>aprova ou recusa sozinha</strong> quando confirma resultado, membros do clã e ordem/colocação. O que ficar ilegível vira <strong>null</strong> e vai para conferência do ADM — nada é inventado. O FG aprovado fica disponível para resgate dentro do prazo.</span></div>' +
     '</article>';
 
-    return head + profile + stats + prints + '<div class="grid grid--2">' + ledger + items + '</div>' + achBadges + myPrizes;
+    return head + profile + stats + pbGoalCard(S) + prints + '<div class="grid grid--2">' + ledger + items + '</div>' + achBadges + myPrizes;
   }
 
   /* ==========================================================================
