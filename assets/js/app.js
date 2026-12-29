@@ -1810,7 +1810,7 @@
             '<span class="side-claim-card__title">' + icon('coins') + 'FG das Partidas</span>' +
             U.badge('Em dia', 'online', 'check-circle') +
           '</div>' +
-          '<div class="side-claim-card__value"><strong>+' + fmt(weekFgTotal) + '</strong><span>FG na semana</span></div>' +
+          '<div class="side-claim-card__value"><strong>+' + fmt(weekFgSentCount ? weekFgSentTotal : weekFgFromOthers) + '</strong><span>' + (weekFgSentCount ? 'FG nas partidas enviadas' : 'FG na semana') + '</span></div>' +
           '<p class="side-claim-card__hint">' + (weekFgSentCount
             ? 'Total das ' + weekFgSentCount + ' partida' + (weekFgSentCount === 1 ? '' : 's') + ' aprovada' + (weekFgSentCount === 1 ? '' : 's') + ' que você enviou nos últimos 7 dias' +
               (weekFgMineOwn > 0 ? ' • sua parte: +' + fmt(weekFgMineOwn) + ' FG' : '') +
@@ -10097,7 +10097,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '5.7', date: '29/12/2026 02:45' };
+  var SITE_BUILD = { version: '5.8', date: '29/12/2026 03:00' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
