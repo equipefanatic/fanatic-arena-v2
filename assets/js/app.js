@@ -7774,10 +7774,28 @@
         save();
         return;
       }
-      var newIds = approvedIds.filter(function (id) { return S.celebratedPrints.indexOf(id) === -1; });
+      var readList = Array.isArray(S.readNotifications) ? S.readNotifications : [];
+      var recentCutoff = Date.now() - 10 * 60 * 1000;
+      var chosenPrintId = '';
+      // Só avisa de aprovação RECENTE e ainda não lida. Aprovações antigas
+      // (mesmo que a lista local esteja velha/cheia) nunca repetem o toast.
+      var newIds = approvedIds.filter(function (id) {
+        if (S.celebratedPrints.indexOf(id) !== -1) return false;
+        if (readList.indexOf('n-print-ok-' + id) !== -1) return false;
+        try { if (localStorage.getItem('fanaticArenaV2.printToast.' + SELF_NICK + '.' + id)) return false; } catch (eT) {}
+        var pmF = (S.matchPrints || []).filter(function (m) { return m && m.id === id; })[0];
+        var atF = pmF ? Number(pmF.approvedAt || pmF.reviewedAt || pmF.at) || 0 : 0;
+        return atF >= recentCutoff;
+      });
       var msg = null;
       if (newIds.length) {
-        var pm = (S.matchPrints || []).filter(function (m) { return m.id === newIds[0]; })[0];
+        var newest = null, newestAt = -1;
+        newIds.forEach(function (id) {
+          var pm0 = (S.matchPrints || []).filter(function (m) { return m && m.id === id; })[0];
+          var at0 = pm0 ? Number(pm0.approvedAt || pm0.reviewedAt || pm0.at) || 0 : 0;
+          if (at0 > newestAt) { newestAt = at0; newest = pm0; chosenPrintId = id; }
+        });
+        var pm = newest || (S.matchPrints || []).filter(function (m) { return m.id === newIds[0]; })[0];
         var f = (pm && pm.analysis && pm.analysis.fields) || {};
         var myA = pm ? (pm.awards || []).filter(function (a) { return a && a.nick === SELF_NICK; })[0] : null;
         var fgTxt = myA && Number(myA.fg) > 0 ? ' • +' + fmt(myA.fg) + ' FG' : '';
@@ -7793,6 +7811,9 @@
       }
       try { localStorage.setItem(key, JSON.stringify({ rank: rank, pts: pts, approved: approvedIds })); } catch (e3) {}
       if (msg) {
+        if (chosenPrintId) {
+          try { localStorage.setItem('fanaticArenaV2.printToast.' + SELF_NICK + '.' + chosenPrintId, '1'); } catch (eToastKey) {}
+        }
         if (celebrationTimer) clearTimeout(celebrationTimer);
         celebrationTimer = setTimeout(function () { celebrationTimer = null; try { toast(msg.title, msg.text, msg.tone); } catch (e4) {} }, 450);
       }
@@ -10760,7 +10781,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '7.2', date: '29/12/2026 18:25' };
+  var SITE_BUILD = { version: '7.3', date: '29/12/2026 18:45' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
