@@ -5540,10 +5540,55 @@
     return Math.round(n * mult);
   }
 
+  var PB_STAR_RANKS = { 1: 'General de Brigada', 2: 'General de Divisão', 3: 'General de Exército', 4: 'Marechal', 5: 'Herói de Guerra' };
+  function pbRankLabelFor(label, stars) {
+    var s = String(label || '').trim();
+    if (s) return s;
+    var n = Math.max(1, Math.min(5, parseInt(stars, 10) || 1));
+    return PB_STAR_RANKS[n] || (n + ' estrela' + (n > 1 ? 's' : ''));
+  }
+  function pbStarPickHtml(name, value) {
+    var val = Math.max(1, Math.min(5, parseInt(value, 10) || 1));
+    var btns = '';
+    for (var i = 1; i <= 5; i++) {
+      btns += '<button type="button" class="pb-star-pick__btn' + (i <= val ? ' is-on' : '') + '" data-action="pb-star-set" data-star="' + i + '" data-group="' + esc(name) + '" aria-label="' + i + ' estrela' + (i > 1 ? 's' : '') + '" title="' + i + ' estrela' + (i > 1 ? 's' : '') + '">★</button>';
+    }
+    return '<div class="pb-star-pick" data-pb-stars="' + esc(name) + '" role="group" aria-label="Escolher estrelas">' +
+      '<input type="hidden" name="' + esc(name) + '" value="' + val + '">' + btns + '</div>';
+  }
+  /* Formata os dígitos com pontos de milhar enquanto digita: 11894274 → 11.894.274 */
+  function formatXpDigits(raw) {
+    var digits = String(raw == null ? '' : raw).replace(/\D/g, '');
+    digits = digits.replace(/^0+(?=\d)/, '');
+    if (digits.length > 13) digits = digits.slice(0, 13);
+    var out = '';
+    for (var i = 0; i < digits.length; i++) {
+      var fromEnd = digits.length - i;
+      if (i > 0 && fromEnd % 3 === 0) out += '.';
+      out += digits.charAt(i);
+    }
+    return out;
+  }
+
   function pbGoalEditFormHtml(plan) {
     var entries = (plan && Array.isArray(plan.entries)) ? plan.entries : [];
     var sumEntries = entries.reduce(function (s, e) { return s + (Number(e.xp) || 0); }, 0);
     var currentXp = plan ? (Math.max(0, Number(plan.baseXp) || 0) + sumEntries) : 0;
+    var fromStars = 1, toStars = 4;
+    if (plan) {
+      var f = Number(plan.fromStars), t = Number(plan.toStars);
+      if (f >= 1 && f <= 5) fromStars = f;
+      else {
+        var mF = /(\d+)\s*(estrela|★)/i.exec(String(plan.fromLabel || ''));
+        if (mF) fromStars = Math.max(1, Math.min(5, Number(mF[1])));
+      }
+      if (t >= 1 && t <= 5) toStars = t;
+      else {
+        var mT = /(\d+)\s*(estrela|★)/i.exec(String(plan.toLabel || ''));
+        if (mT) toStars = Math.max(1, Math.min(5, Number(mT[1])));
+        else toStars = Math.min(5, fromStars + 2);
+      }
+    }
     var mode = plan && plan.mode === 'perDay' && Number(plan.perDayGoal) > 0 ? 'perDay' : 'days';
     if (plan && mode === 'days' && !(Number(plan.daysGoal) > 0) && Number(plan.perDayGoal) > 0) mode = 'perDay';
     var daysVal = plan && Number(plan.daysGoal) > 0 ? String(plan.daysGoal) : '';
@@ -5551,22 +5596,24 @@
     function pbModeField(fieldMode, label, inputId, name, placeholder, value, hidden) {
       return '<div class="field" data-pb-field="' + fieldMode + '"' + (hidden ? ' style="display:none"' : '') + '>' +
         '<label class="field__label" for="' + inputId + '">' + esc(label) + '</label>' +
-        '<input class="input" id="' + inputId + '" name="' + name + '" type="text" inputmode="decimal" autocomplete="off" placeholder="' + esc(placeholder) + '" value="' + esc(value) + '"></div>';
+        '<input class="input" id="' + inputId + '" name="' + name + '" type="text" inputmode="numeric" data-xp-format maxlength="17" autocomplete="off" placeholder="' + esc(placeholder) + '" value="' + esc(value) + '"></div>';
     }
     return '<form id="pbGoalModalForm" data-admin-form="pbgoal" novalidate>' +
       '<div class="form-grid">' +
-        adminField('Patente atual (opcional)', '<input class="input" id="pbgFrom" name="fromLabel" type="text" maxlength="24" placeholder="Ex.: 2 estrelas" value="' + esc(plan && plan.fromLabel || '') + '" autocomplete="off">', { id: 'pbgFrom' }) +
-        adminField('Patente meta (opcional)', '<input class="input" id="pbgTo" name="toLabel" type="text" maxlength="24" placeholder="Ex.: 4 estrelas" value="' + esc(plan && plan.toLabel || '') + '" autocomplete="off">', { id: 'pbgTo' }) +
-        adminField('XP atual', '<input class="input" id="pbgBase" name="baseXp" type="text" inputmode="decimal" placeholder="Ex.: 12.000.000 ou 12mi" value="' + esc(plan ? currentXp : '') + '" autocomplete="off" required>', { id: 'pbgBase' }) +
-        adminField('XP da meta', '<input class="input" id="pbgTarget" name="targetXp" type="text" inputmode="decimal" placeholder="Ex.: 52.300.000 ou 52,3mi" value="' + esc(plan && Number(plan.targetXp) > 0 ? fmt(plan.targetXp) : '') + '" autocomplete="off" required>', { id: 'pbgTarget' }) +
+        adminField('Patente atual', '<div class="pb-goal__pickrow">' + pbStarPickHtml('fromStars', fromStars) +
+          '<input class="input" id="pbgFrom" name="fromLabel" type="text" maxlength="24" placeholder="' + esc(pbRankLabelFor('', fromStars)) + '" value="' + esc(plan && plan.fromLabel || '') + '" autocomplete="off" aria-label="Nome da patente atual">' +
+          '</div>', { full: true }) +
+        adminField('Patente meta', '<div class="pb-goal__pickrow">' + pbStarPickHtml('toStars', toStars) +
+          '<input class="input" id="pbgTo" name="toLabel" type="text" maxlength="24" placeholder="' + esc(pbRankLabelFor('', toStars)) + '" value="' + esc(plan && plan.toLabel || '') + '" autocomplete="off" aria-label="Nome da patente meta">' +
+          '</div>', { full: true }) +
+        adminField('XP atual', '<input class="input" id="pbgBase" name="baseXp" type="text" inputmode="numeric" data-xp-format maxlength="17" placeholder="Ex.: 11.894.274" value="' + esc(plan ? fmt(currentXp) : '') + '" autocomplete="off" required>', { id: 'pbgBase' }) +
+        adminField('XP da meta', '<input class="input" id="pbgTarget" name="targetXp" type="text" inputmode="numeric" data-xp-format maxlength="17" placeholder="Ex.: 52.212.918" value="' + esc(plan && Number(plan.targetXp) > 0 ? fmt(plan.targetXp) : '') + '" autocomplete="off" required>', { id: 'pbgTarget' }) +
         adminField('Calcular com base em', '<select class="select" id="pbgMode" name="planMode" data-pb-mode>' +
           '<option value="days"' + (mode === 'days' ? ' selected' : '') + '>Prazo em dias</option>' +
           '<option value="perDay"' + (mode === 'perDay' ? ' selected' : '') + '>XP por dia</option>' +
         '</select>', { id: 'pbgMode' }) +
-      '</div>' +
-      '<div class="form-grid" style="margin-top:12px">' +
         pbModeField('days', 'Prazo (dias)', 'pbgDays', 'daysGoal', 'Ex.: 30', daysVal, mode !== 'days') +
-        pbModeField('perDay', 'XP por dia', 'pbgPerDay', 'perDayGoal', 'Ex.: 500.000 ou 500mil', perVal, mode !== 'perDay') +
+        pbModeField('perDay', 'XP por dia', 'pbgPerDay', 'perDayGoal', 'Ex.: 500.000', perVal, mode !== 'perDay') +
       '</div>' +
       (sumEntries > 0 ? '<p class="pb-goal__hint">Você já registrou <strong>' + fmt(sumEntries) + ' XP</strong> em ' + entries.length + ' dia(s). Ao editar, o XP atual digitado mantém esses registros (a base é ajustada automaticamente).</p>' : '') +
       adminFormFoot('Salvar meta', 'target') +
@@ -5588,10 +5635,20 @@
     var fd = new FormData(form);
     var fromLabel = String(fd.get('fromLabel') || '').trim().slice(0, 24);
     var toLabel = String(fd.get('toLabel') || '').trim().slice(0, 24);
+    var fromStars = parseInt(fd.get('fromStars'), 10);
+    var toStars = parseInt(fd.get('toStars'), 10);
+    if (!(fromStars >= 1 && fromStars <= 5)) {
+      var mFs = /(\d+)\s*(estrela|★)/i.exec(fromLabel);
+      fromStars = mFs ? Math.max(1, Math.min(5, Number(mFs[1]))) : 1;
+    }
+    if (!(toStars >= 1 && toStars <= 5)) {
+      var mTs = /(\d+)\s*(estrela|★)/i.exec(toLabel);
+      toStars = mTs ? Math.max(1, Math.min(5, Number(mTs[1]))) : 4;
+    }
     var baseXp = parseXpInput(fd.get('baseXp'));
     var targetXp = parseXpInput(fd.get('targetXp'));
-    if (!isFinite(baseXp) || baseXp < 0) { toast('XP atual inválido', 'Digite o XP atual. Ex.: 12.000.000 ou 12mi.', 'gold'); return; }
-    if (!isFinite(targetXp) || targetXp <= 0) { toast('XP da meta inválido', 'Digite o XP que você quer alcançar. Ex.: 52.300.000 ou 52,3mi.', 'gold'); return; }
+    if (!isFinite(baseXp) || baseXp < 0) { toast('XP atual inválido', 'Digite o XP atual. Ex.: 11.894.274.', 'gold'); return; }
+    if (!isFinite(targetXp) || targetXp <= 0) { toast('XP da meta inválido', 'Digite o XP que você quer alcançar. Ex.: 52.212.918.', 'gold'); return; }
     if (targetXp <= baseXp) { toast('Meta menor que o XP atual', 'O XP da meta precisa ser maior que o XP atual.', 'gold'); return; }
     if (targetXp > 999999999999) { toast('XP muito alto', 'Confira o valor da meta (limite 999 bilhões).', 'gold'); return; }
     var mode = String(fd.get('planMode') || 'days') === 'perDay' ? 'perDay' : 'days';
@@ -5601,7 +5658,7 @@
       if (!isFinite(daysGoal) || daysGoal < 1 || daysGoal > 3650) { toast('Prazo inválido', 'Informe o prazo em dias (1 a 3650).', 'gold'); return; }
     } else {
       perDayGoal = parseXpInput(fd.get('perDayGoal'));
-      if (!isFinite(perDayGoal) || perDayGoal <= 0) { toast('XP por dia inválido', 'Informe quanto de XP pretende fazer por dia. Ex.: 500.000 ou 500mil.', 'gold'); return; }
+      if (!isFinite(perDayGoal) || perDayGoal <= 0) { toast('XP por dia inválido', 'Informe quanto de XP pretende fazer por dia. Ex.: 500.000.', 'gold'); return; }
       if (perDayGoal > 999999999999) { toast('XP por dia muito alto', 'Confira o valor informado.', 'gold'); return; }
     }
     var prev = (S.pbGoal && typeof S.pbGoal === 'object') ? S.pbGoal : null;
@@ -5618,7 +5675,7 @@
     var newBaseXp = Math.round(baseXp - sumEntries);
     var now = Date.now();
     S.pbGoal = {
-      fromLabel: fromLabel, toLabel: toLabel,
+      fromLabel: fromLabel, toLabel: toLabel, fromStars: fromStars, toStars: toStars,
       baseXp: newBaseXp, targetXp: Math.round(targetXp),
       mode: mode, daysGoal: daysGoal, perDayGoal: perDayGoal,
       startAt: prev && prev.startAt ? Number(prev.startAt) : now,
@@ -5652,7 +5709,7 @@
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) dateKey = todayKey;
     if (dateKey > todayKey) { toast('Data inválida', 'Não dá para registrar XP de uma data futura.', 'gold'); return; }
     var xp = parseXpInput(fd.get('xpAmount'));
-    if (!isFinite(xp) || xp <= 0) { toast('XP inválido', 'Informe a quantidade de XP ganha no dia. Ex.: 800.000 ou 1,5mi.', 'gold'); return; }
+    if (!isFinite(xp) || xp <= 0) { toast('XP inválido', 'Informe a quantidade de XP ganha no dia. Ex.: 800.000.', 'gold'); return; }
     if (xp > 999999999999) { toast('Valor muito alto', 'Confira o XP informado.', 'gold'); return; }
     plan.entries = Array.isArray(plan.entries) ? plan.entries.slice() : [];
     var hit = plan.entries.filter(function (e) { return e && e.date === dateKey; })[0];
@@ -9758,6 +9815,23 @@ function openPrintImageModal(id) {
       case 'edit-profile': if (!requireLogin('editar o perfil')) return; openEditProfile(); return;
       case 'change-nick': if (!requireLogin('alterar o nick')) return; openChangeNickModal(); return;
       case 'change-password': if (!requireLogin('alterar a senha')) return; openChangePasswordModal(); return;
+      case 'pb-star-set': {
+        var pick = el.closest ? el.closest('.pb-star-pick') : null;
+        if (!pick) return;
+        var starN = Math.max(1, Math.min(5, parseInt(el.dataset.star, 10) || 1));
+        var hiddenStar = pick.querySelector('input[type="hidden"]');
+        if (hiddenStar) hiddenStar.value = String(starN);
+        var starBtns = pick.querySelectorAll('.pb-star-pick__btn');
+        for (var sb = 0; sb < starBtns.length; sb++) {
+          var sbN = parseInt(starBtns[sb].dataset.star, 10) || 0;
+          if (sbN <= starN) starBtns[sb].classList.add('is-on'); else starBtns[sb].classList.remove('is-on');
+        }
+        // Atualiza o placeholder do nome da patente com o nome PB daquela quantidade de estrelas.
+        var pickRow = pick.closest ? pick.closest('.pb-goal__pickrow') : null;
+        var nameInp = pickRow ? pickRow.querySelector('input.input[type="text"]') : null;
+        if (nameInp) nameInp.placeholder = pbRankLabelFor('', starN);
+        return 'keep';
+      }
       case 'pbgoal-edit': if (!requireLogin('editar sua meta de patente')) return; openPbGoalModal(); return;
       case 'pbgoal-clear':
         if (!requireLogin('limpar sua meta de patente')) return;
@@ -10017,6 +10091,26 @@ function openPrintImageModal(id) {
     var t = e.target;
     if (!t || !t.dataset) return;
     if (t.classList && t.classList.contains('is-invalid')) t.classList.remove('is-invalid');
+    // Campos de XP: insere os pontos de milhar automaticamente enquanto digita.
+    if (t.matches && t.matches('[data-xp-format]')) {
+      var rawVal = String(t.value || '');
+      var caret = (t.selectionStart != null) ? t.selectionStart : rawVal.length;
+      var digitsBefore = rawVal.slice(0, caret).replace(/\D/g, '').length;
+      var formatted = formatXpDigits(rawVal);
+      if (formatted !== rawVal) {
+        t.value = formatted;
+        if (document.activeElement === t) {
+          var pos = 0, seen = 0;
+          while (pos < formatted.length && seen < digitsBefore) {
+            var ch = formatted.charAt(pos);
+            if (ch >= '0' && ch <= '9') seen++;
+            pos++;
+          }
+          try { t.setSelectionRange(pos, pos); } catch (eCaret) { /* alguns tipos de input não aceitam */ }
+        }
+      }
+      return;
+    }
     if (t.dataset.seloText) updateSeloPreview(t.dataset.seloText);
     else if (t.dataset.seloColor) updateSeloPreview(t.dataset.seloColor);
     else if (t.dataset.listSearch) {
@@ -10316,7 +10410,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '5.9', date: '29/12/2026 03:20' };
+  var SITE_BUILD = { version: '6.0', date: '29/12/2026 03:40' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

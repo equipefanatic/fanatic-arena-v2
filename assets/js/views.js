@@ -2067,16 +2067,56 @@
     var p = String(key || '').split('-');
     return p.length === 3 ? p[2] + '/' + p[1] : String(key || '');
   }
+  function pbStarsOf(plan) {
+    var f = plan && Number(plan.fromStars);
+    var t = plan && Number(plan.toStars);
+    if (!(f >= 1 && f <= 5)) {
+      var txtF = String(plan && plan.fromLabel || '');
+      var mF = /(\d+)\s*(estrela|★)/i.exec(txtF);
+      f = mF ? Number(mF[1]) : ((txtF.match(/★/g) || []).length || 1);
+    }
+    if (!(t >= 1 && t <= 5)) {
+      var txtT = String(plan && plan.toLabel || '');
+      var mT = /(\d+)\s*(estrela|★)/i.exec(txtT);
+      t = mT ? Number(mT[1]) : ((txtT.match(/★/g) || []).length || 4);
+    }
+    return { from: Math.max(1, Math.min(5, f || 1)), to: Math.max(1, Math.min(5, t || 4)) };
+  }
+  function pbRankBadge(stars, extraCls) {
+    var n = Math.max(1, Math.min(5, parseInt(stars, 10) || 1));
+    var svg = '<svg class="pb-rank__star" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><defs><linearGradient id="pbStarGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8c9"/><stop offset=".46" stop-color="#f4d061"/><stop offset="1" stop-color="#a97612"/></linearGradient></defs><path d="M12 2.05l2.98 6.1 6.7.94-4.9 4.66 1.19 6.64L12 17.24l-5.97 3.15 1.19-6.64L2.32 9.09l6.7-.94L12 2.05z" fill="url(#pbStarGrad)" stroke="#76540c" stroke-width=".55" stroke-linejoin="round"/></svg>';
+    var starsHtml = '';
+    for (var i = 0; i < n; i++) starsHtml += svg;
+    return '<span class="pb-rank pb-rank--' + n + (extraCls ? ' ' + extraCls : '') + '" role="img" aria-label="' + n + ' estrela' + (n > 1 ? 's' : '') + '"><span class="pb-rank__stars">' + starsHtml + '</span></span>';
+  }
+  function pbStarPick(name, value) {
+    var val = Math.max(1, Math.min(5, parseInt(value, 10) || 1));
+    var btns = '';
+    for (var i = 1; i <= 5; i++) {
+      btns += '<button type="button" class="pb-star-pick__btn' + (i <= val ? ' is-on' : '') + '" data-action="pb-star-set" data-star="' + i + '" aria-label="' + i + ' estrela' + (i > 1 ? 's' : '') + '" title="' + i + ' estrela' + (i > 1 ? 's' : '') + '">★</button>';
+    }
+    return '<div class="pb-star-pick" data-pb-stars="' + esc(name) + '" role="group" aria-label="Escolher estrelas">' +
+      '<input type="hidden" name="' + esc(name) + '" value="' + val + '">' + btns + '</div>';
+  }
+  var PB_STAR_RANKS = { 1: 'General de Brigada', 2: 'General de Divisão', 3: 'General de Exército', 4: 'Marechal', 5: 'Herói de Guerra' };
+  function pbRankName(label, stars) {
+    var s = String(label || '').trim();
+    if (s) return s;
+    var n = Math.max(1, Math.min(5, parseInt(stars, 10) || 1));
+    return PB_STAR_RANKS[n] || (n + ' estrela' + (n > 1 ? 's' : ''));
+  }
   function pbGoalCard(S) {
     var plan = (S.pbGoal && typeof S.pbGoal === 'object') ? S.pbGoal : null;
     var todayKey = pbVDateKey(Date.now());
+    var meNick = (D.user && D.user.nick) || (S.session && S.session.nick) || 'Membro';
     var modeField = function (fieldMode, label, inputId, name, placeholder, value, hidden) {
       return '<div class="field" data-pb-field="' + fieldMode + '"' + (hidden ? ' style="display:none"' : '') + '>' +
         '<label class="field__label" for="' + inputId + '">' + esc(label) + '</label>' +
-        '<input class="input" id="' + inputId + '" name="' + name + '" type="text" inputmode="decimal" autocomplete="off" placeholder="' + esc(placeholder) + '" value="' + esc(value) + '"></div>';
+        '<input class="input" id="' + inputId + '" name="' + name + '" type="text" inputmode="numeric" data-xp-format maxlength="17" autocomplete="off" placeholder="' + esc(placeholder) + '" value="' + esc(value) + '"></div>';
     };
     var formHtml = function (p) {
       var isEdit = !!p;
+      var stars = pbStarsOf(p);
       var entries = p && Array.isArray(p.entries) ? p.entries : [];
       var sumEntries = entries.reduce(function (s, e) { return s + (Number(e.xp) || 0); }, 0);
       var currentXp = p ? (Math.max(0, Number(p.baseXp) || 0) + sumEntries) : 0;
@@ -2085,25 +2125,41 @@
       var daysVal = p && Number(p.daysGoal) > 0 ? String(p.daysGoal) : '';
       var perVal = p && Number(p.perDayGoal) > 0 ? U.fmt(p.perDayGoal) : '';
       return '<form class="pb-goal-form" data-admin-form="pbgoal" novalidate>' +
-        '<div class="form-grid">' +
-          fld('Patente atual (opcional)', '<input class="input" id="pbFromLabel" name="fromLabel" type="text" maxlength="24" placeholder="Ex.: 2 estrelas" value="' + esc(p && p.fromLabel || '') + '" autocomplete="off">', { id: 'pbFromLabel' }) +
-          fld('Patente meta (opcional)', '<input class="input" id="pbToLabel" name="toLabel" type="text" maxlength="24" placeholder="Ex.: 4 estrelas" value="' + esc(p && p.toLabel || '') + '" autocomplete="off">', { id: 'pbToLabel' }) +
-          fld('XP atual', '<input class="input" id="pbBaseXp" name="baseXp" type="text" inputmode="decimal" placeholder="Ex.: 12.000.000 ou 12mi" value="' + esc(isEdit ? currentXp : '') + '" autocomplete="off" required>', { id: 'pbBaseXp' }) +
-          fld('XP da meta', '<input class="input" id="pbTargetXp" name="targetXp" type="text" inputmode="decimal" placeholder="Ex.: 52.300.000 ou 52,3mi" value="' + esc(p && Number(p.targetXp) > 0 ? U.fmt(p.targetXp) : '') + '" autocomplete="off" required>', { id: 'pbTargetXp' }) +
-          fld('Calcular com base em', '<select class="select" id="pbPlanMode" name="planMode" data-pb-mode>' +
-            '<option value="days"' + (mode === 'days' ? ' selected' : '') + '>Prazo em dias</option>' +
-            '<option value="perDay"' + (mode === 'perDay' ? ' selected' : '') + '>XP por dia</option>' +
-          '</select>', { id: 'pbPlanMode' }) +
+        '<div class="pb-goal__setup">' +
+          '<div class="pb-goal__setup-ranks">' +
+            '<div class="pb-goal__setup-field">' +
+              '<span class="field__label">Patente atual</span>' +
+              '<div class="pb-goal__pickrow">' +
+                pbStarPick('fromStars', stars.from) +
+                '<input class="input" id="pbFromLabel" name="fromLabel" type="text" maxlength="24" placeholder="Ex.: General de Brigada" value="' + esc(p && p.fromLabel || '') + '" autocomplete="off" aria-label="Nome da patente atual (opcional)">' +
+              '</div>' +
+            '</div>' +
+            '<div class="pb-goal__setup-field">' +
+              '<span class="field__label">Patente meta</span>' +
+              '<div class="pb-goal__pickrow">' +
+                pbStarPick('toStars', stars.to) +
+                '<input class="input" id="pbToLabel" name="toLabel" type="text" maxlength="24" placeholder="Ex.: Herói de Guerra" value="' + esc(p && p.toLabel || '') + '" autocomplete="off" aria-label="Nome da patente meta (opcional)">' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="pb-goal__setup-xp">' +
+            '<div class="form-grid">' +
+              fld('XP atual', '<input class="input" id="pbBaseXp" name="baseXp" type="text" inputmode="numeric" data-xp-format maxlength="17" placeholder="Ex.: 11.894.274" value="' + esc(isEdit ? U.fmt(currentXp) : '') + '" autocomplete="off" required>', { id: 'pbBaseXp' }) +
+              fld('XP da meta', '<input class="input" id="pbTargetXp" name="targetXp" type="text" inputmode="numeric" data-xp-format maxlength="17" placeholder="Ex.: 52.212.918" value="' + esc(p && Number(p.targetXp) > 0 ? U.fmt(p.targetXp) : '') + '" autocomplete="off" required>', { id: 'pbTargetXp' }) +
+              fld('Calcular com base em', '<select class="select" id="pbPlanMode" name="planMode" data-pb-mode>' +
+                '<option value="days"' + (mode === 'days' ? ' selected' : '') + '>Prazo em dias</option>' +
+                '<option value="perDay"' + (mode === 'perDay' ? ' selected' : '') + '>XP por dia</option>' +
+              '</select>', { id: 'pbPlanMode' }) +
+              modeField('days', 'Prazo (dias)', 'pbDaysGoal', 'daysGoal', 'Ex.: 30', daysVal, mode !== 'days') +
+              modeField('perDay', 'XP por dia', 'pbPerDayGoal', 'perDayGoal', 'Ex.: 500.000', perVal, mode !== 'perDay') +
+            '</div>' +
+            '<div class="pb-goal-form__actions">' +
+              '<button class="btn btn--gold" type="submit">' + icon('target') + (isEdit ? 'Salvar meta' : 'Calcular cronograma') + '</button>' +
+              '<span class="pb-goal__hint">Os pontos de milhar aparecem sozinhos ao digitar. Preencha o prazo <strong>ou</strong> o XP por dia.</span>' +
+            '</div>' +
+            (sumEntries > 0 ? '<p class="pb-goal__hint">Você já registrou <strong>' + U.fmt(sumEntries) + ' XP</strong> em ' + entries.length + ' dia(s); ao editar, o XP atual mantém esses registros.</p>' : '') +
+          '</div>' +
         '</div>' +
-        '<div class="form-grid" style="margin-top:12px">' +
-          modeField('days', 'Prazo (dias)', 'pbDaysGoal', 'daysGoal', 'Ex.: 30', daysVal, mode !== 'days') +
-          modeField('perDay', 'XP por dia', 'pbPerDayGoal', 'perDayGoal', 'Ex.: 500.000 ou 500mil', perVal, mode !== 'perDay') +
-        '</div>' +
-        (sumEntries > 0 ? '<p class="pb-goal__hint">Você já registrou <strong>' + U.fmt(sumEntries) + ' XP</strong> em ' + entries.length + ' dia(s); ao editar, o XP atual mantém esses registros.</p>' : '') +
-        '<div class="pb-goal-form__actions">' +
-          '<button class="btn btn--gold" type="submit">' + icon('target') + (isEdit ? 'Salvar meta' : 'Calcular cronograma') + '</button>' +
-        '</div>' +
-        '<p class="pb-goal__hint">Dica: aceita <strong>12mi</strong>, <strong>52,3mi</strong>, <strong>500mil</strong> ou o número completo. Preencha o prazo <strong>ou</strong> o XP por dia.</p>' +
       '</form>';
     };
     if (!plan || !(Number(plan.targetXp) > 0)) {
@@ -2112,7 +2168,7 @@
           '<h2 class="card__title">' + icon('target') + '<span>Objetivo de Patente PB</span></h2>' +
           '<div class="pb-goal__badges">' + U.badge('Monte seu cronograma de XP', 'gold', 'flag') + '</div>' +
         '</div>' +
-        '<p class="pb-goal__lead">Coloque seu <strong>XP atual</strong>, o <strong>XP da patente</strong> que você quer alcançar e o <strong>prazo</strong> (ou quanto pretende fazer por dia). O site calcula quantos dias você precisa jogar e quanto de XP por dia, e depois é só ir registrando o XP diário para acompanhar o progresso.</p>' +
+        '<p class="pb-goal__lead">Escolha as <strong>estrelas</strong> da sua patente atual e da meta, coloque o <strong>XP atual</strong> e o <strong>XP da meta</strong> e defina o <strong>prazo em dias</strong> ou quanto pretende fazer por dia. O site calcula o cronograma e depois você só vai registrando o XP diário.</p>' +
         formHtml(null) +
       '</article>';
     }
@@ -2139,19 +2195,20 @@
     var todayEntry = entries.filter(function (e) { return e.date === todayKey; })[0];
     var todayXp = todayEntry ? (Number(todayEntry.xp) || 0) : 0;
     entries.sort(function (a, b) { return String(a.date) < String(b.date) ? 1 : (String(a.date) > String(b.date) ? -1 : 0); });
+    var stars = pbStarsOf(plan);
+    var fromName = pbRankName(plan.fromLabel, stars.from);
+    var toName = pbRankName(plan.toLabel, stars.to);
     var status = { label: 'Comece hoje', tone: 'muted', icon: 'flag' };
-    var leftLabel = '', leftValue = '', info = [];
+    var info = [];
+    var daysLeft = 0, needPerDay = 0, daysNeed = 0, plannedPerDay = 0;
     if (remaining <= 0) {
       status = { label: 'Meta batida!', tone: 'online', icon: 'check-circle' };
-      leftLabel = 'Meta'; leftValue = 'Concluída';
-      info.push('Você alcançou <strong>' + U.fmt(targetXp) + ' XP</strong>' + (plan.toLabel ? ' (' + esc(plan.toLabel) + ')' : '') + '!');
+      info.push('Você alcançou <strong>' + U.fmt(targetXp) + ' XP</strong> (' + esc(toName) + ')!');
     } else if (mode === 'days' && daysGoal > 0) {
-      var plannedPerDay = journey / daysGoal;
-      var daysLeft = Math.max(0, daysGoal - elapsedDays);
-      var needPerDay = Math.ceil(remaining / Math.max(1, daysLeft));
+      plannedPerDay = journey / daysGoal;
+      daysLeft = Math.max(0, daysGoal - elapsedDays);
+      needPerDay = Math.ceil(remaining / Math.max(1, daysLeft));
       var finishKey = pbVDateKey((startD ? startD.getTime() : Date.now()) + daysGoal * 86400000);
-      leftLabel = daysLeft > 0 ? 'XP por dia' : 'Faltam';
-      leftValue = daysLeft > 0 ? U.fmt(needPerDay) + ' XP/dia' : U.fmt(remaining) + ' XP';
       info.push('Plano de <strong>' + daysGoal + ' dias</strong> (' + U.fmt(Math.ceil(plannedPerDay)) + ' XP/dia)');
       if (daysLeft > 0) info.push('Restam <strong>' + daysLeft + ' dia' + (daysLeft === 1 ? '' : 's') + '</strong> • data alvo <strong>' + pbVFmtDate(finishKey) + '</strong>');
       else info.push('<strong>Prazo encerrado</strong> — conclua o restante para bater a meta');
@@ -2162,10 +2219,8 @@
         else status = { label: 'Abaixo do ritmo', tone: 'gold', icon: 'trending-down' };
       }
     } else if (mode === 'perDay' && perDayGoal > 0) {
-      var daysNeed = Math.ceil(remaining / perDayGoal);
+      daysNeed = Math.ceil(remaining / perDayGoal);
       var finishKey2 = pbVDateKey((todayD ? todayD.getTime() : Date.now()) + daysNeed * 86400000);
-      leftLabel = 'Faltam';
-      leftValue = daysNeed + ' dia' + (daysNeed === 1 ? '' : 's');
       info.push('Ritmo de <strong>' + U.fmt(perDayGoal) + ' XP/dia</strong>');
       info.push('Faltam <strong>' + daysNeed + ' dia' + (daysNeed === 1 ? '' : 's') + '</strong> nesse ritmo • previsão <strong>' + pbVFmtDate(finishKey2) + '</strong>');
       if (loggedDays > 0) {
@@ -2174,15 +2229,30 @@
         else status = { label: 'Abaixo do ritmo', tone: 'gold', icon: 'trending-down' };
       }
     } else {
-      leftLabel = 'Faltam'; leftValue = U.fmt(remaining) + ' XP';
       info.push('Defina um prazo em "Editar meta" para calcular o XP por dia.');
     }
-    var rankBadge = (plan.fromLabel || plan.toLabel)
-      ? U.badge((plan.fromLabel || 'Hoje') + ' → ' + (plan.toLabel || 'Meta'), 'gold', 'star')
-      : '';
+    var metrics = [];
+    metrics.push({ ico: 'target', label: 'Falta', val: U.fmt(remaining) + ' XP', gold: remaining <= 0 });
+    if (mode === 'days' && daysGoal > 0) {
+      metrics.push({ ico: 'trending-up', label: mode === 'days' && daysLeft <= 0 ? 'Por dia (hoje)' : 'XP por dia', val: U.fmt(daysLeft > 0 ? needPerDay : remaining) + ' XP/dia', gold: true });
+      metrics.push({ ico: 'calendar', label: 'Prazo', val: daysLeft > 0 ? (daysLeft + ' dia' + (daysLeft === 1 ? '' : 's')) : 'Vencido' });
+    } else if (mode === 'perDay' && perDayGoal > 0) {
+      metrics.push({ ico: 'calendar', label: 'Faltam', val: daysNeed + ' dia' + (daysNeed === 1 ? '' : 's'), gold: true });
+      metrics.push({ ico: 'trending-up', label: 'Ritmo', val: U.fmt(perDayGoal) + ' XP/dia' });
+    } else {
+      metrics.push({ ico: 'calendar', label: 'Prazo', val: '—' });
+    }
+    metrics.push({ ico: 'coins', label: 'Registrado', val: U.fmt(sumEntries) + ' XP' });
+    metrics.push({ ico: 'gauge', label: 'Média diária', val: loggedDays ? U.fmt(Math.round(avgLogged)) + ' XP/dia' : '—' });
+    var metricsHtml = '<div class="pb-goal__metrics">' + metrics.map(function (m) {
+      return '<div class="pb-goal__metric' + (m.gold ? ' pb-goal__metric--gold' : '') + '">' +
+        '<span class="pb-goal__metric-ico">' + icon(m.ico) + '</span>' +
+        '<span class="pb-goal__metric-body"><span class="pb-goal__metric-label">' + esc(m.label) + '</span><strong class="pb-goal__metric-val">' + esc(m.val) + '</strong></span>' +
+      '</div>';
+    }).join('') + '</div>';
     var listHtml = entries.length
       ? '<div class="pb-goal__entries">' + entries.slice(0, 10).map(function (e) {
-          return '<div class="pb-goal__entry">' +
+          return '<div class="pb-goal__entry' + (e.date === todayKey ? ' is-today' : '') + '">' +
             '<span class="pb-goal__entry-date">' + esc(pbVDayLabel(e.date, todayKey)) + (e.date !== todayKey ? ' • ' + esc(pbVFmtDate(e.date).slice(0, 5)) : '') + '</span>' +
             '<strong class="pb-goal__entry-xp">+' + U.fmt(e.xp) + ' XP</strong>' +
             '<button class="icon-btn" type="button" data-action="pblog-del" data-date="' + esc(e.date) + '" aria-label="Remover registro de XP de ' + esc(pbVFmtDate(e.date)) + '" title="Remover registro">' + icon('trash') + '</button>' +
@@ -2192,31 +2262,42 @@
     return '<article class="card pb-goal anim-in" style="--i:2" id="pbGoalCard">' +
       '<div class="card__head pb-goal__head">' +
         '<h2 class="card__title">' + icon('target') + '<span>Objetivo de Patente PB</span></h2>' +
-        '<div class="pb-goal__badges">' + rankBadge + U.badge(status.label, status.tone, status.icon) + '</div>' +
+        '<div class="pb-goal__badges">' + U.badge(status.label, status.tone, status.icon) + '</div>' +
       '</div>' +
-      '<div class="pb-goal__top">' +
-        '<div>' +
-          '<span class="pb-goal__eyebrow">XP atual' + (plan.fromLabel ? ' • ' + esc(plan.fromLabel) : '') + '</span>' +
-          '<strong class="pb-goal__xp">' + U.fmt(currentXp) + '<small>XP</small></strong>' +
-          '<span class="pb-goal__target">Meta: ' + U.fmt(targetXp) + ' XP' + (plan.toLabel ? ' • ' + esc(plan.toLabel) : '') + '</span>' +
+      '<div class="pb-goal__pbcard">' +
+        '<div class="pb-goal__pbhead">' +
+          '<div class="pb-goal__pbcurrent">' +
+            pbRankBadge(stars.from) +
+            '<div class="pb-goal__pbwho">' +
+              '<strong class="pb-goal__pbnick">' + esc(meNick) + '</strong>' +
+              '<span class="pb-goal__pbrname">' + esc(fromName) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="pb-goal__pbgoalbox">' +
+            '<span class="pb-goal__pbgoallabel">Meta • ' + stars.to + ' estrela' + (stars.to > 1 ? 's' : '') + '</span>' +
+            '<div class="pb-goal__pbgoalrow">' +
+              pbRankBadge(stars.to, 'pb-rank--sm') +
+              '<strong class="pb-goal__pbgoalname">' + esc(toName) + '</strong>' +
+            '</div>' +
+          '</div>' +
         '</div>' +
-        '<div class="pb-goal__chips">' +
-          '<div class="pb-goal__chip"><span>Falta</span><strong>' + U.fmt(remaining) + ' XP</strong></div>' +
-          '<div class="pb-goal__chip pb-goal__chip--gold"><span>' + esc(leftLabel) + '</span><strong>' + esc(leftValue) + '</strong></div>' +
+        '<div class="pb-goal__xpbar" role="progressbar" aria-valuenow="' + Math.round(pct) + '" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso de XP até a meta"><span style="width:' + pct.toFixed(1) + '%"></span></div>' +
+        '<div class="pb-goal__xprow">' +
+          '<span class="pb-goal__xplabel">EXP TOTAL</span>' +
+          '<span class="pb-goal__xpnum"><strong>' + U.fmt(currentXp) + '</strong> / ' + U.fmt(targetXp) + ' <em>(' + Math.round(pct) + '%)</em></span>' +
         '</div>' +
       '</div>' +
-      U.progressBlock('Progresso até a meta', pct, Math.round(pct) + '% • ' + U.fmt(currentXp - baseXp) + ' de ' + U.fmt(journey) + ' XP', { gold: true, lg: true }) +
+      metricsHtml +
       '<p class="pb-goal__plan">' + info.join(' • ') + '</p>' +
-      '<p class="pb-goal__meta">Registrado: <strong>' + U.fmt(sumEntries) + ' XP</strong> em ' + loggedDays + ' dia' + (loggedDays === 1 ? '' : 's') + ' • Média nos dias registrados: <strong>' + (loggedDays ? U.fmt(Math.round(avgLogged)) + ' XP/dia' : '—') + '</strong></p>' +
       '<div class="pb-goal__log">' +
         '<div class="pb-goal__log-head">' +
           '<h3>' + icon('calendar') + 'Registrar XP diário</h3>' +
-          '<span>' + (todayXp > 0 ? 'Hoje: +' + U.fmt(todayXp) + ' XP' : 'Hoje ainda não registrado') + '</span>' +
+          '<span>' + (todayXp > 0 ? 'Hoje: <strong>+' + U.fmt(todayXp) + ' XP</strong>' : 'Hoje ainda não registrado') + '</span>' +
         '</div>' +
         '<form class="pb-goal__log-form" data-admin-form="pblog" novalidate>' +
           '<div class="field"><label class="field__label" for="pbLogDate">Dia</label><input class="input" id="pbLogDate" name="xpDate" type="date" value="' + esc(todayKey) + '" max="' + esc(todayKey) + '"></div>' +
-          '<div class="field"><label class="field__label" for="pbLogXp">XP ganho no dia</label><input class="input" id="pbLogXp" name="xpAmount" type="text" inputmode="decimal" placeholder="Ex.: 800.000 ou 1,5mi" autocomplete="off" required></div>' +
-          '<button class="btn btn--primary" type="submit">' + icon('plus') + 'Registrar XP</button>' +
+          '<div class="field"><label class="field__label" for="pbLogXp">XP ganho no dia</label><input class="input" id="pbLogXp" name="xpAmount" type="text" inputmode="numeric" data-xp-format maxlength="17" placeholder="Ex.: 800.000" autocomplete="off" required></div>' +
+          '<button class="btn btn--gold" type="submit">' + icon('plus') + 'Registrar XP</button>' +
         '</form>' +
         listHtml +
       '</div>' +
