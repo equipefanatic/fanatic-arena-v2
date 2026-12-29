@@ -2085,19 +2085,66 @@
     }
     return { from: Math.max(1, Math.min(5, f || 1)), to: Math.max(1, Math.min(5, t || 4)) };
   }
-  function pbPatentForGoalRank(stars, label) {
+  function pbGoalPatentByKey(key) {
+    var k = String(key == null ? '' : key).trim().toLowerCase();
+    if (!k) return null;
     var list = D.pbPatents || [];
-    var name = String(label || '').trim();
-    if (name) {
-      return list.filter(function (p) { return p && String(p.name).toLowerCase() === name.toLowerCase(); })[0] || null;
+    for (var i = 0; i < list.length; i++) if (list[i] && String(list[i].key || '').trim().toLowerCase() === k) return list[i];
+    return null;
+  }
+  function pbGoalPatentByName(name) {
+    var n = String(name == null ? '' : name).trim().toLowerCase();
+    if (!n) return null;
+    var list = D.pbPatents || [];
+    for (var i = 0; i < list.length; i++) if (list[i] && String(list[i].name || '').trim().toLowerCase() === n) return list[i];
+    return null;
+  }
+  function pbGoalPatentByStars(stars) {
+    var s = Number(stars);
+    var list = D.pbPatents || [];
+    var i;
+    if (isFinite(s)) {
+      for (i = 0; i < list.length; i++) if (list[i] && Number(list[i].stars) === s) return list[i];
     }
     var keyByStar = { 1: 'general-de-brigada', 2: 'general-de-divisao', 3: 'general-de-exercito', 4: 'marechal', 5: 'heroi-de-guerra' };
-    var key = keyByStar[stars];
-    return list.filter(function (p) { return p && p.key === key; })[0] || null;
+    return pbGoalPatentByKey(keyByStar[s]);
   }
-  function pbRankBadge(stars, extraCls, label) {
+  function pbPatentForGoalRank(stars, label, key) {
+    return pbGoalPatentByKey(key) || pbGoalPatentByName(label) || pbGoalPatentByStars(stars);
+  }
+  function pbGoalCurrentPatent(S, plan) {
+    var list = D.pbPatents || [];
+    var selKey = String((S && S.pbRank) || (D.user && D.user.pbRank) || '').trim().toLowerCase();
+    var pat = pbGoalPatentByKey(selKey);
+    if (pat) return pat;
+    if (plan) {
+      pat = pbPatentForGoalRank(plan.fromStars, plan.fromLabel, plan.fromKey);
+      if (pat) return pat;
+    }
+    return list[0] || null;
+  }
+  function pbGoalTargetPatent(plan, fromPat) {
+    var list = D.pbPatents || [];
+    var pat = plan ? pbPatentForGoalRank(plan.toStars, plan.toLabel, plan.toKey) : null;
+    if (pat) return pat;
+    var idx = -1;
+    if (fromPat) {
+      for (var i = 0; i < list.length; i++) if (list[i] && String(list[i].key) === String(fromPat.key)) { idx = i; break; }
+    }
+    if (list.length) return list[idx >= 0 ? Math.min(list.length - 1, idx + 1) : list.length - 1] || null;
+    return null;
+  }
+  function pbPatentOptionsHtml(list, selectedKey) {
+    var out = '';
+    (list || []).forEach(function (p) {
+      if (!p || !p.key) return;
+      out += '<option value="' + esc(p.key) + '"' + (String(p.key) === String(selectedKey) ? ' selected' : '') + '>' + esc(p.name || p.key) + '</option>';
+    });
+    return out;
+  }
+  function pbRankBadge(stars, extraCls, label, key) {
     var n = Math.max(1, Math.min(5, parseInt(stars, 10) || 1));
-    var pat = pbPatentForGoalRank(n, label);
+    var pat = pbPatentForGoalRank(n, label, key);
     if (pat) {
       return '<img class="pb-rank pb-rank--img' + (extraCls ? ' ' + extraCls : '') + '" src="' + esc(pat.img) + '" alt="' + esc(pat.name) + '" title="' + esc(pat.name) + '" width="86" height="86" loading="lazy" decoding="async">';
     }
@@ -2133,7 +2180,11 @@
     };
     var formHtml = function (p) {
       var isEdit = !!p;
-      var stars = pbStarsOf(p);
+      var patents = D.pbPatents || [];
+      var curPat = pbGoalCurrentPatent(S, p);
+      var toPat = pbGoalTargetPatent(p, curPat);
+      var curKey = curPat ? String(curPat.key || '') : '';
+      var toKey = toPat ? String(toPat.key || '') : '';
       var entries = p && Array.isArray(p.entries) ? p.entries : [];
       var sumEntries = entries.reduce(function (s, e) { return s + (Number(e.xp) || 0); }, 0);
       var currentXp = p ? (Math.max(0, Number(p.baseXp) || 0) + sumEntries) : 0;
@@ -2146,17 +2197,19 @@
           '<div class="pb-goal__setup-ranks">' +
             '<div class="pb-goal__setup-field">' +
               '<span class="field__label">Patente atual</span>' +
-              '<div class="pb-goal__pickrow">' +
-                pbStarPick('fromStars', stars.from) +
-                '<span class="pb-goal__rankname" data-pb-rankname="fromStars">' + esc(pbRankName(p && p.fromLabel, stars.from)) + '</span>' +
+              '<div class="pb-goal__pickrow pb-goal__patentpick">' +
+                (curPat ? '<img class="pb-goal__patentimg" data-pb-patent-img="from" src="' + esc(curPat.img) + '" alt="" width="42" height="42" loading="lazy" decoding="async">' : '') +
+                '<select class="select" id="pbFromKey" name="fromKey" data-pb-patent-select="from" aria-label="Patente atual"' + (patents.length ? '' : ' disabled') + '>' + pbPatentOptionsHtml(patents, curKey) + '</select>' +
               '</div>' +
+              '<span class="pb-goal__fieldhint">Sincronizada com Minha Patente PB</span>' +
             '</div>' +
             '<div class="pb-goal__setup-field">' +
               '<span class="field__label">Patente meta</span>' +
-              '<div class="pb-goal__pickrow">' +
-                pbStarPick('toStars', stars.to) +
-                '<span class="pb-goal__rankname" data-pb-rankname="toStars">' + esc(pbRankName(p && p.toLabel, stars.to)) + '</span>' +
+              '<div class="pb-goal__pickrow pb-goal__patentpick">' +
+                (toPat ? '<img class="pb-goal__patentimg" data-pb-patent-img="to" src="' + esc(toPat.img) + '" alt="" width="42" height="42" loading="lazy" decoding="async">' : '') +
+                '<select class="select" id="pbToKey" name="toKey" data-pb-patent-select="to" aria-label="Patente meta"' + (patents.length ? '' : ' disabled') + '>' + pbPatentOptionsHtml(patents, toKey) + '</select>' +
               '</div>' +
+              '<span class="pb-goal__fieldhint">Escolha livremente a patente que quer alcançar</span>' +
             '</div>' +
           '</div>' +
           '<div class="pb-goal__setup-xp">' +
@@ -2185,7 +2238,7 @@
           '<h2 class="card__title">' + icon('target') + '<span>Objetivo de Patente PB</span></h2>' +
           '<div class="pb-goal__badges">' + U.badge('Monte seu cronograma de XP', 'gold', 'flag') + '</div>' +
         '</div>' +
-        '<p class="pb-goal__lead">Escolha as <strong>estrelas</strong> da sua patente atual e da meta, coloque o <strong>XP atual</strong> e o <strong>XP da meta</strong> e defina o <strong>prazo em dias</strong> ou quanto pretende fazer por dia. Depois você só vai registrando o XP diário: o site calcula sua <strong>média diária</strong> e ajusta sozinho a previsão e a meta diária.</p>' +
+        '<p class="pb-goal__lead">Escolha a <strong>patente atual</strong> (sincronizada com <strong>Minha Patente PB</strong>) e a <strong>patente meta</strong> que você quer alcançar, coloque o <strong>XP atual</strong> e o <strong>XP da meta</strong> e defina o <strong>prazo em dias</strong> ou quanto pretende fazer por dia. Depois você só vai registrando o XP diário: o site calcula sua <strong>média diária</strong> e ajusta sozinho a previsão e a meta diária.</p>' +
         formHtml(null) +
       '</article>';
     }
@@ -2213,8 +2266,12 @@
     var todayXp = todayEntry ? (Number(todayEntry.xp) || 0) : 0;
     entries.sort(function (a, b) { return String(a.date) < String(b.date) ? 1 : (String(a.date) > String(b.date) ? -1 : 0); });
     var stars = pbStarsOf(plan);
-    var fromName = pbRankName(plan.fromLabel, stars.from);
-    var toName = pbRankName(plan.toLabel, stars.to);
+    var fromPat = pbGoalCurrentPatent(S, plan);
+    var toPat = pbGoalTargetPatent(plan, fromPat);
+    var fromName = fromPat ? String(fromPat.name || '') : pbRankName(plan.fromLabel, stars.from);
+    var toName = toPat ? String(toPat.name || '') : pbRankName(plan.toLabel, stars.to);
+    var fromStarsShown = fromPat ? (Number(fromPat.stars) || 0) : stars.from;
+    var toStarsShown = toPat ? (Number(toPat.stars) || 0) : stars.to;
     var status = { label: 'Comece hoje', tone: 'muted', icon: 'flag' };
     var info = [];
     var daysLeft = 0, needPerDay = 0, daysNeed = 0, plannedPerDay = 0;
@@ -2319,16 +2376,16 @@
       '<div class="pb-goal__pbcard">' +
         '<div class="pb-goal__pbhead">' +
           '<div class="pb-goal__pbcurrent">' +
-            pbRankBadge(stars.from, '', plan.fromLabel) +
+            pbRankBadge(fromStarsShown, '', fromName, fromPat ? fromPat.key : plan.fromKey) +
             '<div class="pb-goal__pbwho">' +
               '<strong class="pb-goal__pbnick">' + esc(meNick) + '</strong>' +
               '<span class="pb-goal__pbrname">' + esc(fromName) + '</span>' +
             '</div>' +
           '</div>' +
           '<div class="pb-goal__pbgoalbox">' +
-            '<span class="pb-goal__pbgoallabel">Meta • ' + stars.to + ' estrela' + (stars.to > 1 ? 's' : '') + '</span>' +
+            '<span class="pb-goal__pbgoallabel">Patente meta</span>' +
             '<div class="pb-goal__pbgoalrow">' +
-              pbRankBadge(stars.to, 'pb-rank--sm', plan.toLabel) +
+              pbRankBadge(toStarsShown, 'pb-rank--sm', toName, toPat ? toPat.key : plan.toKey) +
               '<strong class="pb-goal__pbgoalname">' + esc(toName) + '</strong>' +
             '</div>' +
           '</div>' +

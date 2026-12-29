@@ -5549,21 +5549,11 @@
     var entries = (plan && Array.isArray(plan.entries)) ? plan.entries : [];
     var sumEntries = entries.reduce(function (s, e) { return s + (Number(e.xp) || 0); }, 0);
     var currentXp = plan ? (Math.max(0, Number(plan.baseXp) || 0) + sumEntries) : 0;
-    var fromStars = 1, toStars = 4;
-    if (plan) {
-      var f = Number(plan.fromStars), t = Number(plan.toStars);
-      if (f >= 1 && f <= 5) fromStars = f;
-      else {
-        var mF = /(\d+)\s*(estrela|★)/i.exec(String(plan.fromLabel || ''));
-        if (mF) fromStars = Math.max(1, Math.min(5, Number(mF[1])));
-      }
-      if (t >= 1 && t <= 5) toStars = t;
-      else {
-        var mT = /(\d+)\s*(estrela|★)/i.exec(String(plan.toLabel || ''));
-        if (mT) toStars = Math.max(1, Math.min(5, Number(mT[1])));
-        else toStars = Math.min(5, fromStars + 2);
-      }
-    }
+    var patents = D.pbPatents || [];
+    var currentPat = pbCurrentGoalPatent(plan);
+    var targetPat = pbTargetGoalPatent(plan, currentPat);
+    var curKey = currentPat ? String(currentPat.key || '') : '';
+    var toKey = targetPat ? String(targetPat.key || '') : '';
     var mode = plan && plan.mode === 'perDay' && Number(plan.perDayGoal) > 0 ? 'perDay' : 'days';
     if (plan && mode === 'days' && !(Number(plan.daysGoal) > 0) && Number(plan.perDayGoal) > 0) mode = 'perDay';
     var daysVal = plan && Number(plan.daysGoal) > 0 ? String(plan.daysGoal) : '';
@@ -5573,14 +5563,19 @@
         '<label class="field__label" for="' + inputId + '">' + esc(label) + '</label>' +
         '<input class="input" id="' + inputId + '" name="' + name + '" type="text" inputmode="numeric" data-xp-format maxlength="17" autocomplete="off" placeholder="' + esc(placeholder) + '" value="' + esc(value) + '"></div>';
     }
+    function pbPatentFieldHtml(label, side, selectId, name, selectedKey, selectedPat) {
+      return adminField(label,
+        '<div class="pb-goal__pickrow pb-goal__patentpick">' +
+          (selectedPat ? '<img class="pb-goal__patentimg" data-pb-patent-img="' + side + '" src="' + esc(selectedPat.img) + '" alt="" width="42" height="42" loading="lazy" decoding="async">' : '') +
+          '<select class="select" id="' + selectId + '" name="' + name + '" data-pb-patent-select="' + side + '" aria-label="' + esc(label) + '"' + (patents.length ? '' : ' disabled') + '>' + pbPatentOptionsHtml(patents, selectedKey) + '</select>' +
+        '</div>' +
+        '<span class="pb-goal__fieldhint">' + (side === 'from' ? 'Sincronizada com Minha Patente PB' : 'Escolha livremente a patente que quer alcançar') + '</span>',
+        { full: true, id: selectId });
+    }
     return '<form id="pbGoalModalForm" data-admin-form="pbgoal" novalidate>' +
       '<div class="form-grid">' +
-        adminField('Patente atual', '<div class="pb-goal__pickrow">' + pbStarPickHtml('fromStars', fromStars) +
-          '<span class="pb-goal__rankname" data-pb-rankname="fromStars">' + esc(pbRankLabelFor(plan && plan.fromLabel, fromStars)) + '</span>' +
-          '</div>', { full: true }) +
-        adminField('Patente meta', '<div class="pb-goal__pickrow">' + pbStarPickHtml('toStars', toStars) +
-          '<span class="pb-goal__rankname" data-pb-rankname="toStars">' + esc(pbRankLabelFor(plan && plan.toLabel, toStars)) + '</span>' +
-          '</div>', { full: true }) +
+        pbPatentFieldHtml('Patente atual', 'from', 'pbgFromKey', 'fromKey', curKey, currentPat) +
+        pbPatentFieldHtml('Patente meta', 'to', 'pbgToKey', 'toKey', toKey, targetPat) +
         adminField('XP atual', '<input class="input" id="pbgBase" name="baseXp" type="text" inputmode="numeric" data-xp-format maxlength="17" placeholder="Ex.: 11.894.274" value="' + esc(plan ? fmt(currentXp) : '') + '" autocomplete="off" required>', { id: 'pbgBase' }) +
         adminField('XP da meta', '<input class="input" id="pbgTarget" name="targetXp" type="text" inputmode="numeric" data-xp-format maxlength="17" placeholder="Ex.: 52.212.918" value="' + esc(plan && Number(plan.targetXp) > 0 ? fmt(plan.targetXp) : '') + '" autocomplete="off" required>', { id: 'pbgTarget' }) +
         adminField('Calcular com base em', '<select class="select" id="pbgMode" name="planMode" data-pb-mode>' +
@@ -5590,7 +5585,7 @@
         pbModeField('days', 'Prazo (dias)', 'pbgDays', 'daysGoal', 'Ex.: 30', daysVal, mode !== 'days') +
         pbModeField('perDay', 'XP por dia', 'pbgPerDay', 'perDayGoal', 'Ex.: 500.000', perVal, mode !== 'perDay') +
       '</div>' +
-      '<p class="pb-goal__hint">Digite apenas os números do XP: os pontos de milhar aparecem sozinhos (ex.: 125346547 vira 125.346.547). A patente é definida pelas estrelas.</p>' +
+      '<p class="pb-goal__hint">Digite apenas os números do XP: os pontos de milhar aparecem sozinhos (ex.: 125346547 vira 125.346.547). A patente atual fica sincronizada com Minha Patente PB e a patente meta é escolhida livremente na lista.</p>' +
       (sumEntries > 0 ? '<p class="pb-goal__hint">Você já registrou <strong>' + fmt(sumEntries) + ' XP</strong> em ' + entries.length + ' dia(s). Ao editar, o XP atual digitado mantém esses registros (a base é ajustada automaticamente).</p>' : '') +
       adminFormFoot('Salvar meta', 'target') +
     '</form>';
@@ -5614,18 +5609,22 @@
   function submitPbGoal(form) {
     if (!requireLogin('planejar sua meta de XP')) return;
     var fd = new FormData(form);
+    var fromKey = String(fd.get('fromKey') || '').trim().toLowerCase();
+    var toKey = String(fd.get('toKey') || '').trim().toLowerCase();
     var fromLabel = String(fd.get('fromLabel') || '').trim().slice(0, 24);
     var toLabel = String(fd.get('toLabel') || '').trim().slice(0, 24);
     var fromStars = parseInt(fd.get('fromStars'), 10);
     var toStars = parseInt(fd.get('toStars'), 10);
-    if (!(fromStars >= 1 && fromStars <= 5)) {
-      var mFs = /(\d+)\s*(estrela|★)/i.exec(fromLabel);
-      fromStars = mFs ? Math.max(1, Math.min(5, Number(mFs[1]))) : 1;
-    }
-    if (!(toStars >= 1 && toStars <= 5)) {
-      var mTs = /(\d+)\s*(estrela|★)/i.exec(toLabel);
-      toStars = mTs ? Math.max(1, Math.min(5, Number(mTs[1]))) : 4;
-    }
+    var fromPat = pbPatentForGoalRank(fromStars, fromLabel, fromKey) || (!fromKey && !fromLabel ? pbCurrentGoalPatent(null) : null);
+    var toPat = pbPatentForGoalRank(toStars, toLabel, toKey);
+    if (!fromPat) { toast('Selecione a patente atual', 'Escolha a sua patente atual na lista (sincronizada com Minha Patente PB).', 'gold'); return; }
+    if (!toPat) { toast('Selecione a patente meta', 'Escolha a patente que você quer alcançar na lista.', 'gold'); return; }
+    var fromPatKey = String(fromPat.key || '').trim().toLowerCase();
+    var toPatKey = String(toPat.key || '').trim().toLowerCase();
+    var fromPatName = String(fromPat.name || fromLabel || '').slice(0, 24);
+    var toPatName = String(toPat.name || toLabel || '').slice(0, 24);
+    var fromPatStars = Number(fromPat.stars) || 0;
+    var toPatStars = Number(toPat.stars) || 0;
     var baseXp = parseXpInput(fd.get('baseXp'));
     var targetXp = parseXpInput(fd.get('targetXp'));
     if (!isFinite(baseXp) || baseXp < 0) { toast('XP atual inválido', 'Digite o XP atual. Ex.: 11.894.274.', 'gold'); return; }
@@ -5655,8 +5654,11 @@
     }
     var newBaseXp = Math.round(baseXp - sumEntries);
     var now = Date.now();
+    var prevRankKey = String(S.pbRank || (D.user && D.user.pbRank) || '').trim().toLowerCase();
+    var rankChanged = !!(fromPatKey && fromPatKey !== prevRankKey);
     S.pbGoal = {
-      fromLabel: fromLabel, toLabel: toLabel, fromStars: fromStars, toStars: toStars,
+      fromKey: fromPatKey, fromLabel: fromPatName, fromStars: fromPatStars,
+      toKey: toPatKey, toLabel: toPatName, toStars: toPatStars,
       baseXp: newBaseXp, targetXp: Math.round(targetXp),
       mode: mode, daysGoal: daysGoal, perDayGoal: perDayGoal,
       startAt: prev && prev.startAt ? Number(prev.startAt) : now,
@@ -5664,7 +5666,39 @@
       createdAt: prev && prev.createdAt ? prev.createdAt : now,
       updatedAt: now
     };
+    // Mantém "Minha Patente PB" sincronizada com a patente atual escolhida aqui.
+    if (fromPatKey) {
+      S.pbRank = fromPatKey;
+      if (rankChanged) {
+        try {
+          S.adminData = S.adminData || {};
+          S.adminData.members = S.adminData.members || {};
+          var selfKPb = SELF_NICK;
+          var foundKPb = null;
+          Object.keys(S.adminData.members).forEach(function (mk) {
+            if (!foundKPb && D.canonicalNick(mk) === D.canonicalNick(selfKPb)) foundKPb = mk;
+          });
+          if (foundKPb) selfKPb = foundKPb;
+          var ovPb = Object.assign({}, S.adminData.members[selfKPb] || {});
+          ovPb.pbRank = fromPatKey;
+          ovPb.pbRankAt = now;
+          S.adminData.members[selfKPb] = ovPb;
+        } catch (ePbRankSync) { /* segue */ }
+      }
+    }
     save();
+    if (rankChanged) {
+      try { applyAdminData(); } catch (eApplyPb) { /* segue */ }
+      if (apiEnabled()) {
+        fetch('/api/site', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'set-pb-rank', rank: fromPatKey })
+        }).then(function (r) { return r.json().catch(function () { return {}; }); })
+          .then(function (j) { if (j && j.updatedAt) sharedVersion = j.updatedAt; })
+          .catch(function () { /* o save local já manteve a escolha */ });
+      }
+    }
     try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (eBlur2) { /* ok */ }
     var wasModal = !!(form.closest && form.closest('#modalRoot'));
     if (wasModal) closeModal();
@@ -5783,15 +5817,62 @@
     }
   }
 
-  function pbPatentForGoalRank(stars, label) {
-    var list = (D.pbPatents || []);
-    var name = String(label || '').trim();
-    if (name) {
-      return list.filter(function (p) { return p && String(p.name).toLowerCase() === name.toLowerCase(); })[0] || null;
+  function pbGoalPatentByKey(key) {
+    var k = String(key == null ? '' : key).trim().toLowerCase();
+    if (!k) return null;
+    var list = D.pbPatents || [];
+    for (var i = 0; i < list.length; i++) if (list[i] && String(list[i].key || '').trim().toLowerCase() === k) return list[i];
+    return null;
+  }
+  function pbGoalPatentByName(name) {
+    var n = String(name == null ? '' : name).trim().toLowerCase();
+    if (!n) return null;
+    var list = D.pbPatents || [];
+    for (var i = 0; i < list.length; i++) if (list[i] && String(list[i].name || '').trim().toLowerCase() === n) return list[i];
+    return null;
+  }
+  function pbGoalPatentByStars(stars) {
+    var s = Number(stars);
+    var list = D.pbPatents || [];
+    var i;
+    if (isFinite(s)) {
+      for (i = 0; i < list.length; i++) if (list[i] && Number(list[i].stars) === s) return list[i];
     }
     var keyByStar = { 1: 'general-de-brigada', 2: 'general-de-divisao', 3: 'general-de-exercito', 4: 'marechal', 5: 'heroi-de-guerra' };
-    var key = keyByStar[stars];
-    return list.filter(function (p) { return p && p.key === key; })[0] || null;
+    return pbGoalPatentByKey(keyByStar[s]);
+  }
+  function pbPatentForGoalRank(stars, label, key) {
+    return pbGoalPatentByKey(key) || pbGoalPatentByName(label) || pbGoalPatentByStars(stars);
+  }
+  function pbCurrentGoalPatent(plan) {
+    var list = D.pbPatents || [];
+    var selKey = String((S && S.pbRank) || (D.user && D.user.pbRank) || '').trim().toLowerCase();
+    var pat = pbGoalPatentByKey(selKey);
+    if (pat) return pat;
+    if (plan) {
+      pat = pbPatentForGoalRank(plan.fromStars, plan.fromLabel, plan.fromKey);
+      if (pat) return pat;
+    }
+    return list[0] || null;
+  }
+  function pbTargetGoalPatent(plan, fromPat) {
+    var list = D.pbPatents || [];
+    var pat = plan ? pbPatentForGoalRank(plan.toStars, plan.toLabel, plan.toKey) : null;
+    if (pat) return pat;
+    var idx = -1;
+    if (fromPat) {
+      for (var i = 0; i < list.length; i++) if (list[i] && String(list[i].key) === String(fromPat.key)) { idx = i; break; }
+    }
+    if (list.length) return list[idx >= 0 ? Math.min(list.length - 1, idx + 1) : list.length - 1] || null;
+    return null;
+  }
+  function pbPatentOptionsHtml(list, selectedKey) {
+    var out = '';
+    (list || []).forEach(function (p) {
+      if (!p || !p.key) return;
+      out += '<option value="' + esc(p.key) + '"' + (String(p.key) === String(selectedKey) ? ' selected' : '') + '>' + esc(p.name || p.key) + '</option>';
+    });
+    return out;
   }
 
   /* Card da Meta de Patente PB na barra lateral (ao lado de "Meta do Clã"). */
@@ -5835,19 +5916,14 @@
     var perDayGoal = Math.max(0, Number(plan.perDayGoal) || 0);
     var mode = (plan.mode === 'perDay' && perDayGoal > 0) ? 'perDay' : 'days';
     if (mode === 'days' && daysGoal <= 0 && perDayGoal > 0) mode = 'perDay';
-    var fromStars = (Number(plan.fromStars) >= 1 && Number(plan.fromStars) <= 5) ? Number(plan.fromStars) : 1;
-    var toStars = (Number(plan.toStars) >= 1 && Number(plan.toStars) <= 5) ? Number(plan.toStars) : 4;
-    if (!(Number(plan.toStars) >= 1 && Number(plan.toStars) <= 5)) {
-      var mStar = /(\d+)\s*(estrela|★)/i.exec(String(plan.toLabel || ''));
-      if (mStar) toStars = Math.max(1, Math.min(5, Number(mStar[1])));
-    }
-    var fromName = pbRankLabelFor(plan.fromLabel, fromStars);
-    var toName = pbRankLabelFor(plan.toLabel, toStars);
-    var fromPat = pbPatentForGoalRank(fromStars, plan.fromLabel);
-    var toPat = pbPatentForGoalRank(toStars, plan.toLabel);
+    var fromPat = pbCurrentGoalPatent(plan);
+    var toPat = pbTargetGoalPatent(plan, fromPat);
+    var fromName = fromPat ? String(fromPat.name || '') : pbRankLabelFor(plan && plan.fromLabel, 1);
+    var toName = toPat ? String(toPat.name || '') : pbRankLabelFor(plan && plan.toLabel, 4);
+    var fromStarsFallback = (Number(plan.fromStars) >= 1 && Number(plan.fromStars) <= 5) ? Number(plan.fromStars) : 1;
     var fromImgHtml = fromPat
       ? '<img class="pb-side-goal__rankimg" src="' + esc(fromPat.img) + '" alt="' + esc(fromPat.name) + '" width="46" height="46" loading="lazy" decoding="async">'
-      : '<span class="pb-side-goal__stars">' + new Array(fromStars + 1).join('★') + '</span>';
+      : '<span class="pb-side-goal__stars">' + new Array(fromStarsFallback + 1).join('★') + '</span>';
     var toImgHtml = toPat ? '<img class="pb-side-goal__rankimg pb-side-goal__rankimg--sm" src="' + esc(toPat.img) + '" alt="' + esc(toPat.name) + '" width="26" height="26" loading="lazy" decoding="async">' : '';
     var status = { label: 'Comece hoje', tone: 'muted', icon: 'flag' };
     var mainLabel = 'Falta', mainVal = fmt(remaining) + ' XP', subLine = '', hintLine = '';
@@ -10341,6 +10417,17 @@ function openPrintImageModal(id) {
           pbModeFields[pbI].style.display = pbModeFields[pbI].getAttribute('data-pb-field') === pbModeSel ? '' : 'none';
         }
       }
+    } else if (t.matches('[data-pb-patent-select]')) {
+      var pbPatWrap = t.closest ? t.closest('.pb-goal__patentpick') : null;
+      var pbPatImg = pbPatWrap ? pbPatWrap.querySelector('[data-pb-patent-img]') : null;
+      if (pbPatImg) {
+        var pbPatSel = pbGoalPatentByKey(t.value);
+        if (pbPatSel) {
+          pbPatImg.src = pbPatSel.img || '';
+          pbPatImg.alt = pbPatSel.name || '';
+          pbPatImg.title = pbPatSel.name || '';
+        }
+      }
     } else if (t.dataset.seloColors) {
       updateSeloPreview(t.dataset.seloColors);
     } else if (t.dataset.seloStyle) {
@@ -10673,7 +10760,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '7.1', date: '29/12/2026 18:05' };
+  var SITE_BUILD = { version: '7.2', date: '29/12/2026 18:25' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
