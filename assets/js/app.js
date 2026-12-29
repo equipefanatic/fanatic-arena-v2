@@ -1169,6 +1169,7 @@
       auxTickets: {},
       auxReports: {},
       readNotifications: [],
+      celebratedPrints: null,
       rankingSort: 'points',
       rankingPeriod: 'season',
       rankingFull: false,
@@ -1583,9 +1584,11 @@
     }
     var unread = unreadNotifications().length;
     var readList = Array.isArray(S.readNotifications) ? S.readNotifications : [];
-    var items = (D.notifications || []).map(function (n) {
-      var read = readList.indexOf(n.id) !== -1;
-      return '<button class="notif-item' + (n.tone === 'gold' ? ' notif-item--gold' : '') + (read ? ' is-read' : '') + '" type="button" data-action="open-notification" data-id="' + n.id + '" data-route="' + n.route + '" data-print="' + esc(n.printId || '') + '" data-adm-tab="' + esc(n.admTab || '') + '">' +
+    // Só mostra notificações ainda não lidas: ao marcar como lida, some do painel.
+    var items = (D.notifications || []).filter(function (n) {
+      return n && readList.indexOf(n.id) === -1;
+    }).map(function (n) {
+      return '<button class="notif-item' + (n.tone === 'gold' ? ' notif-item--gold' : '') + '" type="button" data-action="open-notification" data-id="' + n.id + '" data-route="' + n.route + '" data-print="' + esc(n.printId || '') + '" data-adm-tab="' + esc(n.admTab || '') + '">' +
         '<span class="notif-item__icon">' + icon(n.icon) + '</span>' +
         '<span class="notif-item__body"><span class="notif-item__title">' + esc(n.title) + '</span><span class="notif-item__text">' + esc(n.text) + '</span>' + notifTimeHtml(n) + '</span>' +
         '<span class="notif-item__unread" aria-hidden="true"></span>' +
@@ -1598,7 +1601,7 @@
         (unread ? '<button class="card__link" type="button" data-action="read-all-notifs">' + icon('check') + 'Marcar lidas</button>' : '') +
       '</div>' +
       '<div class="dropdown__body" style="display:flex;flex-direction:column;gap:2px">' +
-        (items || '<div class="empty">' + icon('bell') + '<strong>Nenhuma notificação</strong><span>Elas aparecem conforme você usa a arena.</span></div>') +
+        (items || '<div class="empty">' + icon('bell') + '<strong>Nenhuma notificação nova</strong><span>Elas ficam aqui até você marcar como lida.</span></div>') +
       '</div>' +
       '<div class="dropdown__foot"><button class="btn btn--secondary btn--sm btn--block" type="button" data-action="close-panels">' + icon('check') + 'Fechar painel</button></div>';
   }
@@ -5573,10 +5576,10 @@
     return '<form id="pbGoalModalForm" data-admin-form="pbgoal" novalidate>' +
       '<div class="form-grid">' +
         adminField('Patente atual', '<div class="pb-goal__pickrow">' + pbStarPickHtml('fromStars', fromStars) +
-          '<input class="input" id="pbgFrom" name="fromLabel" type="text" maxlength="24" placeholder="' + esc(pbRankLabelFor('', fromStars)) + '" value="' + esc(plan && plan.fromLabel || '') + '" autocomplete="off" aria-label="Nome da patente atual">' +
+          '<span class="pb-goal__rankname" data-pb-rankname="fromStars">' + esc(pbRankLabelFor(plan && plan.fromLabel, fromStars)) + '</span>' +
           '</div>', { full: true }) +
         adminField('Patente meta', '<div class="pb-goal__pickrow">' + pbStarPickHtml('toStars', toStars) +
-          '<input class="input" id="pbgTo" name="toLabel" type="text" maxlength="24" placeholder="' + esc(pbRankLabelFor('', toStars)) + '" value="' + esc(plan && plan.toLabel || '') + '" autocomplete="off" aria-label="Nome da patente meta">' +
+          '<span class="pb-goal__rankname" data-pb-rankname="toStars">' + esc(pbRankLabelFor(plan && plan.toLabel, toStars)) + '</span>' +
           '</div>', { full: true }) +
         adminField('XP atual', '<input class="input" id="pbgBase" name="baseXp" type="text" inputmode="numeric" data-xp-format maxlength="17" placeholder="Ex.: 11.894.274" value="' + esc(plan ? fmt(currentXp) : '') + '" autocomplete="off" required>', { id: 'pbgBase' }) +
         adminField('XP da meta', '<input class="input" id="pbgTarget" name="targetXp" type="text" inputmode="numeric" data-xp-format maxlength="17" placeholder="Ex.: 52.212.918" value="' + esc(plan && Number(plan.targetXp) > 0 ? fmt(plan.targetXp) : '') + '" autocomplete="off" required>', { id: 'pbgTarget' }) +
@@ -5587,6 +5590,7 @@
         pbModeField('days', 'Prazo (dias)', 'pbgDays', 'daysGoal', 'Ex.: 30', daysVal, mode !== 'days') +
         pbModeField('perDay', 'XP por dia', 'pbgPerDay', 'perDayGoal', 'Ex.: 500.000', perVal, mode !== 'perDay') +
       '</div>' +
+      '<p class="pb-goal__hint">Digite apenas os números do XP: os pontos de milhar aparecem sozinhos (ex.: 125346547 vira 125.346.547). A patente é definida pelas estrelas.</p>' +
       (sumEntries > 0 ? '<p class="pb-goal__hint">Você já registrou <strong>' + fmt(sumEntries) + ' XP</strong> em ' + entries.length + ' dia(s). Ao editar, o XP atual digitado mantém esses registros (a base é ajustada automaticamente).</p>' : '') +
       adminFormFoot('Salvar meta', 'target') +
     '</form>';
@@ -5970,7 +5974,7 @@
      carregados. A identidade exibida acompanha a sessão. */
   var ACCOUNT_FIELDS = ['fg', 'bonusSpins', 'lastBonusDate', 'lastSpinBonusDate', 'lastBonusAmount', 'bonusStreak',
     'goldDoubleUntil', 'pointsDoubleUntil', 'spins', 'ledger', 'claimedAchievements', 'ownedItems', 'tickets', 'ticketNumbers', 'ticketSeq',
-    'myPrizes', 'claimedAdminPrizes', 'readNotifications', 'profile', 'onboarding', 'missions', 'equippedPet', 'pbGoal', 'pbRank'];
+    'myPrizes', 'claimedAdminPrizes', 'readNotifications', 'celebratedPrints', 'profile', 'onboarding', 'missions', 'equippedPet', 'pbGoal', 'pbRank'];
 
   /* Campos COMPARTILHADOS do site (todos os visitantes veem o mesmo):
      configuração do ADM, ranking, loja, bingo, sorteios, XP do clã, etc. */
@@ -6012,7 +6016,7 @@
       lastBonusDate: null, lastSpinBonusDate: null, lastBonusAmount: 0, bonusStreak: 0,
       goldDoubleUntil: 0, pointsDoubleUntil: 0,
       spins: [], ledger: [], claimedAchievements: [], ownedItems: [], tickets: {}, ticketNumbers: {}, ticketSeq: 14561,
-      myPrizes: [], claimedAdminPrizes: [], readNotifications: [], profile: null, pbGoal: null, pbRank: '',
+      myPrizes: [], claimedAdminPrizes: [], readNotifications: [], celebratedPrints: null, profile: null, pbGoal: null, pbRank: '',
       onboarding: { tourSeen: false, dismissed: false }, missions: {}, equippedPet: ''
     };
   }
@@ -6027,6 +6031,7 @@
       try {
         if (snap[f] === undefined) {
           if (f === 'claimedAdminPrizes' || f === 'myPrizes') S[f] = [];
+          else if (f === 'celebratedPrints') S[f] = null;
           return;
         }
         if (f === 'adminData' && !snap[f]) return; // mantém a configuração atual se não houver uma salva
@@ -6037,6 +6042,7 @@
     try { S.onboarding = (snap && snap.onboarding) || { tourSeen: false, dismissed: false }; } catch (e) {}
     try { S.missions = (snap && snap.missions) || {}; } catch (e) {}
     try { S.readNotifications = Array.isArray(S.readNotifications) ? S.readNotifications.filter(Boolean).map(String) : []; } catch (eRead) { S.readNotifications = []; }
+    try { S.celebratedPrints = Array.isArray(S.celebratedPrints) ? S.celebratedPrints.filter(Boolean).map(String) : null; } catch (eCeleb) { S.celebratedPrints = null; }
     SELF_NICK = nick;
     try { S.session = { nick: nick, at: Date.now() }; } catch (e) {}
   }
@@ -7663,6 +7669,11 @@
   }
 
   var celebrationTimer = null;
+  function sameStringList(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) if (String(a[i]) !== String(b[i])) return false;
+    return true;
+  }
   function checkCelebrations() {
     if (!isLoggedIn()) return;
     try {
@@ -7673,12 +7684,21 @@
       var pts = D.user ? Number(D.user.points) || 0 : 0;
       var approvedIds = (S.matchPrints || []).filter(function (m) {
         return m && m.status === 'approved' && (((m.awards || []).some(function (a) { return a && a.nick === SELF_NICK; })) || (m.owner || '') === SELF_NICK);
-      }).map(function (m) { return m.id; });
-      if (!seen) {
+      }).map(function (m) { return m.id; }).filter(Boolean);
+      // Lista de prints já comemorados fica na conta (sincroniza entre aparelhos)
+      // para o aviso de "Print aprovado" não repetir a cada atualização do site.
+      var hadAccountList = Array.isArray(S.celebratedPrints);
+      if (!hadAccountList) {
+        S.celebratedPrints = (seen && Array.isArray(seen.approved))
+          ? seen.approved.filter(Boolean).slice()
+          : approvedIds.slice();
+      }
+      if (!seen && !hadAccountList) {
         try { localStorage.setItem(key, JSON.stringify({ rank: rank, pts: pts, approved: approvedIds })); } catch (e2) {}
+        save();
         return;
       }
-      var newIds = approvedIds.filter(function (id) { return (seen.approved || []).indexOf(id) === -1; });
+      var newIds = approvedIds.filter(function (id) { return S.celebratedPrints.indexOf(id) === -1; });
       var msg = null;
       if (newIds.length) {
         var pm = (S.matchPrints || []).filter(function (m) { return m.id === newIds[0]; })[0];
@@ -7686,10 +7706,14 @@
         var myA = pm ? (pm.awards || []).filter(function (a) { return a && a.nick === SELF_NICK; })[0] : null;
         var fgTxt = myA && Number(myA.fg) > 0 ? ' • +' + fmt(myA.fg) + ' FG' : '';
         msg = { title: 'Print aprovado!', text: (f.map ? f.map + ' • ' : '') + 'Sua partida foi aprovada' + fgTxt + '.', tone: 'gold' };
-      } else if (rank && seen.rank && rank < seen.rank) {
+      } else if (seen && rank && seen.rank && rank < seen.rank) {
         msg = { title: 'Você subiu no ranking!', text: 'Agora você está em #' + rank + ' lugar. Continue assim!', tone: 'gold' };
-      } else if (pts > (Number(seen.pts) || 0)) {
+      } else if (seen && pts > (Number(seen.pts) || 0)) {
         msg = { title: 'Pontos atualizados!', text: '+' + fmt(pts - (Number(seen.pts) || 0)) + ' pontos na temporada.', tone: 'neon' };
+      }
+      if (!sameStringList(S.celebratedPrints, approvedIds)) {
+        S.celebratedPrints = approvedIds.slice(-250);
+        save();
       }
       try { localStorage.setItem(key, JSON.stringify({ rank: rank, pts: pts, approved: approvedIds })); } catch (e3) {}
       if (msg) {
@@ -10057,10 +10081,10 @@ function openPrintImageModal(id) {
           var sbN = parseInt(starBtns[sb].dataset.star, 10) || 0;
           if (sbN <= starN) starBtns[sb].classList.add('is-on'); else starBtns[sb].classList.remove('is-on');
         }
-        // Atualiza o placeholder do nome da patente com o nome PB daquela quantidade de estrelas.
+        // Atualiza o nome exibido da patente com o nome PB daquela quantidade de estrelas.
         var pickRow = pick.closest ? pick.closest('.pb-goal__pickrow') : null;
-        var nameInp = pickRow ? pickRow.querySelector('input.input[type="text"]') : null;
-        if (nameInp) nameInp.placeholder = pbRankLabelFor('', starN);
+        var nameLbl = pickRow ? pickRow.querySelector('.pb-goal__rankname') : null;
+        if (nameLbl) nameLbl.textContent = pbRankLabelFor('', starN);
         return 'keep';
       }
       case 'pbgoal-edit': if (!requireLogin('editar sua meta de patente')) return; openPbGoalModal(); return;
@@ -10649,7 +10673,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '7.0', date: '29/12/2026 17:50' };
+  var SITE_BUILD = { version: '7.1', date: '29/12/2026 18:05' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

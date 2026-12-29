@@ -2148,14 +2148,14 @@
               '<span class="field__label">Patente atual</span>' +
               '<div class="pb-goal__pickrow">' +
                 pbStarPick('fromStars', stars.from) +
-                '<input class="input" id="pbFromLabel" name="fromLabel" type="text" maxlength="24" placeholder="Ex.: General de Brigada" value="' + esc(p && p.fromLabel || '') + '" autocomplete="off" aria-label="Nome da patente atual (opcional)">' +
+                '<span class="pb-goal__rankname" data-pb-rankname="fromStars">' + esc(pbRankName(p && p.fromLabel, stars.from)) + '</span>' +
               '</div>' +
             '</div>' +
             '<div class="pb-goal__setup-field">' +
               '<span class="field__label">Patente meta</span>' +
               '<div class="pb-goal__pickrow">' +
                 pbStarPick('toStars', stars.to) +
-                '<input class="input" id="pbToLabel" name="toLabel" type="text" maxlength="24" placeholder="Ex.: Herói de Guerra" value="' + esc(p && p.toLabel || '') + '" autocomplete="off" aria-label="Nome da patente meta (opcional)">' +
+                '<span class="pb-goal__rankname" data-pb-rankname="toStars">' + esc(pbRankName(p && p.toLabel, stars.to)) + '</span>' +
               '</div>' +
             '</div>' +
           '</div>' +

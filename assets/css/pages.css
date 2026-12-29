@@ -2493,6 +2493,7 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
 .pb-goal__setup-field { display: flex; flex-direction: column; gap: 6px; }
 .pb-goal__pickrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pb-goal__pickrow > .input { flex: 1; min-width: 170px; }
+.pb-goal__rankname { flex: 1; min-width: 0; display: inline-flex; align-items: center; min-height: 42px; padding: 0 2px; font-family: var(--f-alt); font-size: 13px; font-weight: 700; color: var(--c-gold-light); letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pb-goal__setup-xp { min-width: 0; }
 .pb-goal__setup-xp .form-grid { gap: 12px; }
 .pb-goal-form__actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 13px; }
