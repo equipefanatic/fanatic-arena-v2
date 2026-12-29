@@ -1233,6 +1233,7 @@
     return (Array.isArray(list) ? list : []).filter(function (id) { return !isManualStoreProduct(id); });
   }
   function cleanPetId(id) {
+    if (D.petsEnabled === false) return '';
     var s = String(id == null ? '' : id).trim();
     return (s && D.pets && Object.prototype.hasOwnProperty.call(D.pets, s)) ? s : '';
   }
@@ -4914,6 +4915,7 @@
     return p ? p.petId : '';
   }
   function syncOwnMascot(allowClear) {
+    if (D.petsEnabled === false) return false;
     if (!isLoggedIn()) return false;
     S.mascots = cleanMascotsLocal(S.mascots);
     var k = accountKey(SELF_NICK);
@@ -4989,7 +4991,8 @@
       prizeType = 'spins';
       delivered = true;
     } else if (type === 'mascot') {
-      var pid = adminPrizeProductId(g);
+      var petsOffGrant = D.petsEnabled === false;
+      var pid = petsOffGrant ? '' : adminPrizeProductId(g);
       if (pid) {
         S.ownedItems = cleanOwnedItems(S.ownedItems);
         if (S.ownedItems.indexOf(pid) === -1) S.ownedItems.push(pid);
@@ -5002,7 +5005,7 @@
         }
       }
       prizeType = 'mascot';
-      delivered = true;
+      delivered = !petsOffGrant;
     } else if (type === 'reet') {
       prizeType = 'reet';
       delivered = false;
@@ -5071,6 +5074,7 @@
   }
   function toggleEquipPet(productId) {
     if (!requireLogin('equipar o mascote')) return;
+    if (D.petsEnabled === false) { toast('Mascotes 3D desativados', 'Os mascotes 3D foram desativados no site e na Loja.', 'muted'); return; }
     var p = (D.products || []).filter(function (x) { return x.id === productId; })[0];
     if (!p || !p.petId || p.consumable !== false) return;
     if ((S.ownedItems || []).indexOf(p.id) === -1) {
@@ -5098,6 +5102,7 @@
     if (!requireLogin('comprar na Loja')) return;
     var p = D.products.filter(function (x) { return x.id === id; })[0];
     if (!p || p.active === false) return;
+    if (p.petId && D.petsEnabled === false) { toast('Mascote 3D desativado', 'Os mascotes 3D foram desativados no site e na Loja.', 'gold'); return; }
     var owned = !p.consumable && S.ownedItems.indexOf(p.id) !== -1;
     if (owned) return;
     if (p.effect === 'points-double' && H.pointsActive(S)) {
@@ -7755,7 +7760,7 @@ function openPrintImageModal(id) {
     if (!nick) return;
     var member = (D.members || []).filter(function (m) { return m.nick === nick; })[0] || null;
     var dir = (typeof D.findPlayer === 'function' ? D.findPlayer(nick) : null) || {};
-    var pet = (member && member.pet) || (D.mascots && D.mascots[accountKey(nick)]) || '';
+    var pet = (D.petsEnabled === false) ? '' : ((member && member.pet) || (D.mascots && D.mascots[accountKey(nick)]) || '');
     var initials = (member && member.initials) || (nick.slice(0,2).toUpperCase());
     var tone = (member && member.tone) || 'green';
     var photo = (member && member.photo) || '';
@@ -8122,6 +8127,7 @@ function openPrintImageModal(id) {
       if (qty <= 0) { toast('Quantidade inválida', 'Informe quantos giros bônus serão adicionados.', 'gold'); return; }
       label = '+' + fmt(qty) + ' giro' + (qty === 1 ? '' : 's') + ' bônus na Roleta';
     } else if (type === 'mascot') {
+      if (D.petsEnabled === false) { toast('Mascotes 3D desativados', 'Os mascotes 3D foram desativados no site e na Loja.', 'gold'); return; }
       if (!petId) { toast('Selecione o mascote', 'Escolha qual mascote 3D será entregue.', 'gold'); return; }
       var prod = mascotProductByPetId(petId);
       if (!prod) { toast('Mascote indisponível', 'Não encontrei o cadastro deste mascote 3D.', 'gold'); return; }
@@ -8617,7 +8623,7 @@ function openPrintImageModal(id) {
       ? { name: '', desc: '', price: 100, oldPrice: 0, category: 'reetfps', catLabel: 'REETFPS', icon: 'zap', media: 'neon', consumable: true, effect: '', badge: '', active: true }
       : D.products.filter(function (x) { return x.id === id; })[0];
     if (!p) return;
-    var catOpts = D.storeCategories.filter(function (c) { return c.id !== 'all'; }).map(function (c) {
+    var catOpts = D.storeCategories.filter(function (c) { return c.id !== 'all' && (D.petsEnabled !== false || c.id !== 'mascotes'); }).map(function (c) {
       return '<option value="' + esc(c.id) + '"' + (p.category === c.id ? ' selected' : '') + '>' + esc(c.label) + '</option>';
     }).join('');
     openModal({
@@ -10674,7 +10680,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '6.7', date: '29/12/2026 16:40' };
+  var SITE_BUILD = { version: '6.8', date: '29/12/2026 17:05' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

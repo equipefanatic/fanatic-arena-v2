@@ -1562,6 +1562,7 @@
      LOJA
      ========================================================================== */
   function productCard(p, S) {
+    if (p.petId && D.petsEnabled === false) return '';
     var owned = !p.consumable && S.ownedItems.indexOf(p.id) !== -1;
     var isPet = !!p.petId;
     var petEquipped = isPet && owned && S.equippedPet === p.petId;
@@ -1612,9 +1613,11 @@
 
   function viewLoja(S) {
     var logged = !!(S.session && S.session.nick);
+    var petsOn = D.petsEnabled !== false;
     var cat = S.storeCategory || 'all';
-    if (cat !== 'all' && !D.storeCategories.some(function (c) { return c.id === cat; })) cat = 'all';
-    var products = D.products.filter(function (p) { return p.active !== false && (cat === 'all' || p.category === cat); });
+    var storeCatsList = D.storeCategories.filter(function (c) { return petsOn || c.id !== 'mascotes'; });
+    if (cat !== 'all' && !storeCatsList.some(function (c) { return c.id === cat; })) cat = 'all';
+    var products = D.products.filter(function (p) { return p.active !== false && (petsOn || !p.petId) && (cat === 'all' || p.category === cat); });
     var goalPct = Math.min(100, (S.storeSales / D.storeGoal.target) * 100);
     var active = goldActive(S);
     var goldProd = D.products.filter(function (x) { return x.effect === 'fg-double' && x.active !== false; })[0];
@@ -1625,7 +1628,7 @@
     var head = U.pageHead(
       icon('bag') + 'Loja oficial',
       'Loja <em>FANATIC</em>',
-      'Pacotes REETFPS, PB Cash, giros na roleta, itens em dobro e mascotes 3D. Use seu saldo em FG.',
+      'Pacotes REETFPS, PB Cash, giros na roleta e itens em dobro' + (petsOn ? ' e mascotes 3D' : '') + '. Use seu saldo em FG.',
       (logged
         ? '<div class="balance-chips">' +
             '<span class="balance-chip">' + icon('wallet') + U.fmt(S.fg) + ' ' + U.fgMark() + '</span>' +
@@ -1645,7 +1648,7 @@
           : '<button class="btn btn--gold btn--lg" type="button" data-action="activate-gold">' + icon('sparkles') + 'Ativar' + (goldPrice > 0 ? ' • ' + U.fmt(goldPrice) + ' FG' : ' agora') + '</button>') +
       '</section>';
 
-    var chips = '<div class="chips" role="group" aria-label="Categorias da loja">' + D.storeCategories.map(function (c) {
+    var chips = '<div class="chips" role="group" aria-label="Categorias da loja">' + storeCatsList.map(function (c) {
         return '<button class="chip' + (cat === c.id ? ' is-active' : '') + '" type="button" data-action="store-category" data-cat="' + c.id + '" aria-pressed="' + (cat === c.id) + '">' + icon(c.icon) + c.label + '</button>';
       }).join('') + '</div>';
 
@@ -2425,7 +2428,7 @@
       return (h ? h + 'h ' : '') + m + 'min';
     };
     var owned = (S.ownedItems || []).map(function (id) { return D.products.filter(function (p) { return p.id === id; })[0]; })
-      .filter(function (p) { return p && p.category !== 'reetfps' && p.category !== 'pbcash'; });
+      .filter(function (p) { return p && p.category !== 'reetfps' && p.category !== 'pbcash' && (D.petsEnabled !== false || !p.petId); });
     var activeItems = [];
     if (goldActive(S)) activeItems.push({ icon: 'sparkles', name: 'FG em Dobro', detail: 'Multiplicador 2x de FG • termina em ' + untilText(S.goldDoubleUntil) });
     if (pointsActive(S)) activeItems.push({ icon: 'trending-up', name: 'Pontos em Dobro', detail: 'Multiplicador 2x de pontos em partidas • termina em ' + untilText(S.pointsDoubleUntil) });
@@ -2858,12 +2861,13 @@
       }).map(function (m) {
         return '<option value="' + esc(m.nick) + '">' + esc(m.nick) + ' • ' + esc(m.role) + '</option>';
       }).join('');
+      var petsOnAdm = D.petsEnabled !== false;
       var grantPetOpts = Object.keys(D.pets || {}).map(function (id) {
         return '<option value="' + esc(id) + '">' + esc(D.pets[id].name || id) + '</option>';
       }).join('');
       var prizeGrantCard =
         '<article class="card card--gold anim-in" style="--i:3">' +
-          cardHead('Adicionar prêmio à conta do membro', 'gift', { right: U.badge('FG • giros • REETFPS • PB Cash • mascotes', 'gold', 'gift') }) +
+          cardHead('Adicionar prêmio à conta do membro', 'gift', { right: U.badge('FG • giros • REETFPS • PB Cash' + (petsOnAdm ? ' • mascotes' : ''), 'gold', 'gift') }) +
           '<form id="adminGrantPrizeForm" data-admin-form="grantprize" novalidate>' +
             '<div class="form-grid">' +
               fld('Membro que receberá o prêmio', '<select class="select" id="gpNick" name="nick" required><option value="">Selecione o membro...</option>' + grantMemberOpts + '</select>', { id: 'gpNick' }) +
@@ -2872,14 +2876,14 @@
                 '<option value="spins">Giros bônus na Roleta</option>' +
                 '<option value="reet">REETFPS</option>' +
                 '<option value="cash">PB Cash</option>' +
-                '<option value="mascot">Mascote 3D</option>' +
+                (petsOnAdm ? '<option value="mascot">Mascote 3D</option>' : '') +
                 '<option value="other">Outro prêmio</option>' +
               '</select>', { id: 'gpType' }) +
               fld('Quantidade / valor', '<input class="input" id="gpQty" name="qty" type="number" min="0" step="0.25" inputmode="decimal" value="1">', { id: 'gpQty' }) +
-              fld('Mascote (quando o tipo for Mascote 3D)', '<select class="select" id="gpPet" name="petId">' + grantPetOpts + '</select>', { id: 'gpPet', style: 'display:none', attr: ' data-grant-pet' }) +
+              (petsOnAdm ? fld('Mascote (quando o tipo for Mascote 3D)', '<select class="select" id="gpPet" name="petId">' + grantPetOpts + '</select>', { id: 'gpPet', style: 'display:none', attr: ' data-grant-pet' }) : '') +
               fld('Descrição / observação (opcional)', '<input class="input" id="gpNote" name="note" type="text" maxlength="120" placeholder="Ex.: REETFPS 1 dia, KEY/PIX, motivo do prêmio...">', { full: true, id: 'gpNote' }) +
             '</div>' +
-            '<div class="notice" style="margin-top:12px">' + icon('info') + '<span><strong>FG</strong>, <strong>giros bônus</strong> e <strong>mascotes 3D</strong> entram automaticamente na conta do membro (o mascote já sai equipado). <strong>REETFPS</strong>, <strong>PB Cash</strong> e <strong>outros prêmios</strong> ficam registrados em <strong>Meus prêmios</strong> do membro para entrega manual. O crédito aparece quando o membro estiver com o site aberto ou entrar nele.</span></div>' +
+            '<div class="notice" style="margin-top:12px">' + icon('info') + '<span><strong>FG</strong> e <strong>giros bônus</strong>' + (petsOnAdm ? ' e <strong>mascotes 3D</strong>' : '') + ' entram automaticamente na conta do membro' + (petsOnAdm ? ' (o mascote já sai equipado)' : '') + '. <strong>REETFPS</strong>, <strong>PB Cash</strong> e <strong>outros prêmios</strong> ficam registrados em <strong>Meus prêmios</strong> do membro para entrega manual. O crédito aparece quando o membro estiver com o site aberto ou entrar nele.</span></div>' +
             '<div class="adm-form-actions"><button class="btn btn--gold btn--sm" type="submit">' + icon('gift') + 'Adicionar à conta do membro</button></div>' +
           '</form>' +
         '</article>';
@@ -3239,12 +3243,14 @@
           '</article>' +
         '</div>';
     } else if (tab === 'store') {
-      var storeActive = D.products.filter(function (p) { return p.active !== false; }).length;
+      var admPetsOn = D.petsEnabled !== false;
+      var admProducts = D.products.filter(function (p) { return admPetsOn || !p.petId; });
+      var storeActive = admProducts.filter(function (p) { return p.active !== false; }).length;
       var storeCat = S.admStoreCat || 'all';
       var storeQ = String((S.admSearch || {}).store || '').trim().toLowerCase();
-      var storeCats = D.storeCategories.filter(function (c) { return c.id !== 'all'; });
+      var storeCats = D.storeCategories.filter(function (c) { return c.id !== 'all' && (admPetsOn || c.id !== 'mascotes'); });
       var storeCatCounts = {};
-      D.products.forEach(function (p) {
+      admProducts.forEach(function (p) {
         var cid = p.category || 'outros';
         storeCatCounts[cid] = (storeCatCounts[cid] || 0) + 1;
       });
@@ -3273,13 +3279,13 @@
         '</div>';
       };
       var storeChips = '<div class="chips" style="margin-bottom:10px">' +
-        '<button class="chip' + (storeCat === 'all' ? ' is-active' : '') + '" type="button" data-action="adm-store-cat" data-cat="all">' + icon('layers') + 'Todos (' + D.products.length + ')</button>' +
+        '<button class="chip' + (storeCat === 'all' ? ' is-active' : '') + '" type="button" data-action="adm-store-cat" data-cat="all">' + icon('layers') + 'Todos (' + admProducts.length + ')</button>' +
         storeCats.map(function (c) {
           return '<button class="chip' + (storeCat === c.id ? ' is-active' : '') + '" type="button" data-action="adm-store-cat" data-cat="' + esc(c.id) + '">' + icon(c.icon) + esc(c.label) + ' (' + (storeCatCounts[c.id] || 0) + ')</button>';
         }).join('') +
         (storeCatCounts.outros ? '<button class="chip' + (storeCat === 'outros' ? ' is-active' : '') + '" type="button" data-action="adm-store-cat" data-cat="outros">' + icon('layers') + 'Outros (' + storeCatCounts.outros + ')</button>' : '') +
       '</div>';
-      var storeFiltered = D.products.filter(storeMatch);
+      var storeFiltered = admProducts.filter(storeMatch);
       var storeGroups = [];
       if (storeCat === 'all' && !storeQ) {
         storeCats.forEach(function (c) {
@@ -3300,7 +3306,7 @@
             ? g.items.map(storeRow).join('')
             : (storeQ ? '' : '<div class="empty" style="margin-bottom:8px">' + icon('bag') + '<strong>Nenhum item nesta categoria</strong><span>Adicione um item ou use outra categoria.</span></div>'));
       }).join('') +
-        (D.products.length ? (storeFiltered.length ? '' : '<div class="empty">' + icon('search') + '<strong>Nenhum item encontrado</strong><span>Tente outro nome ou limpe a busca.</span></div>') : '<div class="empty">' + icon('bag') + '<strong>Nenhum item na Loja</strong><span>Use "Adicionar item" para criar o primeiro.</span></div>') +
+        (admProducts.length ? (storeFiltered.length ? '' : '<div class="empty">' + icon('search') + '<strong>Nenhum item encontrado</strong><span>Tente outro nome ou limpe a busca.</span></div>') : '<div class="empty">' + icon('bag') + '<strong>Nenhum item na Loja</strong><span>Use "Adicionar item" para criar o primeiro.</span></div>') +
       '</div>';
 
       var goalForm =
@@ -3315,7 +3321,7 @@
 
       content =
         '<article class="card anim-in" style="--i:3">' +
-          cardHead('Itens da Loja', 'bag', { right: '<div class="adm-head-actions">' + U.badge(storeActive + ' ativos • ' + D.products.length + ' no total', 'muted') + removedBtn('product') + '<button class="btn btn--primary btn--sm" type="button" data-action="add-product">' + icon('plus') + 'Adicionar item</button></div>' }) +
+          cardHead('Itens da Loja', 'bag', { right: '<div class="adm-head-actions">' + U.badge(storeActive + ' ativos • ' + admProducts.length + ' no total', 'muted') + removedBtn('product') + '<button class="btn btn--primary btn--sm" type="button" data-action="add-product">' + icon('plus') + 'Adicionar item</button></div>' }) +
           '<div class="field" style="margin-bottom:10px"><input class="input" type="search" data-list-search="store" value="' + esc((S.admSearch || {}).store || '') + '" placeholder="Pesquisar item da Loja por nome, descrição ou categoria..."></div>' +
           storeChips +
           storeList +

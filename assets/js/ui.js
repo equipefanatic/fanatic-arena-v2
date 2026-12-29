@@ -136,6 +136,7 @@
     return defs[key] || PET_FALLBACK[key] || null;
   }
   function petMarkup(id, opts) {
+    if (window.FANATIC_DATA && window.FANATIC_DATA.petsEnabled === false) return '';
     opts = opts || {};
     var key = String(id == null ? '' : id).trim();
     var info = petInfo(key);

@@ -506,6 +506,9 @@
       raposa:     { id: 'raposa', name: 'Ravena 3D FANATIC', animation: 'fly', emoji: '🦊' },
       pegaso:     { id: 'pegaso', name: 'Pégaso 3D FANATIC', animation: 'fly', emoji: '✨' }
     },
+    /* Mascotes 3D desativados no site e na Loja (não aparecem no ranking,
+       no pódio, na Loja nem em "Meus itens"). Para reativar, mude para true. */
+    petsEnabled: false,
     /* nick normalizado -> petId equipado (estado compartilhado do site). */
     mascots: {},
     storeGoal: { target: 2000, label: 'Meta da Loja • Dezembro' },
@@ -761,8 +764,9 @@
     /* Mascote equipado: o mapa compartilhado D.mascots (nick normalizado ->
        petId) é aplicado aos membros e ao ranking a cada rebuild. Só quem tem o
        pet equipado recebe a propriedade; os demais ficam sem mascote. */
-    var petMap = (D.mascots && typeof D.mascots === 'object' && !Array.isArray(D.mascots)) ? D.mascots : {};
-    var petCatalog = D.pets || {};
+    var petsOn = D.petsEnabled !== false;
+    var petMap = (petsOn && D.mascots && typeof D.mascots === 'object' && !Array.isArray(D.mascots)) ? D.mascots : {};
+    var petCatalog = petsOn ? (D.pets || {}) : {};
     function petFor(nick) {
       var id = petMap[nickKey(nick)];
       id = typeof id === 'string' ? id : '';
