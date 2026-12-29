@@ -5733,7 +5733,7 @@
             adminField('Dia', '<input class="input" id="pbLogModalDate" name="xpDate" type="date" value="' + esc(todayKey) + '" max="' + esc(todayKey) + '">', { id: 'pbLogModalDate' }) +
             adminField('XP ganho no dia', '<input class="input" id="pbLogModalXp" name="xpAmount" type="text" inputmode="numeric" data-xp-format maxlength="17" placeholder="Ex.: 800.000" autocomplete="off" required autofocus>', { id: 'pbLogModalXp' }) +
           '</div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Os pontos de milhar aparecem sozinhos ao digitar. Pode registrar mais de uma vez no mesmo dia: o total do dia é somado e o cronograma recalcula automaticamente (se fizer menos que a meta diária, o restante é dividido nos dias que faltam ou o prazo aumenta).</span></div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Os pontos de milhar aparecem sozinhos ao digitar. Pode registrar mais de uma vez no mesmo dia: o total do dia é somado e o site calcula sua <strong>média diária</strong>, ajusta a <strong>meta diária</strong> e atualiza a <strong>previsão de dias</strong> automaticamente.</span></div>' +
           adminFormFoot('Registrar XP', 'check') +
         '</form>'
     });
@@ -5825,6 +5825,8 @@
     entries.forEach(function (e) { distinct[e.date] = true; });
     var loggedDays = Object.keys(distinct).length;
     var avgLogged = loggedDays ? (sumEntries / loggedDays) : 0;
+    var hasActualPace = loggedDays > 0 && avgLogged > 0;
+    var avgRounded = hasActualPace ? Math.round(avgLogged) : 0;
     var daysGoal = Math.max(0, parseInt(plan.daysGoal, 10) || 0);
     var perDayGoal = Math.max(0, Number(plan.perDayGoal) || 0);
     var mode = (plan.mode === 'perDay' && perDayGoal > 0) ? 'perDay' : 'days';
@@ -5845,38 +5847,53 @@
     var toImgHtml = toPat ? '<img class="pb-side-goal__rankimg pb-side-goal__rankimg--sm" src="' + esc(toPat.img) + '" alt="' + esc(toPat.name) + '" width="26" height="26" loading="lazy" decoding="async">' : '';
     var status = { label: 'Comece hoje', tone: 'muted', icon: 'flag' };
     var mainLabel = 'Falta', mainVal = fmt(remaining) + ' XP', subLine = '', hintLine = '';
+    var plannedPerDay = 0, daysLeft = 0, needPerDay = 0, daysNeed = 0, dynamicGoal = 0;
+    var estDays = 0, finTxt = '';
+    var baseFromTs = (tD ? tD.getTime() : Date.now());
+    var fmtDayTs = function (ts) {
+      var d = new Date(ts);
+      return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
+    };
     if (remaining <= 0) {
       status = { label: 'Meta batida!', tone: 'online', icon: 'check-circle' };
       mainLabel = 'Meta'; mainVal = 'Concluída';
       subLine = 'Você alcançou ' + fmt(targetXp) + ' XP (' + toName + ')!';
       hintLine = 'Edite a meta para mirar a próxima patente.';
     } else if (mode === 'days' && daysGoal > 0) {
-      var plannedPerDay = journey / daysGoal;
-      var daysLeft = Math.max(0, daysGoal - elapsedDays);
-      var needPerDay = Math.ceil(remaining / Math.max(1, daysLeft));
-      mainLabel = daysLeft > 0 ? 'XP por dia' : 'Falta';
+      plannedPerDay = journey / daysGoal;
+      daysLeft = Math.max(0, daysGoal - elapsedDays);
+      needPerDay = Math.ceil(remaining / Math.max(1, daysLeft));
+      dynamicGoal = needPerDay;
+      estDays = Math.ceil(remaining / Math.max(1, (hasActualPace ? avgLogged : plannedPerDay)));
+      finTxt = fmtDayTs(baseFromTs + estDays * 86400000);
+      mainLabel = daysLeft > 0 ? 'Meta diária' : 'Falta';
       mainVal = daysLeft > 0 ? fmt(needPerDay) + ' XP/dia' : fmt(remaining) + ' XP';
-      subLine = daysLeft > 0
-        ? ('Restam ' + daysLeft + ' dia' + (daysLeft === 1 ? '' : 's') + ' • fazendo menos, o restante é dividido nos dias que faltam')
-        : 'Prazo encerrado — conclua o restante para bater a meta';
-      hintLine = 'Plano de ' + daysGoal + ' dias (' + fmt(Math.ceil(plannedPerDay)) + ' XP/dia).';
-      if (loggedDays > 0) {
+      subLine = hasActualPace
+        ? ('Sua média: ' + fmt(avgRounded) + ' XP/dia • previsão ' + estDays + ' dia' + (estDays === 1 ? '' : 's') + ' (' + finTxt + ')')
+        : ('Sem registros ainda • previsão ' + estDays + ' dia' + (estDays === 1 ? '' : 's') + ' (' + finTxt + ')');
+      hintLine = daysLeft > 0
+        ? ('Plano de ' + daysGoal + ' dias • restam ' + daysLeft + ' dia' + (daysLeft === 1 ? '' : 's') + '.')
+        : 'Prazo encerrado — conclua o restante para bater a meta.';
+      if (hasActualPace) {
         if (daysLeft <= 0) status = { label: 'Prazo vencido', tone: 'live', icon: 'clock' };
+        else if (avgLogged >= plannedPerDay * 1.15) status = { label: 'Adiantado', tone: 'online', icon: 'trending-up' };
         else if (avgLogged >= plannedPerDay * 0.95) status = { label: 'Em dia', tone: 'online', icon: 'check-circle' };
         else if (avgLogged >= plannedPerDay * 0.7) status = { label: 'Quase no ritmo', tone: 'gold', icon: 'clock' };
         else status = { label: 'Abaixo do ritmo', tone: 'gold', icon: 'trending-down' };
       }
     } else if (mode === 'perDay' && perDayGoal > 0) {
-      var daysNeed = Math.ceil(remaining / perDayGoal);
-      mainLabel = 'Faltam'; mainVal = daysNeed + ' dia' + (daysNeed === 1 ? '' : 's');
-      var finD = new Date((tD ? tD.getTime() : Date.now()) + daysNeed * 86400000);
-      var finTxt = ('0' + finD.getDate()).slice(-2) + '/' + ('0' + (finD.getMonth() + 1)).slice(-2) + '/' + finD.getFullYear();
-      subLine = 'Ritmo de ' + fmt(perDayGoal) + ' XP/dia • fazendo menos, os dias aumentam';
-      hintLine = 'Previsão de conclusão: ' + finTxt + '.';
-      if (loggedDays > 0) {
-        if (avgLogged >= perDayGoal * 0.95) status = { label: 'Em dia', tone: 'online', icon: 'check-circle' };
-        else if (avgLogged >= perDayGoal * 0.7) status = { label: 'Quase no ritmo', tone: 'gold', icon: 'clock' };
-        else status = { label: 'Abaixo do ritmo', tone: 'gold', icon: 'trending-down' };
+      dynamicGoal = hasActualPace ? Math.max(1, Math.round(avgLogged)) : perDayGoal;
+      daysNeed = Math.ceil(remaining / perDayGoal);
+      estDays = Math.ceil(remaining / Math.max(1, dynamicGoal));
+      finTxt = fmtDayTs(baseFromTs + estDays * 86400000);
+      mainLabel = 'Previsão'; mainVal = estDays + ' dia' + (estDays === 1 ? '' : 's');
+      if (hasActualPace) {
+        subLine = 'Sua média: ' + fmt(avgRounded) + ' XP/dia • meta diária automática de ' + fmt(dynamicGoal) + ' XP/dia';
+        hintLine = 'Previsão para ' + finTxt + ' no seu ritmo atual (ajusta sozinho conforme você registra).';
+        status = { label: 'No seu ritmo', tone: 'online', icon: 'trending-up' };
+      } else {
+        subLine = 'Sem registros ainda • usando o ritmo inicial de ' + fmt(perDayGoal) + ' XP/dia';
+        hintLine = 'Previsão para ' + finTxt + ' • a meta diária se ajusta pela sua média de XP registrada.';
       }
     }
     var todayEntry = entries.filter(function (e) { return e.date === todayKey; })[0];
@@ -5890,15 +5907,17 @@
       stat2Label = 'Alcançado'; stat2Val = fmt(targetXp) + ' XP';
       footLine = 'Edite a meta para mirar a próxima patente.';
     } else if (mode === 'days' && daysGoal > 0) {
-      stat1Label = daysLeft > 0 ? 'XP por dia' : 'Falta';
+      stat1Label = daysLeft > 0 ? 'Meta diária' : 'Falta';
       stat1Val = daysLeft > 0 ? fmt(needPerDay) + ' XP/dia' : fmt(remaining) + ' XP';
-      stat2Label = daysLeft > 0 ? 'Restam' : 'Prazo';
-      stat2Val = daysLeft > 0 ? daysLeft + ' dia' + (daysLeft === 1 ? '' : 's') : 'Encerrado';
-      footLine = 'Plano de ' + daysGoal + ' dias • fazendo menos que a meta diária, o restante é dividido nos dias que faltam.';
+      stat2Label = 'Previsão'; stat2Val = estDays + ' dia' + (estDays === 1 ? '' : 's');
+      footLine = (hasActualPace ? 'Sua média: ' + fmt(avgRounded) + ' XP/dia em ' + loggedDays + ' dia' + (loggedDays === 1 ? '' : 's') + ' • ' : '') +
+        (daysLeft > 0 ? ('restam ' + daysLeft + ' dia' + (daysLeft === 1 ? '' : 's') + ' no plano.') : 'prazo encerrado.');
     } else if (mode === 'perDay' && perDayGoal > 0) {
-      stat1Label = 'Faltam'; stat1Val = daysNeed + ' dia' + (daysNeed === 1 ? '' : 's');
-      stat2Label = 'Ritmo'; stat2Val = fmt(perDayGoal) + ' XP/dia';
-      footLine = 'Fazendo menos que o ritmo, os dias aumentam automaticamente • previsão ' + finTxt + '.';
+      stat1Label = 'Meta diária'; stat1Val = fmt(dynamicGoal) + ' XP/dia';
+      stat2Label = 'Previsão'; stat2Val = estDays + ' dia' + (estDays === 1 ? '' : 's');
+      footLine = hasActualPace
+        ? ('Sua média: ' + fmt(avgRounded) + ' XP/dia em ' + loggedDays + ' dia' + (loggedDays === 1 ? '' : 's') + ' • conclusão ' + finTxt + '.')
+        : ('Sem registros ainda: ritmo inicial de ' + fmt(perDayGoal) + ' XP/dia • conclusão ' + finTxt + '.');
     } else {
       stat2Label = 'Hoje'; stat2Val = todayXp > 0 ? '+' + fmt(todayXp) + ' XP' : '—';
       footLine = 'Registre o XP do dia para o cronograma acompanhar seu ritmo.';
@@ -10630,7 +10649,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '6.9', date: '29/12/2026 17:25' };
+  var SITE_BUILD = { version: '7.0', date: '29/12/2026 17:50' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

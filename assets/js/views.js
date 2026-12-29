@@ -2172,7 +2172,7 @@
             '</div>' +
             '<div class="pb-goal-form__actions">' +
               '<button class="btn btn--gold" type="submit">' + icon('target') + (isEdit ? 'Salvar meta' : 'Calcular cronograma') + '</button>' +
-              '<span class="pb-goal__hint">Os pontos de milhar aparecem sozinhos ao digitar. Preencha o prazo <strong>ou</strong> o XP por dia.</span>' +
+              '<span class="pb-goal__hint">Os pontos de milhar aparecem sozinhos ao digitar. Preencha o prazo <strong>ou</strong> o XP por dia (valor inicial de referência: depois o site usa a sua média diária registrada).</span>' +
             '</div>' +
             (sumEntries > 0 ? '<p class="pb-goal__hint">Você já registrou <strong>' + U.fmt(sumEntries) + ' XP</strong> em ' + entries.length + ' dia(s); ao editar, o XP atual mantém esses registros.</p>' : '') +
           '</div>' +
@@ -2185,7 +2185,7 @@
           '<h2 class="card__title">' + icon('target') + '<span>Objetivo de Patente PB</span></h2>' +
           '<div class="pb-goal__badges">' + U.badge('Monte seu cronograma de XP', 'gold', 'flag') + '</div>' +
         '</div>' +
-        '<p class="pb-goal__lead">Escolha as <strong>estrelas</strong> da sua patente atual e da meta, coloque o <strong>XP atual</strong> e o <strong>XP da meta</strong> e defina o <strong>prazo em dias</strong> ou quanto pretende fazer por dia. O site calcula o cronograma e depois você só vai registrando o XP diário.</p>' +
+        '<p class="pb-goal__lead">Escolha as <strong>estrelas</strong> da sua patente atual e da meta, coloque o <strong>XP atual</strong> e o <strong>XP da meta</strong> e defina o <strong>prazo em dias</strong> ou quanto pretende fazer por dia. Depois você só vai registrando o XP diário: o site calcula sua <strong>média diária</strong> e ajusta sozinho a previsão e a meta diária.</p>' +
         formHtml(null) +
       '</article>';
     }
@@ -2218,6 +2218,11 @@
     var status = { label: 'Comece hoje', tone: 'muted', icon: 'flag' };
     var info = [];
     var daysLeft = 0, needPerDay = 0, daysNeed = 0, plannedPerDay = 0;
+    var hasActualPace = loggedDays > 0 && avgLogged > 0;
+    var avgRounded = hasActualPace ? Math.round(avgLogged) : 0;
+    var estDays = 0, estFinishTxt = '';
+    var baseFrom = (todayD ? todayD.getTime() : Date.now());
+    var dynamicGoal = 0;
     if (remaining <= 0) {
       status = { label: 'Meta batida!', tone: 'online', icon: 'check-circle' };
       info.push('Você alcançou <strong>' + U.fmt(targetXp) + ' XP</strong> (' + esc(toName) + ')!');
@@ -2225,42 +2230,72 @@
       plannedPerDay = journey / daysGoal;
       daysLeft = Math.max(0, daysGoal - elapsedDays);
       needPerDay = Math.ceil(remaining / Math.max(1, daysLeft));
+      dynamicGoal = needPerDay;
       var finishKey = pbVDateKey((startD ? startD.getTime() : Date.now()) + daysGoal * 86400000);
-      info.push('Plano de <strong>' + daysGoal + ' dias</strong> (' + U.fmt(Math.ceil(plannedPerDay)) + ' XP/dia)');
-      if (daysLeft > 0) info.push('Restam <strong>' + daysLeft + ' dia' + (daysLeft === 1 ? '' : 's') + '</strong> • data alvo <strong>' + pbVFmtDate(finishKey) + '</strong>');
-      else info.push('<strong>Prazo encerrado</strong> — conclua o restante para bater a meta');
-      if (loggedDays > 0) {
+      estDays = Math.ceil(remaining / Math.max(1, (hasActualPace ? avgLogged : plannedPerDay)));
+      estFinishTxt = pbVFmtDate(pbVDateKey(baseFrom + estDays * 86400000));
+      info.push('Plano de <strong>' + daysGoal + ' dias</strong> (média de <strong>' + U.fmt(Math.ceil(plannedPerDay)) + ' XP/dia</strong> • data alvo <strong>' + pbVFmtDate(finishKey) + '</strong>)');
+      if (daysLeft > 0) info.push('Meta diária para bater o prazo: <strong>' + U.fmt(needPerDay) + ' XP/dia</strong> (' + daysLeft + ' dia' + (daysLeft === 1 ? '' : 's') + ' restante' + (daysLeft === 1 ? '' : 's') + ')');
+      else info.push('<strong>Prazo encerrado</strong> — faltam ' + U.fmt(remaining) + ' XP');
+      if (hasActualPace) info.push('Sua média: <strong>' + U.fmt(avgRounded) + ' XP/dia</strong> em ' + loggedDays + ' dia' + (loggedDays === 1 ? '' : 's') + ' registrado' + (loggedDays === 1 ? '' : 's') + ' → previsão <strong>' + estDays + ' dia' + (estDays === 1 ? '' : 's') + '</strong> (' + estFinishTxt + ')');
+      else info.push('Sem registros ainda — previsão de <strong>' + estDays + ' dia' + (estDays === 1 ? '' : 's') + '</strong> pela média do plano (' + estFinishTxt + ')');
+      if (hasActualPace) {
         if (daysLeft <= 0) status = { label: 'Prazo vencido', tone: 'live', icon: 'clock' };
+        else if (avgLogged >= plannedPerDay * 1.15) status = { label: 'Adiantado', tone: 'online', icon: 'trending-up' };
         else if (avgLogged >= plannedPerDay * 0.95) status = { label: 'Em dia', tone: 'online', icon: 'check-circle' };
         else if (avgLogged >= plannedPerDay * 0.7) status = { label: 'Quase no ritmo', tone: 'gold', icon: 'clock' };
         else status = { label: 'Abaixo do ritmo', tone: 'gold', icon: 'trending-down' };
       }
     } else if (mode === 'perDay' && perDayGoal > 0) {
+      dynamicGoal = hasActualPace ? Math.max(1, Math.round(avgLogged)) : perDayGoal;
       daysNeed = Math.ceil(remaining / perDayGoal);
-      var finishKey2 = pbVDateKey((todayD ? todayD.getTime() : Date.now()) + daysNeed * 86400000);
-      info.push('Ritmo de <strong>' + U.fmt(perDayGoal) + ' XP/dia</strong>');
-      info.push('Faltam <strong>' + daysNeed + ' dia' + (daysNeed === 1 ? '' : 's') + '</strong> nesse ritmo • previsão <strong>' + pbVFmtDate(finishKey2) + '</strong>');
-      if (loggedDays > 0) {
-        if (avgLogged >= perDayGoal * 0.95) status = { label: 'Em dia', tone: 'online', icon: 'check-circle' };
-        else if (avgLogged >= perDayGoal * 0.7) status = { label: 'Quase no ritmo', tone: 'gold', icon: 'clock' };
-        else status = { label: 'Abaixo do ritmo', tone: 'gold', icon: 'trending-down' };
+      estDays = Math.ceil(remaining / Math.max(1, dynamicGoal));
+      estFinishTxt = pbVFmtDate(pbVDateKey(baseFrom + estDays * 86400000));
+      if (hasActualPace) {
+        info.push('Sua média: <strong>' + U.fmt(avgRounded) + ' XP/dia</strong> em ' + loggedDays + ' dia' + (loggedDays === 1 ? '' : 's') + ' registrado' + (loggedDays === 1 ? '' : 's') + ' • meta diária automática de <strong>' + U.fmt(dynamicGoal) + ' XP/dia</strong>');
+        info.push('Previsão: <strong>' + estDays + ' dia' + (estDays === 1 ? '' : 's') + '</strong> (' + estFinishTxt + ') no seu ritmo atual');
+        status = { label: 'No seu ritmo', tone: 'online', icon: 'trending-up' };
+      } else {
+        info.push('Sem registros ainda — usando o ritmo inicial de <strong>' + U.fmt(perDayGoal) + ' XP/dia</strong>');
+        info.push('Previsão: <strong>' + estDays + ' dia' + (estDays === 1 ? '' : 's') + '</strong> (' + estFinishTxt + ')');
       }
     } else {
+      dynamicGoal = hasActualPace ? Math.max(1, Math.round(avgLogged)) : 0;
+      if (hasActualPace) {
+        estDays = Math.ceil(remaining / dynamicGoal);
+        estFinishTxt = pbVFmtDate(pbVDateKey(baseFrom + estDays * 86400000));
+        info.push('Sua média: <strong>' + U.fmt(avgRounded) + ' XP/dia</strong> → previsão <strong>' + estDays + ' dia' + (estDays === 1 ? '' : 's') + '</strong> (' + estFinishTxt + ')');
+      }
       info.push('Defina um prazo em "Editar meta" para calcular o XP por dia.');
     }
     var metrics = [];
     metrics.push({ ico: 'target', label: 'Falta', val: U.fmt(remaining) + ' XP', gold: remaining <= 0 });
-    if (mode === 'days' && daysGoal > 0) {
-      metrics.push({ ico: 'trending-up', label: mode === 'days' && daysLeft <= 0 ? 'Por dia (hoje)' : 'XP por dia', val: U.fmt(daysLeft > 0 ? needPerDay : remaining) + ' XP/dia', gold: true });
-      metrics.push({ ico: 'calendar', label: 'Prazo', val: daysLeft > 0 ? (daysLeft + ' dia' + (daysLeft === 1 ? '' : 's')) : 'Vencido' });
-    } else if (mode === 'perDay' && perDayGoal > 0) {
-      metrics.push({ ico: 'calendar', label: 'Faltam', val: daysNeed + ' dia' + (daysNeed === 1 ? '' : 's'), gold: true });
-      metrics.push({ ico: 'trending-up', label: 'Ritmo', val: U.fmt(perDayGoal) + ' XP/dia' });
-    } else {
-      metrics.push({ ico: 'calendar', label: 'Prazo', val: '—' });
+    if (mode !== 'perDay' || !(perDayGoal > 0)) {
+      metrics.push({ ico: 'gauge', label: 'Sua média', val: hasActualPace ? U.fmt(avgRounded) + ' XP/dia' : '—' });
     }
+    if (mode === 'perDay' && perDayGoal > 0) {
+      metrics.push({ ico: 'trending-up', label: 'Meta diária', val: remaining <= 0 ? '—' : U.fmt(dynamicGoal) + ' XP/dia' });
+    } else if (mode === 'days' && daysGoal > 0) {
+      metrics.push({ ico: 'trending-up', label: 'Meta diária', val: remaining <= 0 ? '—' : U.fmt(daysLeft > 0 ? needPerDay : remaining) + ' XP/dia' });
+    } else {
+      metrics.push({ ico: 'trending-up', label: 'Meta diária', val: '—' });
+    }
+    metrics.push({ ico: 'calendar', label: 'Previsão', val: remaining <= 0 ? 'Meta batida' : (estDays + ' dia' + (estDays === 1 ? '' : 's')), gold: true });
     metrics.push({ ico: 'coins', label: 'Registrado', val: U.fmt(sumEntries) + ' XP' });
-    metrics.push({ ico: 'gauge', label: 'Média diária', val: loggedDays ? U.fmt(Math.round(avgLogged)) + ' XP/dia' : '—' });
+    var scenarios = [];
+    if (remaining > 0) {
+      if (hasActualPace) {
+        scenarios.push('<span class="pb-goal__scenario pb-goal__scenario--mine"><strong>Seu ritmo (' + U.fmt(avgRounded) + ')</strong><em>' + estDays + ' dia' + (estDays === 1 ? '' : 's') + '</em></span>');
+      }
+      [100000, 300000, 500000, 1000000].forEach(function (rate) {
+        var dd = Math.ceil(remaining / rate);
+        var rateLabel = rate >= 1000000 ? '1 mi' : Math.round(rate / 1000) + ' mil';
+        scenarios.push('<span class="pb-goal__scenario"><strong>' + rateLabel + '/dia</strong><em>' + dd + ' dia' + (dd === 1 ? '' : 's') + '</em></span>');
+      });
+    }
+    var scenariosHtml = scenarios.length
+      ? '<div class="pb-goal__scenarios"><span class="pb-goal__scenarios-label">' + icon('trending-up') + 'Simulação de prazo:</span>' + scenarios.join('') + '</div>'
+      : '';
     var metricsHtml = '<div class="pb-goal__metrics">' + metrics.map(function (m) {
       return '<div class="pb-goal__metric' + (m.gold ? ' pb-goal__metric--gold' : '') + '">' +
         '<span class="pb-goal__metric-ico">' + icon(m.ico) + '</span>' +
@@ -2306,7 +2341,8 @@
       '</div>' +
       metricsHtml +
       '<p class="pb-goal__plan">' + info.join(' • ') + '</p>' +
-      '<p class="pb-goal__hint">Regra automática: se em um dia você fizer menos que a meta diária, o que faltar é dividido nos dias restantes (no modo Prazo) ou aumenta os dias (no modo XP por dia).</p>' +
+      scenariosHtml +
+      '<p class="pb-goal__hint">Previsão automática: a <strong>média diária</strong> é calculada pelo XP que você registra e define a <strong>meta diária</strong> e a <strong>previsão de dias</strong> (ex.: 300 mil/dia = mais dias; 1 milhão/dia = menos dias). No modo Prazo, a meta diária é o que falta dividido pelos dias restantes; no modo XP por dia, o ritmo acompanha sua média automaticamente.</p>' +
       '<div class="pb-goal__log">' +
         '<div class="pb-goal__log-head">' +
           '<h3>' + icon('calendar') + 'Registrar XP diário</h3>' +
