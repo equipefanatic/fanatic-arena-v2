@@ -43,6 +43,24 @@ module.exports = async function handler(req, res) {
     if (data.ledger !== undefined && !Array.isArray(data.ledger)) data.ledger = [];
     if (data.ownedItems !== undefined && !Array.isArray(data.ownedItems)) data.ownedItems = [];
     if (data.readNotifications !== undefined && !Array.isArray(data.readNotifications)) data.readNotifications = [];
+    // Meta de Patente PB: mantém sempre a versão mais recente (updatedAt).
+    // Um snapshot atrasado de outro aparelho não sobrescreve a meta nova.
+    if (data.pbGoal !== undefined) {
+      try {
+        const prevRow = (await sql`select data->'pbGoal' as g from player_state where player_id = ${acc.player_id} limit 1`)[0];
+        const prevG = prevRow && prevRow.g;
+        if (prevG && typeof prevG === 'object' && !Array.isArray(prevG)) {
+          const incG = data.pbGoal;
+          const prevAt = Number(prevG.updatedAt) || 0;
+          if (!incG || typeof incG !== 'object' || Array.isArray(incG)) {
+            data.pbGoal = prevG;
+          } else {
+            const incAt = Number(incG.updatedAt) || 0;
+            if (prevAt > incAt) data.pbGoal = prevG;
+          }
+        }
+      } catch (ePb) { /* segue */ }
+    }
     const size = JSON.stringify(data).length;
     if (size > 2000000) return fail(res, 413, 'Dados grandes demais');
 

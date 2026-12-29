@@ -2106,7 +2106,7 @@
     return PB_STAR_RANKS[n] || (n + ' estrela' + (n > 1 ? 's' : ''));
   }
   function pbGoalCard(S) {
-    var plan = (S.pbGoal && typeof S.pbGoal === 'object') ? S.pbGoal : null;
+    var plan = (S.pbGoal && typeof S.pbGoal === 'object' && !S.pbGoal.cleared) ? S.pbGoal : null;
     var todayKey = pbVDateKey(Date.now());
     var meNick = (D.user && D.user.nick) || (S.session && S.session.nick) || 'Membro';
     var modeField = function (fieldMode, label, inputId, name, placeholder, value, hidden) {

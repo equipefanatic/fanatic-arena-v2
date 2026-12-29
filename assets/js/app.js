@@ -5620,8 +5620,13 @@
     '</form>';
   }
 
+  function getPbGoalPlan() {
+    var p = S.pbGoal;
+    return (p && typeof p === 'object' && !p.cleared && Number(p.targetXp) > 0) ? p : null;
+  }
+
   function openPbGoalModal() {
-    var plan = (S.pbGoal && typeof S.pbGoal === 'object') ? S.pbGoal : null;
+    var plan = getPbGoalPlan();
     openModal({
       title: 'Editar meta de patente PB',
       eyebrow: 'Área do Membro',
@@ -5661,7 +5666,7 @@
       if (!isFinite(perDayGoal) || perDayGoal <= 0) { toast('XP por dia inválido', 'Informe quanto de XP pretende fazer por dia. Ex.: 500.000.', 'gold'); return; }
       if (perDayGoal > 999999999999) { toast('XP por dia muito alto', 'Confira o valor informado.', 'gold'); return; }
     }
-    var prev = (S.pbGoal && typeof S.pbGoal === 'object') ? S.pbGoal : null;
+    var prev = getPbGoalPlan();
     var entries = [];
     if (prev && Array.isArray(prev.entries)) {
       entries = prev.entries.filter(function (e) { return e && /^\d{4}-\d{2}-\d{2}$/.test(String(e.date)) && Number(e.xp) > 0; })
@@ -5698,8 +5703,8 @@
 
   function submitPbGoalLog(form) {
     if (!requireLogin('registrar XP diário')) return;
-    var plan = S.pbGoal;
-    if (!plan || typeof plan !== 'object' || !(Number(plan.targetXp) > 0)) {
+    var plan = getPbGoalPlan();
+    if (!plan) {
       toast('Crie sua meta primeiro', 'Defina XP atual, XP da meta e o prazo para começar a registrar o XP diário.', 'gold');
       return;
     }
@@ -9839,7 +9844,8 @@ function openPrintImageModal(id) {
           tone: 'gold', icon: 'trash', eyebrow: 'Objetivo de Patente PB', title: 'Limpar meta de XP?', confirmLabel: 'Limpar meta',
           body: '<p>O cronograma e os registros diários de XP serão apagados da sua conta.</p>',
           onConfirm: function () {
-            S.pbGoal = null;
+            // Marca como limpa com timestamp para vencer snapshots antigos de outros aparelhos.
+            S.pbGoal = { cleared: true, updatedAt: Date.now() };
             save();
             refresh();
             toast('Meta removida', 'Você pode montar um novo cronograma quando quiser.', 'muted');
@@ -9849,7 +9855,7 @@ function openPrintImageModal(id) {
       case 'pblog-del': {
         if (!requireLogin('remover registro de XP')) return;
         var delPbDate = String(el.dataset.date || '');
-        var planDel = S.pbGoal;
+        var planDel = getPbGoalPlan();
         if (planDel && Array.isArray(planDel.entries) && delPbDate) {
           planDel.entries = planDel.entries.filter(function (e) { return !e || e.date !== delPbDate; });
           planDel.updatedAt = Date.now();
@@ -10410,7 +10416,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '6.0', date: '29/12/2026 03:40' };
+  var SITE_BUILD = { version: '6.1', date: '29/12/2026 14:10' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
