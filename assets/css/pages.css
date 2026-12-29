@@ -2674,3 +2674,23 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
   .pb-goal__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pb-goal__metric-val { font-size: 12px; }
 }
+
+/* ==========================================================================
+   AJUSTES 6.6 — patente no ranking só com a foto (sem anel/caixinha dourada)
+   ========================================================================== */
+.pbp-badge { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; border-radius: 0; box-shadow: none; line-height: 0; vertical-align: middle; min-width: 0; }
+.pbp-badge__img { width: auto; height: auto; max-width: none; border: 0; border-radius: 4px; box-shadow: none; padding: 0; background: transparent; display: block; object-fit: contain; }
+.cell-user__pb { display: inline-flex; margin-left: 6px; vertical-align: middle; }
+.cell-user__pb .pbp-badge__img { width: 17px; height: 17px; }
+.podium__pb { display: flex; justify-content: center; margin: 3px 0 1px; }
+.podium__pb .pbp-badge__img { width: 22px; height: 22px; border-radius: 5px; }
+.mh-hero__pb { margin: 2px 0 2px; }
+.mh-hero__pb .pbp-badge__img { width: 21px; height: 21px; }
+.side-top3__nameline .pbp-badge__img { width: 15px; height: 15px; border-radius: 3px; }
+.profile-card__pb { margin: 2px 0 3px; display: flex; }
+.profile-card__pb .pbp-badge__img { width: 20px; height: 20px; border-radius: 4px; }
+/* Na escolha "Minha Patente PB" a selecionada não ganha anel: só o check e o nome dourado. */
+.pb-patent-opt.is-on .pb-patent-opt__imgwrap img { box-shadow: none; }
+.pb-patent-opt__imgwrap { filter: grayscale(.3) brightness(.8); }
+.pb-patent-opt.is-on .pb-patent-opt__imgwrap, .pb-patent-opt:hover .pb-patent-opt__imgwrap { filter: none; }
+.pb-patent-opt__check { top: -4px; right: -4px; width: 19px; height: 19px; }

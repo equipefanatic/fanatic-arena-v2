@@ -203,9 +203,10 @@
     var p = pbPatentInfo(key);
     if (!p) return '';
     var size = opts.size || 20;
-    var showName = opts.name !== false;
+    var showName = opts.name === true;
+    // Só a imagem da patente (sem anel/caixinha dourada); o nome fica no tooltip e no aria-label.
     return '<span class="pbp-badge' + (opts.cls ? ' ' + opts.cls : '') + '" title="Patente PB: ' + esc(p.name) + '">' +
-      '<img class="pbp-badge__img" src="' + esc(p.img) + '" alt="" width="' + size + '" height="' + size + '" loading="lazy" decoding="async">' +
+      '<img class="pbp-badge__img" src="' + esc(p.img) + '" alt="' + esc(p.name) + '" width="' + size + '" height="' + size + '" loading="lazy" decoding="async">' +
       (showName ? '<span class="pbp-badge__name">' + esc(p.name) + '</span>' : '') +
     '</span>';
   }
