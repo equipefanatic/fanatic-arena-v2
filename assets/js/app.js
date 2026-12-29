@@ -2163,10 +2163,26 @@
      ========================================================================== */
   function renderView(animate) {
     var view = document.getElementById('view');
+    // Preserva o campo de XP em foco (valor digitado e cursor) quando a tela é
+    // re-renderizada pela sincronização automática enquanto o membro digita.
+    var keepXp = null;
+    var ae = document.activeElement;
+    if (ae && view.contains(ae) && ae.id && ae.matches && ae.matches('[data-xp-format]')) {
+      keepXp = { id: ae.id, value: ae.value, start: null, end: null };
+      try { keepXp.start = ae.selectionStart; keepXp.end = ae.selectionEnd; } catch (eKeep) { /* ok */ }
+    }
     var fn = V[route] || V.inicio;
     view.classList.toggle('is-soft', !animate);
     view.innerHTML = fn(S);
     view.dataset.route = route;
+    if (keepXp) {
+      var nf = document.getElementById(keepXp.id);
+      if (nf && nf.matches && nf.matches('[data-xp-format]')) {
+        if (nf.value !== keepXp.value) nf.value = keepXp.value;
+        try { nf.focus({ preventScroll: true }); } catch (eFocus) { try { nf.focus(); } catch (eFocus2) { /* ok */ } }
+        try { if (keepXp.start != null && typeof nf.setSelectionRange === 'function') nf.setSelectionRange(keepXp.start, keepXp.end != null ? keepXp.end : keepXp.start); } catch (eSel) { /* ok */ }
+      }
+    }
   }
 
   function goalShortLabel() {
@@ -5690,6 +5706,7 @@
       updatedAt: now
     };
     save();
+    try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (eBlur2) { /* ok */ }
     var wasModal = !!(form.closest && form.closest('#modalRoot'));
     if (wasModal) closeModal();
     refresh();
@@ -5725,6 +5742,7 @@
     if (plan.entries.length > 500) plan.entries = plan.entries.slice(-500);
     plan.updatedAt = Date.now();
     save();
+    try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (eBlur) { /* ok */ }
     var wasLogModal = !!(form.closest && form.closest('#modalRoot'));
     if (wasLogModal) closeModal();
     refresh();
@@ -10656,7 +10674,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '6.4', date: '29/12/2026 15:45' };
+  var SITE_BUILD = { version: '6.5', date: '29/12/2026 16:05' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
