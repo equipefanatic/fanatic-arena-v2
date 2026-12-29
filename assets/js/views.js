@@ -2369,7 +2369,7 @@
         U.avatar(u.initials, 'gold', { size: 82, cls: 'avatar--ring', photo: u.photo || null }) +
         '<div class="profile-card__info">' +
           '<div class="profile-card__name">' + esc(u.nick) + U.badge(u.plan, 'gold', 'crown') + U.badge('Verificado', 'online', 'badge-check') + '</div>' +
-          (selPbProfile ? '<div class="profile-card__pb">' + U.pbPatentBadge(selPbProfile.key, { size: 22 }) + '</div>' : '') +
+          (selPbProfile ? '<div class="profile-card__pb">' + U.pbPatentBadge(selPbProfile.key, { size: 20, name: true }) + '</div>' : '') +
           '<div class="profile-card__tag">' + esc(u.tag) + ' • ' + esc(u.team) + ' • Membro desde ' + esc(u.since) + (u.patente ? ' • Patente ' + esc(U.patenteFull(u.patente)) : '') + '</div>' +
           '<div class="profile-card__level">' + U.progressBlock('Aproveitamento em partidas', winRate, winRateTxt + ' • ' + U.fmt(u.wins) + 'V / ' + U.fmt(u.losses) + 'D') + '</div>' +
         '</div>' +

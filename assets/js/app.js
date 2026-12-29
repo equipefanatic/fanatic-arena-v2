@@ -2121,7 +2121,7 @@
         '<span class="side-top3__pos side-top3__pos--' + (i + 1) + '">' + (i + 1) + 'º</span>' +
         U.avatar(String(p.nick).slice(0, 2).toUpperCase(), tone, { size: 34, photo: photo, ring: i === 0 ? 'gold' : null }) +
         '<span class="side-top3__body">' +
-          '<span class="side-top3__nameline"><span class="side-top3__nick">' + esc(p.nick) + '</span>' + (mm && mm.pbRank ? U.pbPatentBadge(mm.pbRank, { size: 14, cls: 'pbp-badge--tight' }) : '') + '</span>' +
+          '<span class="side-top3__nameline"><span class="side-top3__nick">' + esc(p.nick) + '</span>' + (mm && mm.pbRank ? U.pbPatentBadge(mm.pbRank, { size: 15, name: true, cls: 'pbp-badge--tight' }) : '') + '</span>' +
           '<span class="side-top3__sub">' + fmt(p.points) + ' pts • ' + p.wins + ' vitória' + (p.wins === 1 ? '' : 's') + '</span>' +
         '</span>' + icon('chevron-right') +
       '</button>';
@@ -7867,7 +7867,7 @@ function openPrintImageModal(id) {
         (pet ? U.petMarkup(pet, { size: 110, owner: nick, cls: 'mh-hero__pet' }) : '') +
         '<div class="mh-hero__meta">' +
           '<div class="mh-hero__name">' + esc(nick) + '</div>' +
-          (member && member.pbRank ? '<div class="mh-hero__pb">' + U.pbPatentBadge(member.pbRank, { size: 20 }) + '</div>' : '') +
+          (member && member.pbRank ? '<div class="mh-hero__pb">' + U.pbPatentBadge(member.pbRank, { size: 20, name: true }) + '</div>' : '') +
           '<div class="mh-hero__sub">' + esc(role) + ' • #' + esc(String(rank)) + ' no ranking</div>' +
         '</div>' +
         memberReactionHtml(nick) +
@@ -10674,7 +10674,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '6.6', date: '29/12/2026 16:25' };
+  var SITE_BUILD = { version: '6.7', date: '29/12/2026 16:40' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

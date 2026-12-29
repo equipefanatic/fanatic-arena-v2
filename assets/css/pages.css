@@ -2694,3 +2694,14 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
 .pb-patent-opt__imgwrap { filter: grayscale(.3) brightness(.8); }
 .pb-patent-opt.is-on .pb-patent-opt__imgwrap, .pb-patent-opt:hover .pb-patent-opt__imgwrap { filter: none; }
 .pb-patent-opt__check { top: -4px; right: -4px; width: 19px; height: 19px; }
+
+/* ==========================================================================
+   AJUSTES 6.7 — patente com o nome ao lado do ícone (sem anel) no ranking
+   ========================================================================== */
+.pbp-badge { display: inline-flex; align-items: center; gap: 5px; line-height: 1.2; color: var(--c-gold-light); font-family: var(--f-alt); font-size: 10.5px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; }
+.pbp-badge__name { display: inline-block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+.cell-user__pb .pbp-badge__name { font-size: 10.5px; max-width: 140px; }
+.podium__pb .pbp-badge__name { font-size: 10.5px; }
+.side-top3__nameline .pbp-badge__name { font-size: 9.5px; max-width: 94px; }
+.profile-card__pb .pbp-badge__name { font-size: 12px; }
+.mh-hero__pb .pbp-badge__name { font-size: 11px; }
