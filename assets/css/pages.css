@@ -2660,3 +2660,17 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
   .pb-side-goal__hero .pb-side-goal__rankimg { width: 54px; height: 54px; }
   .pb-side-goal__nick { font-size: 15.5px; }
 }
+
+/* ==========================================================================
+   AJUSTES 6.4 — métricas do card de meta sem corte + input de XP
+   ========================================================================== */
+.pb-goal__metrics { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 7px; }
+.pb-goal__metric { padding: 8px 9px; gap: 7px; }
+.pb-goal__metric-ico { width: 26px; height: 26px; border-radius: 8px; }
+.pb-goal__metric-ico .ico { width: 14px; height: 14px; }
+.pb-goal__metric-val { font-size: 12.5px; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; }
+.pb-side-goal__stats strong { white-space: normal; line-height: 1.2; }
+@media (max-width: 520px) {
+  .pb-goal__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pb-goal__metric-val { font-size: 12px; }
+}
