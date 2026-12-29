@@ -5909,30 +5909,53 @@
     var todayEntry = entries.filter(function (e) { return e.date === todayKey; })[0];
     var todayXp = todayEntry ? (Number(todayEntry.xp) || 0) : 0;
     var meNick = (D.user && D.user.nick) || SELF_NICK || 'Membro';
+    var stat1Label = 'Falta', stat1Val = fmt(remaining) + ' XP';
+    var stat2Label = '', stat2Val = '';
+    var footLine = '';
+    if (remaining <= 0) {
+      stat1Label = 'Meta'; stat1Val = 'Concluída';
+      stat2Label = 'Alcançado'; stat2Val = fmt(targetXp) + ' XP';
+      footLine = 'Edite a meta para mirar a próxima patente.';
+    } else if (mode === 'days' && daysGoal > 0) {
+      stat1Label = daysLeft > 0 ? 'XP por dia' : 'Falta';
+      stat1Val = daysLeft > 0 ? fmt(needPerDay) + ' XP/dia' : fmt(remaining) + ' XP';
+      stat2Label = daysLeft > 0 ? 'Restam' : 'Prazo';
+      stat2Val = daysLeft > 0 ? daysLeft + ' dia' + (daysLeft === 1 ? '' : 's') : 'Encerrado';
+      footLine = 'Plano de ' + daysGoal + ' dias • fazendo menos que a meta diária, o restante é dividido nos dias que faltam.';
+    } else if (mode === 'perDay' && perDayGoal > 0) {
+      stat1Label = 'Faltam'; stat1Val = daysNeed + ' dia' + (daysNeed === 1 ? '' : 's');
+      stat2Label = 'Ritmo'; stat2Val = fmt(perDayGoal) + ' XP/dia';
+      footLine = 'Fazendo menos que o ritmo, os dias aumentam automaticamente • previsão ' + finTxt + '.';
+    } else {
+      stat2Label = 'Hoje'; stat2Val = todayXp > 0 ? '+' + fmt(todayXp) + ' XP' : '—';
+      footLine = 'Registre o XP do dia para o cronograma acompanhar seu ritmo.';
+    }
     return '<section class="card pb-side-goal" aria-label="Meta de Patente PB">' +
       '<div class="card__head pb-side-goal__head">' +
         '<h2 class="card__title">' + icon('target') + '<span>Meta de Patente PB</span></h2>' +
         U.badge(status.label, status.tone, status.icon) +
       '</div>' +
-      '<div class="pb-side-goal__who">' +
+      '<div class="pb-side-goal__hero">' +
         fromImgHtml +
-        '<div class="pb-side-goal__whotext">' +
+        '<div class="pb-side-goal__id">' +
           '<strong class="pb-side-goal__nick">' + esc(meNick) + '</strong>' +
           '<span class="pb-side-goal__rank">' + esc(fromName) + '</span>' +
-        '</div>' +
-        '<div class="pb-side-goal__target">' +
-          '<span class="pb-side-goal__target-label">Meta • ' + toStars + ' estrela' + (toStars > 1 ? 's' : '') + '</span>' +
-          '<div class="pb-side-goal__target-row">' + toImgHtml + '<strong>' + esc(toName) + '</strong></div>' +
+          '<span class="pb-side-goal__goal">' +
+            (toPat ? '<img src="' + esc(toPat.img) + '" alt="" width="18" height="18" loading="lazy" decoding="async">' : '') +
+            '<span>Meta: ' + esc(toName) + '</span>' +
+          '</span>' +
         '</div>' +
       '</div>' +
       '<div class="pb-side-goal__bar" role="progressbar" aria-valuenow="' + Math.round(pct) + '" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso de XP até a meta"><span style="width:' + pct.toFixed(1) + '%"></span></div>' +
-      '<div class="pb-side-goal__nums"><span>EXP TOTAL</span><strong>' + fmt(currentXp) + ' <small>/ ' + fmt(targetXp) + '</small> <em>(' + Math.round(pct) + '%)</em></strong></div>' +
-      '<div class="pb-side-goal__stats">' +
-        '<div><span>' + esc(mainLabel) + '</span><strong>' + esc(mainVal) + '</strong></div>' +
-        '<div><span>Hoje</span><strong>' + (todayXp > 0 ? '+' + fmt(todayXp) + ' XP' : (loggedDays ? fmt(Math.round(avgLogged)) + ' XP/dia' : '—')) + '</strong></div>' +
+      '<div class="pb-side-goal__xprow">' +
+        '<span class="pb-side-goal__xplabel">EXP TOTAL</span>' +
+        '<span class="pb-side-goal__xpnum"><strong>' + fmt(currentXp) + '</strong> <small>/ ' + fmt(targetXp) + '</small> <em>(' + Math.round(pct) + '%)</em></span>' +
       '</div>' +
-      '<p class="pb-side-goal__text">' + esc(subLine) + '</p>' +
-      '<p class="pb-side-goal__hint">' + esc(hintLine) + '</p>' +
+      '<div class="pb-side-goal__stats">' +
+        '<div><span>' + esc(stat1Label) + '</span><strong>' + esc(stat1Val) + '</strong></div>' +
+        (stat2Label ? '<div><span>' + esc(stat2Label) + '</span><strong>' + esc(stat2Val) + '</strong></div>' : '') +
+      '</div>' +
+      '<p class="pb-side-goal__hint">' + esc(footLine) + '</p>' +
       '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="pbgoal-log">' + icon('plus') + 'Registrar XP de hoje</button>' +
       '<div class="pb-side-goal__actions">' +
         '<button class="btn btn--ghost btn--sm" type="button" data-action="pbgoal-edit">' + icon('settings') + 'Editar meta</button>' +
@@ -10254,6 +10277,11 @@ function openPrintImageModal(id) {
   function onDocumentChange(e) {
     var t = e.target;
     if (!t || !t.matches) return;
+    if (t.matches('[data-xp-format]')) {
+      var xpFmt = formatXpDigits(t.value);
+      if (xpFmt !== t.value) t.value = xpFmt;
+      return;
+    }
     if (t.matches('[data-photo-file]')) {
       var prefix = t.dataset.photoFile;
       var file = t.files && t.files[0];
@@ -10628,7 +10656,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '6.2', date: '29/12/2026 14:45' };
+  var SITE_BUILD = { version: '6.3', date: '29/12/2026 15:25' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

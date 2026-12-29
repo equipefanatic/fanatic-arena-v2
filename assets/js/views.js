@@ -2337,9 +2337,10 @@
       '<div class="pb-patent-grid" role="list">' + list.map(function (p) {
         var on = !!(sel && sel.key === p.key);
         return '<button class="pb-patent-opt' + (on ? ' is-on' : '') + '" role="listitem" type="button" data-action="set-pb-patent" data-key="' + esc(p.key) + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(p.name) + '">' +
-          '<span class="pb-patent-opt__imgwrap"><img src="' + esc(p.img) + '" alt="" width="64" height="64" loading="lazy" decoding="async"></span>' +
+          '<span class="pb-patent-opt__imgwrap"><img src="' + esc(p.img) + '" alt="" width="64" height="64" loading="lazy" decoding="async">' +
+            (on ? '<span class="pb-patent-opt__check">' + icon('check') + '</span>' : '') +
+          '</span>' +
           '<span class="pb-patent-opt__name">' + esc(p.name) + '</span>' +
-          (on ? '<span class="pb-patent-opt__check">' + icon('check') + '</span>' : '') +
         '</button>';
       }).join('') + '</div>' +
       (sel ? '<div class="pb-goal__foot"><button class="btn btn--ghost btn--sm" type="button" data-action="set-pb-patent" data-key="">' + icon('x') + 'Remover patente do ranking</button></div>' : '') +
