@@ -1751,8 +1751,8 @@
 
     var sidebarMissions = (H.sidebarMissionCard) ? H.sidebarMissionCard(S) : '';
 
-    /* FG das partidas: FG de print aprovado esperando resgate ou, se já está
-       tudo em dia (crédito automático), o total recebido nesta semana. */
+    /* FG das partidas: o card só aparece quando há FG de print aprovado
+       esperando resgate para o membro. Quando está tudo em dia, não aparece. */
     var fgClaimableList = (S.matchPrints || []).filter(function (m) {
       if (!m || m.status !== 'approved') return false;
       return matchFgState(m).state === 'claimable';
@@ -1763,68 +1763,18 @@
       var untilFg = (m.approvedAt || m.at) + (m.fgWindowMin || (D.matchFg && D.matchFg.windowMin) || 60) * 60000;
       if (!fgClaimSoon || untilFg < fgClaimSoon) fgClaimSoon = untilFg;
     });
-    var selfCanonLeft = D.canonicalNick(SELF_NICK);
-    var weekFgSentTotal = 0, weekFgSentCount = 0, weekFgMineOwn = 0;
-    var weekFgFromOthers = 0, weekFgOthersCount = 0;
-    var weekFgTotal = 0, weekFgCount = 0;
-    var weekFromTs = Date.now() - 7 * 86400000;
-    (S.matchPrints || []).forEach(function (m) {
-      if (!m || m.status !== 'approved') return;
-      var atFg = Number(m.approvedAt || m.at) || 0;
-      if (atFg < weekFromTs) return;
-      var ownedByMe = D.canonicalNick(m.owner || '') === selfCanonLeft;
-      var fgMine = 0;
-      (m.awards || []).forEach(function (w) {
-        if (w && D.canonicalNick(w.nick) === selfCanonLeft) fgMine += Number(w.fg) || 0;
-      });
-      fgMine = round2(fgMine);
-      if (ownedByMe) {
-        // Valor total de FG das partidas que o usuário enviou (o que a partida
-        // distribuiu entre os jogadores), mesmo que a parte dele seja menor.
-        var sentAmt = round2(Math.max(Number(m.fgAmount) || 0, fgMine));
-        if (sentAmt > 0) {
-          weekFgSentTotal = round2(weekFgSentTotal + sentAmt);
-          weekFgSentCount++;
-          weekFgMineOwn = round2(weekFgMineOwn + fgMine);
-        }
-      } else if (fgMine > 0) {
-        weekFgFromOthers = round2(weekFgFromOthers + fgMine);
-        weekFgOthersCount++;
-      }
-    });
-    weekFgTotal = round2(weekFgSentTotal + weekFgFromOthers);
-    weekFgCount = weekFgSentCount + weekFgOthersCount;
     var fgClaimCard = '';
-    if (logged) {
-      if (fgClaimableList.length) {
-        fgClaimCard = '<section class="card side-claim-card" aria-label="FG a resgatar">' +
-          '<div class="side-claim-card__head">' +
-            '<span class="side-claim-card__title">' + icon('coins') + 'FG a Resgatar</span>' +
-            U.badge(fgClaimableList.length + (fgClaimableList.length === 1 ? ' partida' : ' partidas'), 'gold', 'clock') +
-          '</div>' +
-          '<div class="side-claim-card__value"><strong>+' + fmt(fgClaimTotal) + '</strong><span>FG</span></div>' +
-          '<div class="side-claim-card__timer" data-fg-claim-timer="side" data-until="' + fgClaimSoon + '">' + fgTimerInner(fgClaimSoon) + '</div>' +
-          '<p class="side-claim-card__hint">O FG liberado pelos prints aprovados expira se não for resgatado no prazo.</p>' +
-          '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="claim-all-match-fg">' + icon('coins') + 'Resgatar tudo (+' + fmt(fgClaimTotal) + ' FG)</button>' +
-        '</section>';
-      } else {
-        fgClaimCard = '<section class="card side-claim-card side-claim-card--ok" aria-label="FG das partidas">' +
-          '<div class="side-claim-card__head">' +
-            '<span class="side-claim-card__title">' + icon('coins') + 'FG das Partidas</span>' +
-            U.badge('Em dia', 'online', 'check-circle') +
-          '</div>' +
-          '<div class="side-claim-card__value"><strong>+' + fmt(weekFgSentCount ? weekFgSentTotal : weekFgFromOthers) + '</strong><span>' + (weekFgSentCount ? 'FG nas partidas enviadas' : 'FG na semana') + '</span></div>' +
-          '<p class="side-claim-card__hint">' + (weekFgSentCount
-            ? 'Total das ' + weekFgSentCount + ' partida' + (weekFgSentCount === 1 ? '' : 's') + ' aprovada' + (weekFgSentCount === 1 ? '' : 's') + ' que você enviou nos últimos 7 dias' +
-              (weekFgMineOwn > 0 ? ' • sua parte: +' + fmt(weekFgMineOwn) + ' FG' : '') +
-              (weekFgFromOthers > 0 ? ' • +' + fmt(weekFgFromOthers) + ' FG recebido de outros envios' : '') +
-              '. Nada pendente para resgatar.'
-            : (weekFgOthersCount
-              ? 'Recebido automaticamente de ' + weekFgOthersCount + ' partida' + (weekFgOthersCount === 1 ? '' : 's') + ' aprovada' + (weekFgOthersCount === 1 ? '' : 's') + ' nos últimos 7 dias. Nada pendente para resgatar.'
-              : 'Nenhum FG de partida nos últimos 7 dias. Envie um print e a IA FANATIC valida na hora.')) + '</p>' +
-          '<a class="btn btn--secondary btn--sm btn--block" href="#/membro">' + icon('file-text') + 'Ver meus prints e extrato</a>' +
-        '</section>';
-      }
+    if (logged && fgClaimableList.length) {
+      fgClaimCard = '<section class="card side-claim-card" aria-label="FG a resgatar">' +
+        '<div class="side-claim-card__head">' +
+          '<span class="side-claim-card__title">' + icon('coins') + 'FG a Resgatar</span>' +
+          U.badge(fgClaimableList.length + (fgClaimableList.length === 1 ? ' partida' : ' partidas'), 'gold', 'clock') +
+        '</div>' +
+        '<div class="side-claim-card__value"><strong>+' + fmt(fgClaimTotal) + '</strong><span>FG</span></div>' +
+        '<div class="side-claim-card__timer" data-fg-claim-timer="side" data-until="' + fgClaimSoon + '">' + fgTimerInner(fgClaimSoon) + '</div>' +
+        '<p class="side-claim-card__hint">O FG liberado pelos prints aprovados expira se não for resgatado no prazo.</p>' +
+        '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="claim-all-match-fg">' + icon('coins') + 'Resgatar tudo (+' + fmt(fgClaimTotal) + ' FG)</button>' +
+      '</section>';
     }
 
     /* Meu Desempenho: posição, pontos, aproveitamento, sequência e distância do próximo. */
@@ -10680,7 +10630,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '6.8', date: '29/12/2026 17:05' };
+  var SITE_BUILD = { version: '6.9', date: '29/12/2026 17:25' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
