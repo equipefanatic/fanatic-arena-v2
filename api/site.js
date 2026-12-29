@@ -9,7 +9,7 @@ const aiApprove = require('../server/lib/ai-approve');
 /* Versão publicada do site (manter igual ao SITE_BUILD.version de assets/js/app.js).
    Vai em todas as respostas de sincronização para o auto-update dos clientes:
    quem estiver com uma versão mais antiga aberta recarrega sozinho. */
-const APP_BUILD = '7.3';
+const APP_BUILD = '7.4';
 
 /* Estado compartilhado do site: leitura pública e escrita só do Master. */
 function canManage(acc) {
@@ -355,6 +355,111 @@ async function runLegacyRename() {
     d2.__migrations = Object.assign({}, d2.__migrations || {}, { [LEGACY_RENAME.marker]: Date.now() });
     await sql`update site_state set data = ${JSON.stringify(d2)}::jsonb where id = 1`;
     legacyRenameChecked = true;
+  } catch (e) { /* não bloqueia o site */ }
+}
+
+/* Migração única: o registro antigo "PAARK" (sem tag) é sincronizado com a
+   conta/login "PaarkFNTC" já existente. ID, pontos, partidas, prints, guardas
+   e aliases passam para PaarkFNTC; "PAARK" deixa de existir. */
+const PAARK_MERGE = { from: 'PAARK', to: 'PaarkFNTC', marker: 'mergePaarkFNTC' };
+let paarkMergeChecked = false;
+
+function applyPaarkMergeToSite(site) {
+  if (!site || typeof site !== 'object' || Array.isArray(site)) return false;
+  const oldKey = normNick(PAARK_MERGE.from);
+  const newNick = PAARK_MERGE.to;
+  const newKey = normNick(newNick);
+  const A = (site.adminData && typeof site.adminData === 'object' && !Array.isArray(site.adminData)) ? site.adminData : null;
+  const variants = ['PAARK', 'Paark'];
+  const addVar = function (v) {
+    v = String(v == null ? '' : v).trim();
+    if (v && normNick(v) === oldKey && variants.indexOf(v) === -1) variants.push(v);
+  };
+  let need = false;
+  if (A && A.members && typeof A.members === 'object' && !Array.isArray(A.members)) {
+    Object.keys(A.members).forEach(function (k) { addVar(k); if (normNick(k) === oldKey) need = true; });
+  }
+  if (A && A.renames && typeof A.renames === 'object' && !Array.isArray(A.renames)) {
+    Object.keys(A.renames).forEach(function (k) {
+      addVar(k);
+      if (normNick(k) === oldKey && normNick(A.renames[k]) !== newKey) need = true;
+      addVar(A.renames[k]);
+    });
+  }
+  const learning = (site.learning && typeof site.learning === 'object' && !Array.isArray(site.learning)) ? site.learning : null;
+  if (learning && learning.nickAliases && typeof learning.nickAliases === 'object' && !Array.isArray(learning.nickAliases)) {
+    Object.keys(learning.nickAliases).forEach(function (k) {
+      addVar(k); addVar(learning.nickAliases[k]);
+      if (normNick(k) === newKey && normNick(learning.nickAliases[k]) === oldKey) need = true;
+      if (normNick(learning.nickAliases[k]) === oldKey) need = true;
+    });
+  }
+  if (Array.isArray(site.matchPrints)) {
+    site.matchPrints.forEach(function (p) {
+      if (!p || typeof p !== 'object') return;
+      addVar(p.owner); if (normNick(p.owner) === oldKey) need = true;
+      if (Array.isArray(p.awards)) p.awards.forEach(function (a) { if (!a) return; addVar(a.nick); if (normNick(a.nick) === oldKey) need = true; });
+      if (p.credited && typeof p.credited === 'object' && !Array.isArray(p.credited)) {
+        Object.keys(p.credited).forEach(function (k) { addVar(k); if (normNick(k) === oldKey) need = true; });
+      }
+      const an = p.analysis;
+      if (an && Array.isArray(an.players)) an.players.forEach(function (pl) {
+        if (!pl) return; addVar(pl.matchedNick); addVar(pl.readNick);
+        if (normNick(pl.matchedNick) === oldKey || normNick(pl.readNick) === oldKey) need = true;
+      });
+    });
+  }
+  if (site.__statsGuard && site.__statsGuard.base && typeof site.__statsGuard.base === 'object' && !Array.isArray(site.__statsGuard.base)) {
+    Object.keys(site.__statsGuard.base).forEach(function (k) { addVar(k); if (normNick(k) === oldKey) need = true; });
+  }
+  if (site.__fgGuard && site.__fgGuard.grants && typeof site.__fgGuard.grants === 'object' && !Array.isArray(site.__fgGuard.grants)) {
+    Object.keys(site.__fgGuard.grants).forEach(function (gid) {
+      const g = site.__fgGuard.grants[gid];
+      if (!g || typeof g !== 'object') return;
+      addVar(g.nick); if (normNick(g.nick) === oldKey) need = true;
+    });
+  }
+  if (A && Array.isArray(A.logs)) A.logs.forEach(function (e) { if (e && typeof e.text === 'string' && /(^|[^A-Za-z0-9_])PAARK([^A-Za-z0-9_]|$)/.test(e.text)) need = true; });
+  if (Array.isArray(site.siteLogs)) site.siteLogs.forEach(function (e) { if (e && typeof e.text === 'string' && /(^|[^A-Za-z0-9_])PAARK([^A-Za-z0-9_]|$)/.test(e.text)) need = true; });
+  if (!need) return false;
+
+  applyRenameToSite(site, oldKey, variants, newNick, newKey);
+
+  if (learning && learning.nickAliases && typeof learning.nickAliases === 'object' && !Array.isArray(learning.nickAliases)) {
+    const al = learning.nickAliases;
+    Object.keys(al).forEach(function (k) {
+      if (normNick(k) === newKey) delete al[k];
+      else if (normNick(al[k]) === oldKey) al[k] = newNick;
+    });
+  }
+  if (site.__statsGuard && site.__statsGuard.base && typeof site.__statsGuard.base === 'object' && !Array.isArray(site.__statsGuard.base)) {
+    const base = site.__statsGuard.base;
+    Object.keys(base).forEach(function (k) {
+      if (normNick(k) !== oldKey) return;
+      const v = base[k];
+      delete base[k];
+      base[newNick] = v;
+    });
+  }
+  if (site.__fgGuard && site.__fgGuard.grants && typeof site.__fgGuard.grants === 'object' && !Array.isArray(site.__fgGuard.grants)) {
+    Object.keys(site.__fgGuard.grants).forEach(function (gid) {
+      const g = site.__fgGuard.grants[gid];
+      if (g && typeof g === 'object' && normNick(g.nick) === oldKey) g.nick = newNick;
+    });
+  }
+  return true;
+}
+
+async function runPaarkMerge() {
+  if (paarkMergeChecked) return;
+  try {
+    const row = (await sql`select data from site_state where id = 1 limit 1`)[0];
+    const data = row && row.data && typeof row.data === 'object' ? JSON.parse(JSON.stringify(row.data)) : {};
+    if (data.__migrations && data.__migrations[PAARK_MERGE.marker]) { paarkMergeChecked = true; return; }
+    applyPaarkMergeToSite(data);
+    data.__migrations = Object.assign({}, data.__migrations || {}, { [PAARK_MERGE.marker]: Date.now() });
+    await sql`update site_state set data = ${JSON.stringify(data)}::jsonb, updated_at = now() where id = 1`;
+    paarkMergeChecked = true;
   } catch (e) { /* não bloqueia o site */ }
 }
 
@@ -1576,6 +1681,7 @@ module.exports = async function handler(req, res) {
     }
     await ensureTable();
     await runLegacyRename();
+    await runPaarkMerge();
     if (req.method === 'GET') {
       if (/[?&]printImage=/.test(req.url || '')) {
         await ensurePrintImagesTable();
@@ -2233,6 +2339,13 @@ module.exports = async function handler(req, res) {
       reconcileStatsGuard(data, currentNow);
       reconcileFgGuard(data, currentNow);
       reconcilePbRanks(data, currentNow);
+    }
+
+    // Impede que um snapshot antigo do Master recrie o registro "PAARK".
+    if (applyPaarkMergeToSite(data)) {
+      data.__migrations = Object.assign({}, data.__migrations || {}, {
+        [PAARK_MERGE.marker]: (currentNow && currentNow.__migrations && currentNow.__migrations[PAARK_MERGE.marker]) || Date.now()
+      });
     }
 
     // Prints excluídos pelo Master nunca voltam por snapshots antigos/outros aparelhos.

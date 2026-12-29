@@ -193,7 +193,7 @@
       'MEGAFOOOX4K;SEM_CONTA_HISTORICO',
       'MENDONÇA4K;SEM_CONTA_HISTORICO',
       'nrzera;SEM_CONTA_HISTORICO',
-      'PAARK;SEM_CONTA_HISTORICO',
+      'PaarkFNTC;CONTA_APROVADA',
       'PaatrãoFANATC;SEM_CONTA_HISTORICO',
       'papavem;SEM_CONTA_HISTORICO',
       'Piolhoo;SEM_CONTA_HISTORICO',
@@ -239,7 +239,9 @@
       'TONYPKSAwK;TONYPKSxFNTC',
       'patraofanatic;PaatrãoFANATIC',
       'patraovalency;PaatrãoFANATIC',
-      'paatraofanatic;PaatrãoFANATIC'
+      'paatraofanatic;PaatrãoFANATIC',
+      'PAARK;PaarkFNTC',
+      'Paark;PaarkFNTC'
     ],
 
     /* ---------- Membros (contas reais da exportação de 21/12/2026) ----------
