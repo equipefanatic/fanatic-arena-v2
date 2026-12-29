@@ -22,23 +22,27 @@ function normText(v) {
 function normKey(v) {
   return normText(v).toLowerCase().replace(/[^a-z0-9]/g, '');
 }
-/* Só memoriza um apelido quando a leitura parece o mesmo nick (erro de OCR,
-   variação de caixa/TAG) ou quando os dois têm TAG do clã. Nunca aprende um
-   nome totalmente diferente (ex.: jogador do time adversário) como se fosse
-   de um membro da FANATIC. */
-function safeLearnedAlias(read, matched) {
+/* Só memoriza um apelido quando a leitura parece ser o MESMO nick (erro de
+   OCR, variação de caixa/TAG). Nunca aprende um nome diferente como se fosse
+   de um membro da FANATIC e nunca transforma um membro real em outro membro
+   (ex.: NeghajuFNTC → GeerenteFANATIC). knownKeys: nicks conhecidos do clã. */
+function safeLearnedAlias(read, matched, knownKeys) {
   const a = normKey(read), b = normKey(matched);
   if (!a || !b) return false;
   if (a === b) return true;
   if (a.length < 3 || b.length < 3) return false;
-  const hasTag = function (s) { return /fntc|fanatic/.test(s); };
-  if (hasTag(a) && hasTag(b)) return true;
+  const known = (knownKeys && typeof knownKeys === 'object') ? knownKeys : null;
+  if (known) {
+    if (known[a] && known[b]) return false;
+    if (known[a]) return false;
+    if (!known[b]) return false;
+  }
   if (a.indexOf(b) !== -1 || b.indexOf(a) !== -1) return true;
   const minL = Math.min(a.length, b.length);
   let p = 0; while (p < minL && a[p] === b[p]) p++;
-  if (p >= 3) return true;
+  if (p >= 4) return true;
   let sfx = 0; while (sfx < minL && a[a.length - 1 - sfx] === b[b.length - 1 - sfx]) sfx++;
-  if (sfx >= 3) return true;
+  if (sfx >= 4) return true;
   // distância de edição pequena (erro de leitura)
   const m = a.length, n = b.length;
   const prev = new Array(n + 1);
@@ -52,7 +56,7 @@ function safeLearnedAlias(read, matched) {
     }
   }
   const dist = prev[n];
-  return dist <= Math.max(2, Math.floor(Math.max(m, n) * 0.28));
+  return dist <= 2 && dist <= Math.floor(Math.max(m, n) * 0.22);
 }
 function cleanSide(v) {
   const s = normText(v).toLowerCase();
@@ -415,6 +419,17 @@ async function learnFromPrints(sql, siteData, ids, byNick) {
       } catch (eEx) { /* segue */ }
     }
     const aliases = {};
+    // Nicks conhecidos do clã (nunca podem virar apelido de outro membro).
+    const knownKeys = {};
+    (function () {
+      const memObj = (siteData && siteData.adminData && siteData.adminData.members && typeof siteData.adminData.members === 'object' && !Array.isArray(siteData.adminData.members)) ? siteData.adminData.members : {};
+      Object.keys(memObj).forEach(function (k) {
+        const row = memObj[k];
+        if (!row || row._deleted) return;
+        const k1 = normKey(k); if (k1) knownKeys[k1] = true;
+        if (row.nick) { const k2 = normKey(row.nick); if (k2) knownKeys[k2] = true; }
+      });
+    })();
     const summary = { requested: wanted.length, used: 0, withImage: 0, skipped: 0, labels: {}, agreements: { correct: 0, wrong: 0, corrected: 0 }, learnedAliases: 0 };
     const usedIds = [];
     for (let i = 0; i < wanted.length; i++) {
@@ -447,7 +462,7 @@ async function learnFromPrints(sql, siteData, ids, byNick) {
         if (!pl) return;
         const mNick = String(pl.matchedNick || '').trim();
         const rNick = String(pl.readNick || '').trim();
-        if (mNick && rNick && rNick.toLowerCase() !== mNick.toLowerCase() && rNick.length <= 40 && mNick.length <= 60 && safeLearnedAlias(rNick, mNick)) {
+        if (mNick && rNick && rNick.toLowerCase() !== mNick.toLowerCase() && rNick.length <= 40 && mNick.length <= 60 && safeLearnedAlias(rNick, mNick, knownKeys)) {
           aliases[rNick] = mNick;
         }
       });

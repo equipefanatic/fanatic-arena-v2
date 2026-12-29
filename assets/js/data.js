@@ -628,14 +628,26 @@
           if (nickKey(aliasNew) === nk) return aliasNew;
         }
       }
+      var target = null;
       // 2) learning.nickAliases
       var learning = D.learning || {};
       var lnk = learning.nickAliases || {};
-      if (lnk[nick] || lnk[nk]) return lnk[nick] || lnk[nk];
+      if (lnk[nick] || lnk[nk]) target = lnk[nick] || lnk[nk];
       // 3) adminData.renames (se disponível no snapshot)
-      var renames = (D.adminData && D.adminData.renames) || {};
-      if (renames[nick] || renames[nk]) return renames[nick] || renames[nk];
-      return nick;
+      if (!target) {
+        var renames = (D.adminData && D.adminData.renames) || {};
+        if (renames[nick] || renames[nk]) target = renames[nick] || renames[nk];
+      }
+      if (!target) return nick;
+      // Nunca segue corrente/loop (A → B → C): se o alvo também é apelido de
+      // outro nick diferente, ignora o apelido e mantém o nick original.
+      var targetKey = nickKey(target);
+      if (targetKey && targetKey !== nk) {
+        if (lnk[target] || lnk[targetKey]) return nick;
+        var renamesChk = (D.adminData && D.adminData.renames) || {};
+        if (renamesChk[target] || renamesChk[targetKey]) return nick;
+      }
+      return target;
     }
     D.canonicalNick = canonicalNick;
 

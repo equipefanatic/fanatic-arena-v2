@@ -1751,28 +1751,46 @@
     /* FG das partidas: FG de print aprovado esperando resgate ou, se já está
        tudo em dia (crédito automático), o total recebido nesta semana. */
     var fgClaimableList = (S.matchPrints || []).filter(function (m) {
-      if (!m || m.status !== 'approved' || (m.owner || SELF_NICK) !== SELF_NICK) return false;
+      if (!m || m.status !== 'approved') return false;
       return matchFgState(m).state === 'claimable';
     });
     var fgClaimTotal = 0, fgClaimSoon = 0;
     fgClaimableList.forEach(function (m) {
-      fgClaimTotal = round2(fgClaimTotal + (Number(m.fgAmount) || 0));
+      fgClaimTotal = round2(fgClaimTotal + (Number(matchFgState(m).amount) || 0));
       var untilFg = (m.approvedAt || m.at) + (m.fgWindowMin || (D.matchFg && D.matchFg.windowMin) || 60) * 60000;
       if (!fgClaimSoon || untilFg < fgClaimSoon) fgClaimSoon = untilFg;
     });
     var selfCanonLeft = D.canonicalNick(SELF_NICK);
+    var weekFgSentTotal = 0, weekFgSentCount = 0, weekFgMineOwn = 0;
+    var weekFgFromOthers = 0, weekFgOthersCount = 0;
     var weekFgTotal = 0, weekFgCount = 0;
     var weekFromTs = Date.now() - 7 * 86400000;
     (S.matchPrints || []).forEach(function (m) {
       if (!m || m.status !== 'approved') return;
       var atFg = Number(m.approvedAt || m.at) || 0;
       if (atFg < weekFromTs) return;
+      var ownedByMe = D.canonicalNick(m.owner || '') === selfCanonLeft;
       var fgMine = 0;
       (m.awards || []).forEach(function (w) {
         if (w && D.canonicalNick(w.nick) === selfCanonLeft) fgMine += Number(w.fg) || 0;
       });
-      if (fgMine > 0) { weekFgTotal = round2(weekFgTotal + fgMine); weekFgCount++; }
+      fgMine = round2(fgMine);
+      if (ownedByMe) {
+        // Valor total de FG das partidas que o usuário enviou (o que a partida
+        // distribuiu entre os jogadores), mesmo que a parte dele seja menor.
+        var sentAmt = round2(Math.max(Number(m.fgAmount) || 0, fgMine));
+        if (sentAmt > 0) {
+          weekFgSentTotal = round2(weekFgSentTotal + sentAmt);
+          weekFgSentCount++;
+          weekFgMineOwn = round2(weekFgMineOwn + fgMine);
+        }
+      } else if (fgMine > 0) {
+        weekFgFromOthers = round2(weekFgFromOthers + fgMine);
+        weekFgOthersCount++;
+      }
     });
+    weekFgTotal = round2(weekFgSentTotal + weekFgFromOthers);
+    weekFgCount = weekFgSentCount + weekFgOthersCount;
     var fgClaimCard = '';
     if (logged) {
       if (fgClaimableList.length) {
@@ -1793,9 +1811,14 @@
             U.badge('Em dia', 'online', 'check-circle') +
           '</div>' +
           '<div class="side-claim-card__value"><strong>+' + fmt(weekFgTotal) + '</strong><span>FG na semana</span></div>' +
-          '<p class="side-claim-card__hint">' + (weekFgCount
-            ? 'Recebido automaticamente de ' + weekFgCount + ' partida' + (weekFgCount === 1 ? '' : 's') + ' aprovada' + (weekFgCount === 1 ? '' : 's') + ' nos últimos 7 dias. Nada pendente para resgatar.'
-            : 'Nenhum FG de partida nos últimos 7 dias. Envie um print e a IA FANATIC valida na hora.') + '</p>' +
+          '<p class="side-claim-card__hint">' + (weekFgSentCount
+            ? 'Total das ' + weekFgSentCount + ' partida' + (weekFgSentCount === 1 ? '' : 's') + ' aprovada' + (weekFgSentCount === 1 ? '' : 's') + ' que você enviou nos últimos 7 dias' +
+              (weekFgMineOwn > 0 ? ' • sua parte: +' + fmt(weekFgMineOwn) + ' FG' : '') +
+              (weekFgFromOthers > 0 ? ' • +' + fmt(weekFgFromOthers) + ' FG recebido de outros envios' : '') +
+              '. Nada pendente para resgatar.'
+            : (weekFgOthersCount
+              ? 'Recebido automaticamente de ' + weekFgOthersCount + ' partida' + (weekFgOthersCount === 1 ? '' : 's') + ' aprovada' + (weekFgOthersCount === 1 ? '' : 's') + ' nos últimos 7 dias. Nada pendente para resgatar.'
+              : 'Nenhum FG de partida nos últimos 7 dias. Envie um print e a IA FANATIC valida na hora.')) + '</p>' +
           '<a class="btn btn--secondary btn--sm btn--block" href="#/membro">' + icon('file-text') + 'Ver meus prints e extrato</a>' +
         '</section>';
       }
@@ -3101,25 +3124,38 @@
     return { nick: null, how: 'desconhecido' };
   }
 
-  /* Só aprende apelido quando parece o mesmo nick (erro de leitura/caixa/TAG)
-     ou quando os dois têm TAG do clã. Nunca grava nome do time adversário como
-     apelido de um membro FANATIC. */
+  /* Só aprende apelido quando a leitura parece ser o MESMO nick (erro de
+     leitura/caixa/TAG). Nunca grava nome do time adversário como apelido e
+     NUNCA transforma um membro real do clã em outro membro (ex.: um erro de
+     leitura não pode apontar NeghajuFNTC para GeerenteFANATIC). */
   function isSafeLearnedAlias(read, matched) {
     var a = normNick(read), b = normNick(matched);
     if (!a || !b) return false;
     if (a === b) return true;
     if (a.length < 3 || b.length < 3) return false;
-    var hasTag = function (s) { return /fntc|fanatic/.test(s); };
-    if (hasTag(a) && hasTag(b)) return true;
+    // Nicks reais de membros do clã: um membro nunca vira apelido de outro.
+    var known = {};
+    try {
+      (D.members || []).forEach(function (m) { if (m && m.nick) known[normNick(m.nick)] = true; });
+      (BASE.members || []).forEach(function (m) { if (m && m.nick) known[normNick(m.nick)] = true; });
+      Object.keys((S.adminData && S.adminData.members) || {}).forEach(function (k) {
+        var ov = S.adminData.members[k];
+        if (ov && !ov._deleted) known[normNick(k)] = true;
+      });
+      // Aliases canônicos fixos também são nicks reais.
+      known[normNick('DéeppFNTC')] = true;
+      known[normNick('HiggSFANATIC')] = true;
+    } catch (e) { /* segue com a checagem de semelhança */ }
+    if (known[a] || !known[b]) return false;
     if (a.indexOf(b) !== -1 || b.indexOf(a) !== -1) return true;
     var minL = Math.min(a.length, b.length), p = 0;
     while (p < minL && a.charAt(p) === b.charAt(p)) p++;
-    if (p >= 3) return true;
+    if (p >= 4) return true;
     var sfx = 0;
     while (sfx < minL && a.charAt(a.length - 1 - sfx) === b.charAt(b.length - 1 - sfx)) sfx++;
-    if (sfx >= 3) return true;
+    if (sfx >= 4) return true;
     var d = levenshtein(a, b);
-    return d <= Math.max(2, Math.floor(Math.max(a.length, b.length) * 0.28));
+    return d <= 2 && d <= Math.floor(Math.max(a.length, b.length) * 0.22);
   }
 
   function makePrintAnalysis(rec) {
@@ -4019,25 +4055,38 @@
     });
   }
 
+  /* Parte do FG de uma partida que pertence ao próprio jogador (0,25 por
+     vitória, conforme os prêmios do print) — nunca o total dos outros. */
+  function printSelfFgShare(m) {
+    var selfCanon = D.canonicalNick(SELF_NICK || (S.session && S.session.nick) || '');
+    var sum = 0;
+    ((m && m.awards) || []).forEach(function (w) {
+      if (w && D.canonicalNick(w.nick) === selfCanon) sum += Number(w.fg) || 0;
+    });
+    return round2(sum);
+  }
+
   function matchFgState(m) {
-    if (!m || m.status !== 'approved' || !(m.fgAmount > 0)) return { state: 'none' };
-    if ((m.owner || SELF_NICK) !== SELF_NICK) return { state: 'none' };
-    if (m.credited && m.credited[SELF_NICK]) return { state: 'none' };
-    if (m.fgClaimed) return { state: 'claimed', amount: m.fgAmount };
+    if (!m || m.status !== 'approved') return { state: 'none' };
+    var mine = printSelfFgShare(m);
     var until = (m.approvedAt || m.at) + (m.fgWindowMin || (D.matchFg && D.matchFg.windowMin) || 60) * 60000;
-    if (Date.now() > until) return { state: 'expired', amount: m.fgAmount };
-    return { state: 'claimable', amount: m.fgAmount, until: until };
+    if (printCreditedFor(m, SELF_NICK)) return { state: 'claimed', amount: mine, auto: true };
+    if (m.fgClaimed) return { state: 'claimed', amount: mine, auto: !!m.fgCredited };
+    if (!(mine > 0)) return { state: 'none' };
+    if (Date.now() > until) return { state: 'expired', amount: mine };
+    return { state: 'claimable', amount: mine, until: until };
   }
 
   function claimMatchFg(id) {
     if (!requireLogin('resgatar o FG da partida')) return;
     var m = findPrint(id);
     var info = matchFgState(m);
-    if (info.state !== 'claimable') return;
+    if (info.state !== 'claimable' || !(info.amount > 0)) return;
     S.fg = round2(S.fg + info.amount);
     if (m.spinsOwed > 0) { S.bonusSpins = (Number(S.bonusSpins) || 0) + m.spinsOwed; m.spinsOwed = 0; }
     m.fgClaimed = true;
     m.fgClaimedAt = Date.now();
+    markPrintCredited(m, SELF_NICK);
     addLedger('sistema', 'FG de partida aprovada (print)', info.amount, 'fg');
     save();
     refresh();
@@ -4049,12 +4098,13 @@
     var total = 0, count = 0;
     (S.matchPrints || []).forEach(function (m) {
       var info = matchFgState(m);
-      if (info.state !== 'claimable') return;
-      total += info.amount;
+      if (info.state !== 'claimable' || !(info.amount > 0)) return;
+      total = round2(total + info.amount);
       count++;
       if (m.spinsOwed > 0) { S.bonusSpins = (Number(S.bonusSpins) || 0) + m.spinsOwed; m.spinsOwed = 0; }
       m.fgClaimed = true;
       m.fgClaimedAt = Date.now();
+      markPrintCredited(m, SELF_NICK);
     });
     if (!count) return;
     S.fg = round2(S.fg + total);
@@ -4082,9 +4132,10 @@
       ov.assists = Math.max(0, (Number(cur.assists) || 0) - (Number(w.assists) || 0));
       S.adminData.members[w.nick] = ov;
     });
+    var selfCanonRev = D.canonicalNick(SELF_NICK);
     var mineFg = 0;
-    (m.awards || []).forEach(function (w) { if (w.nick === SELF_NICK) mineFg += (Number(w.fg) || 0); });
-    if (m.credited && m.credited[SELF_NICK] && mineFg > 0) {
+    (m.awards || []).forEach(function (w) { if (w && D.canonicalNick(w.nick) === selfCanonRev) mineFg += (Number(w.fg) || 0); });
+    if (printCreditedFor(m, SELF_NICK) && mineFg > 0) {
       S.fg = Math.max(0, round2(S.fg - mineFg));
       addLedger('sistema', 'Estorno do FG da partida excluída/desfeita', -mineFg, 'fg');
     }
@@ -4641,7 +4692,9 @@
       body:
         '<form id="adminRejectPrintForm" data-admin-form="rejectprint" data-id="' + esc(m.id) + '" novalidate>' +
           adminField('Motivo da recusa', '<textarea class="textarea" name="reason" maxlength="160" placeholder="Ex.: placar ilegível, jogador fora do cadastro, imagem de outra partida..." required></textarea>', { full: true }) +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>A imagem é preservada e o membro pode enviar um novo print. Nenhum ponto ou FG é creditado.</span></div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>' + (m.status === 'approved'
+            ? 'Esta partida já estava aprovada: ao recusar, os pontos/estatísticas creditados por ela serão estornados. A imagem é preservada no histórico.'
+            : 'A imagem é preservada e o membro pode enviar um novo print. Nenhum ponto ou FG é creditado.') + '</span></div>' +
           adminFormFoot('Recusar partida', 'x-circle') +
         '</form>'
     });
@@ -4652,12 +4705,15 @@
     if (!m) return;
     if (!isMaster() && !canAccessAux()) { toast('Acesso restrito', 'Somente Master e Auxiliares conferem prints.', 'gold'); return; }
     var reason = String(new FormData(form).get('reason') || '').trim().slice(0, 160);
+    // Partida já aprovada: ao recusar, estorna pontos/estatísticas e o FG do operador.
+    var wasApproved = m.status === 'approved';
+    if (wasApproved) { try { revertPrintAwards(m); } catch (eRev) {} }
     m.status = 'rejected';
     m.rejectNote = reason || 'Recusada pelo ADM';
-    m.statusNote = 'Recusada pelo ADM';
+    m.statusNote = wasApproved ? 'Aprovação desfeita e recusada pelo ADM' : 'Recusada pelo ADM';
     m.reviewedAt = Date.now();
     m.review = { by: isMaster() ? 'Master' : 'Auxiliar', at: Date.now() };
-    adminLog('Partida ' + String(m.id).toUpperCase() + ' enviada por ' + (m.owner || SELF_NICK) + ' recusada pelo ADM: ' + (m.rejectNote || 'não aceita') + '.', 'WARN', 'gold');
+    adminLog('Partida ' + String(m.id).toUpperCase() + ' enviada por ' + (m.owner || SELF_NICK) + (wasApproved ? ' teve a aprovação desfeita e foi recusada pelo ADM: ' : ' recusada pelo ADM: ') + (m.rejectNote || 'não aceita') + '.', 'WARN', 'gold');
     save();
     closeModal();
     applyAdminData();
@@ -4675,11 +4731,10 @@
       tone: 'gold',
       confirmLabel: 'Desfazer aprovação',
       body: '<p>Os pontos, vitórias/derrotas e estatísticas creditados por esta partida serão removidos de todos os jogadores.</p>' +
-        (m.fgAmount > 0 ? '<p>O FG creditado (<strong>' + fmt(m.fgAmount) + ' FG</strong>) será estornado do seu saldo.</p>' : '') +
+        (m.fgAmount > 0 ? '<p>O FG creditado (<strong>' + fmt(printSelfFgShare(m)) + ' FG</strong> da sua parte) será estornado do seu saldo.</p>' : '') +
         '<p class="txt-sm muted">O print continua no histórico como recusado, servindo de referência.</p>',
       onConfirm: function () {
         var win = m.analysis && m.analysis.fields && m.analysis.fields.result === 'win';
-        var credited = !!(m.fgCredited || m.fgClaimed);
         (m.awards || []).forEach(function (w) {
           var cur = getMember(w.nick);
           if (!cur) return;
@@ -4692,9 +4747,10 @@
           ov.assists = Math.max(0, (Number(cur.assists) || 0) - w.assists);
           S.adminData.members[w.nick] = ov;
         });
+        var selfCanonRv = D.canonicalNick(SELF_NICK);
         var mineFg = 0;
-        (m.awards || []).forEach(function (w) { if (w.nick === SELF_NICK) mineFg += w.fg || 0; });
-        if (m.credited && m.credited[SELF_NICK] && mineFg > 0) {
+        (m.awards || []).forEach(function (w) { if (w && D.canonicalNick(w.nick) === selfCanonRv) mineFg += (Number(w.fg) || 0); });
+        if (printCreditedFor(m, SELF_NICK) && mineFg > 0) {
           S.fg = Math.max(0, round2(S.fg - mineFg));
           addLedger('sistema', 'Estorno do FG da partida desfeita', -mineFg, 'fg');
         }
@@ -5943,34 +5999,54 @@
       }).catch(function () { });
   }
 
-  /* FG e giros das partidas aprovadas caem sozinhos na conta do dono do print. */
+  /* Crédito de FG por partida: o mapa m.credited é { nick: true } (booleano).
+     Procura comparando nick canônico, aceitando também formato antigo aninhado,
+     para nunca creditar duas vezes. */
+  function printCreditedFor(m, nick) {
+    if (!m || !m.credited || typeof m.credited !== 'object' || Array.isArray(m.credited)) return false;
+    var target = D.canonicalNick(nick);
+    if (!target) return false;
+    return Object.keys(m.credited).some(function (k) {
+      if (!m.credited[k]) return false;
+      return D.canonicalNick(k) === target || k === nick;
+    });
+  }
+  function markPrintCredited(m, nick) {
+    if (!m) return;
+    m.credited = (m.credited && typeof m.credited === 'object' && !Array.isArray(m.credited)) ? m.credited : {};
+    var canon = D.canonicalNick(nick);
+    if (canon) m.credited[canon] = true;
+  }
+
+  /* FG e giros das partidas aprovadas caem sozinhos na conta do dono do print.
+     Os demais jogadores recebem pelo servidor (fila de prêmios do membro). */
   function autoCreditOwnPrints() {
     if (!isLoggedIn()) return false;
     var changed = false;
-    var selfCanon = D.canonicalNick(D.user.nick);
+    var selfCanon = D.canonicalNick(D.user.nick || SELF_NICK);
+    if (!selfCanon) return false;
     (S.matchPrints || []).forEach(function (m) {
-      if (m.status !== 'approved' || !Array.isArray(m.awards)) return;
-      m.credited = m.credited || {};
-      // Usa nick canônico para comparar (deeppfntc → DéeppFNTC, HiggsFANATIC → HiggSFANATIC, etc.)
-      var creditedKey = m.credited[selfCanon] || m.credited[SELF_NICK] || {};
-      if (creditedKey[selfCanon]) return;
+      if (!m || m.status !== 'approved' || !Array.isArray(m.awards)) return;
+      if (printCreditedFor(m, selfCanon)) return;
       // Print já resgatado antes da premiação automática: não credita de novo.
       var ownerCanon = D.canonicalNick(m.owner || '');
-      if (ownerCanon === selfCanon && m.fgClaimed) { creditedKey[selfCanon] = true; changed = true; return; }
-      // Busca awards pelo nick canônico do dono
-      var mine = m.awards.filter(function (a) { return D.canonicalNick(a.nick) === selfCanon; });
+      if (ownerCanon === selfCanon && m.fgClaimed) { markPrintCredited(m, selfCanon); changed = true; return; }
+      var mine = m.awards.filter(function (a) { return a && D.canonicalNick(a.nick) === selfCanon; });
       if (!mine.length) return;
-      var fg = 0, spins = 0;
-      mine.forEach(function (a) { fg += Number(a.fg) || 0; if (a.spinBonus) spins += 1; });
+      var fg = 0, spins = 0, creditNick = selfCanon;
+      mine.forEach(function (a) {
+        fg += Number(a.fg) || 0;
+        if (a.spinBonus) spins += 1;
+        if (a.nick) creditNick = D.canonicalNick(a.nick);
+      });
       fg = round2(fg);
       if (fg > 0) {
         S.fg = round2(S.fg + fg);
         addLedger('sistema', 'FG de partida aprovada (print)', fg, 'fg');
       }
       if (spins > 0) S.bonusSpins = (Number(S.bonusSpins) || 0) + spins;
-      // Marca crédito usando o nick canônico
-      creditedKey[selfCanon] = true;
-      m.credited = Object.assign({}, m.credited, creditedKey);
+      markPrintCredited(m, creditNick);
+      if (creditNick !== selfCanon) markPrintCredited(m, selfCanon);
       changed = true;
     });
     return changed;
@@ -10019,7 +10095,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '5.5', date: '28/12/2026 14:43' };
+  var SITE_BUILD = { version: '5.6', date: '29/12/2026 02:20' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

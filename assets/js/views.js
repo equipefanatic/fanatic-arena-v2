@@ -848,16 +848,34 @@
     return U.badge('Pendente', 'gold', 'clock');
   }
 
+  /* Parte do FG da partida que pertence ao próprio jogador (não o total dos outros). */
+  function printSelfFgShare(m) {
+    var selfCanon = D.canonicalNick(D.user.nick);
+    var sum = 0;
+    ((m && m.awards) || []).forEach(function (w) {
+      if (w && D.canonicalNick(w.nick) === selfCanon) sum += Number(w.fg) || 0;
+    });
+    return round2view(sum);
+  }
+  function printCreditedToSelf(m) {
+    if (!m || !m.credited || typeof m.credited !== 'object') return false;
+    var selfCanon = D.canonicalNick(D.user.nick);
+    return Object.keys(m.credited).some(function (k) {
+      return m.credited[k] && (D.canonicalNick(k) === selfCanon || k === D.user.nick);
+    });
+  }
+
   /* Situação do FG de uma partida aprovada (resgate dentro do prazo do ADM). */
   function matchFgInfo(m) {
     var cfg = D.matchFg || {};
-    if (m.status !== 'approved' || !(m.fgAmount > 0)) return { state: 'none' };
-    var selfCanon = D.canonicalNick(D.user.nick);
-    if (m.credited && m.credited[selfCanon]) return { state: 'claimed', amount: m.fgAmount, auto: true };
-    if (m.fgClaimed) return { state: 'claimed', amount: m.fgAmount, auto: !!m.fgCredited };
+    if (!m || m.status !== 'approved') return { state: 'none' };
+    var mine = printSelfFgShare(m);
+    if (printCreditedToSelf(m)) return { state: 'claimed', amount: mine, auto: true };
+    if (m.fgClaimed) return { state: 'claimed', amount: mine, auto: !!m.fgCredited };
+    if (!(mine > 0)) return { state: 'none' };
     var until = (m.approvedAt || m.at) + (m.fgWindowMin || cfg.windowMin || 60) * 60000;
-    if (Date.now() > until) return { state: 'expired', amount: m.fgAmount };
-    return { state: 'claimable', amount: m.fgAmount, until: until };
+    if (Date.now() > until) return { state: 'expired', amount: mine };
+    return { state: 'claimable', amount: mine, until: until };
   }
 
   /* Estatísticas por membro dentro de um período (partidas aprovadas via print). */
@@ -1069,10 +1087,10 @@
     } else if (fg.state === 'claimable') {
       end = '<div class="reward-row__end">' +
         '<span class="reward-row__timer" data-fg-claim-timer="' + m.id + '" data-until="' + fg.until + '">' + icon('clock') + '<span class="fg-timer__label">Resgate em</span><span class="fg-timer__clock">' + fgClockText(fg.until - Date.now()) + '</span></span>' +
-        '<button class="btn btn--gold btn--sm" type="button" data-action="claim-match-fg" data-id="' + esc(m.id) + '">' + icon('coins') + 'Resgatar +' + U.fmt(m.fgAmount) + ' FG</button>' +
+        '<button class="btn btn--gold btn--sm" type="button" data-action="claim-match-fg" data-id="' + esc(m.id) + '">' + icon('coins') + 'Resgatar +' + U.fmt(fg.amount) + ' FG</button>' +
       '</div>';
     } else if (fg.state === 'claimed') {
-      end = U.badge('+' + U.fmt(fg.amount) + ' FG ' + (fg.auto ? 'creditado' : 'resgatado'), 'online', 'check');
+      end = fg.amount > 0 ? U.badge('+' + U.fmt(fg.amount) + ' FG ' + (fg.auto ? 'creditado' : 'resgatado'), 'online', 'check') : '';
     } else if (fg.state === 'expired') {
       end = U.badge('Prazo de resgate encerrado', 'muted', 'clock');
     }
@@ -1137,7 +1155,11 @@
               ? '<div class="print-issues">' + a.issues.map(function (t) { return '<span>' + icon('alert') + ' ' + esc(t) + '</span>'; }).join('') + '</div>'
               : '') +
             (m.status === 'approved'
-              ? '<div class="notice notice--gold" style="margin-top:8px">' + icon('check-circle') + '<span><strong>Partida confirmada pelo site.</strong>' + (m.fgAmount ? ' +' + U.fmt(m.fgAmount) + ' FG ' + (m.fgCredited ? 'creditado automaticamente na conta.' : (m.fgClaimed ? 'resgatado.' : 'liberado para resgate.')) : '') + '</span></div>'
+              ? '<div class="notice notice--gold" style="margin-top:8px">' + icon('check-circle') + '<span><strong>Partida confirmada pelo site.</strong>' + (function () {
+                  var myFg = printSelfFgShare(m);
+                  if (!(myFg > 0)) return '';
+                  return ' +' + U.fmt(myFg) + ' FG ' + (printCreditedToSelf(m) ? 'creditado automaticamente na sua conta.' : (m.fgClaimed ? 'resgatado.' : 'liberado para resgate.'));
+                })() + '</span></div>'
               : m.status === 'rejected'
                 ? '<div class="notice" style="margin-top:8px">' + icon('x-circle') + '<span><strong>Recusada:</strong> ' + esc(m.rejectNote || 'não aceita') + '</span></div>'
                 : '<div class="notice" style="margin-top:8px">' + icon('clock') + '<span><strong>Aguardando conferência do ADM</strong> por dados inconclusivos.</span></div>') +
@@ -2181,9 +2203,12 @@
     var mineAll = (S.matchPrints || []).filter(function (m) { return (m.owner || '') === D.user.nick || (m.awards || []).some(function (a) { return D.canonicalNick(a.nick) === selfCanon; }); });
     var myPrints = mineAll.slice(0, 8);
     var claimable = mineAll.filter(function (m) { return matchFgInfo(m).state === 'claimable'; });
-    var claimTotal = claimable.reduce(function (a, m) { return round2view(a + (m.fgAmount || 0)); }, 0);
+    var claimTotal = claimable.reduce(function (a, m) { return round2view(a + (matchFgInfo(m).amount || 0)); }, 0);
     var approvedMine = mineAll.filter(function (m) { return m.status === 'approved'; });
-    var fgReceived = mineAll.reduce(function (a, m) { return m.fgClaimed ? round2view(a + (m.fgAmount || 0)) : a; }, 0);
+    var fgReceived = mineAll.reduce(function (a, m) {
+      var info = matchFgInfo(m);
+      return info.state === 'claimed' ? round2view(a + (info.amount || 0)) : a;
+    }, 0);
     var myPoints = 0;
     approvedMine.forEach(function (m) { (m.awards || []).forEach(function (w) { if (D.canonicalNick(w.nick) === selfCanon) myPoints += w.pts || 0; }); });
 

@@ -9,7 +9,7 @@ const aiApprove = require('../server/lib/ai-approve');
 /* Versão publicada do site (manter igual ao SITE_BUILD.version de assets/js/app.js).
    Vai em todas as respostas de sincronização para o auto-update dos clientes:
    quem estiver com uma versão mais antiga aberta recarrega sozinho. */
-const APP_BUILD = '5.5';
+const APP_BUILD = '5.6';
 
 /* Estado compartilhado do site: leitura pública e escrita só do Master. */
 function canManage(acc) {
@@ -656,6 +656,242 @@ function applyMemberStatPatch(prevRow, incomingRow) {
   return out;
 }
 
+function round2n(v) {
+  const n = Number(v);
+  return isFinite(n) ? Math.round(n * 100) / 100 : 0;
+}
+
+/* Chave do membro no adminData.members (casa por nick canônico, sem apelidos). */
+function memberKeyFor(members, base, nick) {
+  const nk = normNick(canonicalDisplayNick(nick));
+  if (!nk) return null;
+  const list = Object.keys(members || {});
+  let hit = list.filter(function (k) { return normNick(canonicalDisplayNick(k)) === nk; })[0];
+  if (!hit) hit = Object.keys(base || {}).filter(function (k) { return normNick(canonicalDisplayNick(k)) === nk; })[0];
+  return hit || canonicalDisplayNick(nick);
+}
+
+/* Já foi creditado para esse nick? (aceita true ou objeto, compara canônico) */
+function printCreditedFor(p, nick) {
+  if (!p || !p.credited || typeof p.credited !== 'object' || Array.isArray(p.credited)) return false;
+  const nk = normNick(canonicalDisplayNick(nick));
+  if (!nk) return false;
+  return Object.keys(p.credited).some(function (k) {
+    return p.credited[k] && normNick(canonicalDisplayNick(k)) === nk;
+  });
+}
+
+function mergePrizeQueue() {
+  const out = [], seen = {};
+  for (let i = 0; i < arguments.length; i++) {
+    const arr = arguments[i];
+    if (!Array.isArray(arr)) continue;
+    arr.forEach(function (g) {
+      if (!g || typeof g !== 'object') return;
+      const id = g.id ? String(g.id) : '';
+      if (id) { if (seen[id]) return; seen[id] = true; }
+      out.push(g);
+    });
+  }
+  return out.slice(-140);
+}
+
+function fgGrantEntry(print, award, fg) {
+  const nk = normNick(canonicalDisplayNick(award.nick));
+  return {
+    id: 'printfg-' + String(print.id) + '-' + nk,
+    type: 'fg', qty: fg,
+    label: '+' + String(fg).replace('.', ',') + ' FG • Partida ' + String(print.id).toUpperCase(),
+    source: 'FG de partida aprovada', by: 'IA FANATIC', printId: String(print.id), at: Date.now()
+  };
+}
+function spinGrantEntry(print, award) {
+  const nk = normNick(canonicalDisplayNick(award.nick));
+  return {
+    id: 'printspin-' + String(print.id) + '-' + nk,
+    type: 'spins', qty: 1,
+    label: '+1 giro bônus • 25 vitórias (partida ' + String(print.id).toUpperCase() + ')',
+    source: 'FG de partida aprovada', by: 'IA FANATIC', printId: String(print.id), at: Date.now()
+  };
+}
+
+/* Aplica os prêmios das partidas aprovadas no SERVIDOR, em cima do estado
+   atual do banco (baseMembers). Assim os pontos/estatísticas e o FG entram
+   sempre 100% em cada membro, mesmo que o snapshot do navegador esteja
+   atrasado ou tenha sido parcialmente sobrescrito por outro aparelho.
+   FG/giros: o dono do print já pode ter recebido no próprio navegador
+   (crédito self); os outros jogadores recebem pela fila de prêmios do membro
+   (entregue ao abrir o site/entrar) e o saldo do membro já é atualizado. */
+function applyPrintAwardsServer(members, prints, baseMembers) {
+  if (!members || typeof members !== 'object' || Array.isArray(members)) return;
+  const base = (baseMembers && typeof baseMembers === 'object' && !Array.isArray(baseMembers)) ? baseMembers : {};
+  const accum = {};
+  const keyCache = {};
+  function findKey(nick) {
+    if (Object.prototype.hasOwnProperty.call(keyCache, nick)) return keyCache[nick];
+    const key = memberKeyFor(members, base, nick);
+    keyCache[nick] = key;
+    return key;
+  }
+  (Array.isArray(prints) ? prints : []).forEach(function (p) {
+    if (!p || typeof p !== 'object') return;
+    const f = (p.analysis && p.analysis.fields) || {};
+    const win = f.result === 'win';
+    const loss = f.result === 'loss';
+    const ownerKey = normNick(canonicalDisplayNick(p.owner || ''));
+    // Crédito já existente só é aceito para o próprio dono do print.
+    const keepCredited = {};
+    (Array.isArray(p.awards) ? p.awards : []).forEach(function (a) {
+      if (!a || typeof a.nick !== 'string' || !a.nick) return;
+      const nk = normNick(canonicalDisplayNick(a.nick));
+      if (ownerKey && nk === ownerKey && printCreditedFor(p, a.nick)) keepCredited[canonicalDisplayNick(a.nick)] = true;
+    });
+    const creditedOut = {};
+    (Array.isArray(p.awards) ? p.awards : []).forEach(function (a) {
+      if (!a || typeof a.nick !== 'string' || !a.nick) return;
+      const key = findKey(a.nick);
+      if (!key) return;
+      const o = accum[key] || (accum[key] = { pts: 0, wins: 0, losses: 0, kills: 0, deaths: 0, assists: 0, fg: 0, grants: [] });
+      o.pts += Number(a.pts) || 0;
+      if (win) o.wins += 1;
+      else if (loss) o.losses += 1;
+      o.kills += Number(a.kills) || 0;
+      o.deaths += Number(a.deaths) || 0;
+      o.assists += Number(a.assists) || 0;
+      const nk = normNick(canonicalDisplayNick(a.nick));
+      const selfCredited = !!(ownerKey && nk === ownerKey && keepCredited[canonicalDisplayNick(a.nick)]);
+      if (selfCredited) creditedOut[canonicalDisplayNick(a.nick)] = true;
+      const fg = round2n(a.fg);
+      if (fg > 0 || a.spinBonus) {
+        creditedOut[canonicalDisplayNick(a.nick)] = true;
+        if (!selfCredited) {
+          if (fg > 0) { o.fg = round2n(o.fg + fg); o.grants.push(fgGrantEntry(p, a, fg)); }
+          if (a.spinBonus) o.grants.push(spinGrantEntry(p, a));
+        }
+      }
+    });
+    p.credited = creditedOut;
+    if (Number(p.fgAmount) > 0) p.fgCredited = true;
+  });
+  Object.keys(accum).forEach(function (key) {
+    const o = accum[key];
+    const inc = (members[key] && typeof members[key] === 'object' && !Array.isArray(members[key])) ? members[key] : {};
+    const cur = (base[key] && typeof base[key] === 'object' && !Array.isArray(base[key])) ? base[key] : {};
+    const out = Object.assign({}, cur, inc);
+    out.nick = out.nick || key;
+    const baseNum = function (field) {
+      const c = Number(cur[field]);
+      return isFinite(c) ? c : (Number(inc[field]) || 0);
+    };
+    out.points = Math.max(0, Math.round(baseNum('points') + o.pts));
+    out.wins = Math.max(0, Math.round(baseNum('wins') + o.wins));
+    out.losses = Math.max(0, Math.round(baseNum('losses') + o.losses));
+    out.kills = Math.max(0, Math.round(baseNum('kills') + o.kills));
+    out.deaths = Math.max(0, Math.round(baseNum('deaths') + o.deaths));
+    out.assists = Math.max(0, Math.round(baseNum('assists') + o.assists));
+    if (o.fg > 0) {
+      const curFg = Number(cur.fg);
+      const incFg = Number(inc.fg);
+      const baseFg = isFinite(curFg) ? curFg : (isFinite(incFg) ? incFg : 0);
+      out.fg = round2n(Math.max(0, baseFg + o.fg));
+    }
+    if (o.grants && o.grants.length) {
+      out.prizeQueue = mergePrizeQueue(inc.prizeQueue, cur.prizeQueue, o.grants);
+      if (!out.role) out.role = cur.role || 'Membro';
+      if (!out.status) out.status = cur.status || 'Sem conta';
+    }
+    if (!out.role) out.role = 'Membro';
+    if (!out.status) out.status = 'Sem conta';
+    members[key] = out;
+  });
+}
+
+/* Snapshot antigo do Master não pode desfazer o FG já creditado pelo servidor
+   em partidas aprovadas: reaplica os créditos que faltam usando o id fixo do
+   prêmio (idempotente, nunca credita duas vezes). */
+function mergeServerPrintCredits(data, currentNow) {
+  try {
+    const curList = Array.isArray(currentNow.matchPrints) ? currentNow.matchPrints : [];
+    const curById = {};
+    curList.forEach(function (q) { if (q && q.id) curById[String(q.id)] = q; });
+    const list = Array.isArray(data.matchPrints) ? data.matchPrints : [];
+    if (!list.length) return;
+    const curMembers = (currentNow.adminData && currentNow.adminData.members && typeof currentNow.adminData.members === 'object' && !Array.isArray(currentNow.adminData.members)) ? currentNow.adminData.members : {};
+    list.forEach(function (p) {
+      if (!p || p.status !== 'approved' || !p.id) return;
+      const q = curById[String(p.id)];
+      if (!q || q.status !== 'approved') return;
+      const qCred = (q.credited && typeof q.credited === 'object' && !Array.isArray(q.credited)) ? q.credited : {};
+      const missing = Object.keys(qCred).filter(function (k) { return qCred[k] && !printCreditedFor(p, k); });
+      if (!missing.length) return;
+      data.adminData = (data.adminData && typeof data.adminData === 'object' && !Array.isArray(data.adminData)) ? data.adminData : {};
+      data.adminData.members = (data.adminData.members && typeof data.adminData.members === 'object' && !Array.isArray(data.adminData.members)) ? data.adminData.members : {};
+      const members = data.adminData.members;
+      p.credited = (p.credited && typeof p.credited === 'object' && !Array.isArray(p.credited)) ? p.credited : {};
+      missing.forEach(function (ck) {
+        const canonCk = canonicalDisplayNick(ck);
+        const award = (Array.isArray(q.awards) ? q.awards : []).filter(function (a) {
+          return a && a.nick && normNick(canonicalDisplayNick(a.nick)) === normNick(canonCk);
+        })[0];
+        if (!award) return;
+        p.credited[canonCk] = true;
+        const fg = round2n(award.fg);
+        const spin = award.spinBonus ? 1 : 0;
+        if (!(fg > 0) && !spin) return;
+        const key = memberKeyFor(members, curMembers, award.nick);
+        if (!key) return;
+        const curRow = (curMembers[key] && typeof curMembers[key] === 'object' && !Array.isArray(curMembers[key])) ? curMembers[key] : {};
+        const prevRow = (members[key] && typeof members[key] === 'object' && !Array.isArray(members[key])) ? members[key] : {};
+        const out = Object.assign({}, curRow, prevRow);
+        const queue = Array.isArray(out.prizeQueue) ? out.prizeQueue : [];
+        const hasGrant = function (id) { return queue.some(function (g) { return g && String(g.id) === id; }); };
+        const addGrants = [];
+        if (fg > 0) {
+          const entry = fgGrantEntry(q, award, fg);
+          if (!hasGrant(entry.id)) {
+            const incFg = Number(prevRow.fg);
+            const baseFg = isFinite(incFg) ? incFg : (Number(curRow.fg) || 0);
+            out.fg = round2n(Math.max(0, baseFg + fg));
+            addGrants.push(entry);
+          }
+        }
+        if (spin > 0) {
+          const entryS = spinGrantEntry(q, award);
+          if (!hasGrant(entryS.id)) addGrants.push(entryS);
+        }
+        if (addGrants.length) {
+          out.prizeQueue = mergePrizeQueue(out.prizeQueue, addGrants);
+          if (!out.nick) out.nick = curRow.nick || award.nick;
+          if (!out.role) out.role = curRow.role || 'Membro';
+          if (!out.status) out.status = curRow.status || 'Sem conta';
+          members[key] = out;
+        }
+      });
+      if (Number(q.fgAmount) > 0) p.fgCredited = true;
+    });
+  } catch (e) { /* não bloqueia o salvamento */ }
+}
+
+/* No PUT do Master: garante que partidas recém-aprovadas neste snapshot
+   tenham seus prêmios aplicados no servidor (antídoto contra snapshot velho)
+   e que créditos já feitos pelo servidor não sejam perdidos. */
+function reconcileMasterApproved(data, currentNow) {
+  try {
+    const prev = Array.isArray(currentNow.matchPrints) ? currentNow.matchPrints : [];
+    const prevApproved = {};
+    prev.forEach(function (p) { if (p && p.id && p.status === 'approved') prevApproved[String(p.id)] = true; });
+    const incoming = Array.isArray(data.matchPrints) ? data.matchPrints : [];
+    const newly = incoming.filter(function (p) { return p && p.status === 'approved' && !prevApproved[String(p.id)]; });
+    if (newly.length) {
+      data.adminData = (data.adminData && typeof data.adminData === 'object' && !Array.isArray(data.adminData)) ? data.adminData : {};
+      data.adminData.members = (data.adminData.members && typeof data.adminData.members === 'object' && !Array.isArray(data.adminData.members)) ? data.adminData.members : {};
+      const baseMembers = (currentNow.adminData && currentNow.adminData.members && typeof currentNow.adminData.members === 'object' && !Array.isArray(currentNow.adminData.members)) ? currentNow.adminData.members : {};
+      applyPrintAwardsServer(data.adminData.members, newly, baseMembers);
+    }
+  } catch (e) { /* não bloqueia o salvamento */ }
+  mergeServerPrintCredits(data, currentNow);
+}
+
 /* Decisão do auxiliar sobre print PENDENTE (conferência/reanálise), já validada:
    - reanálise: atualiza só a leitura, continua pendente e sem prêmios;
    - recusa: motivo registrado, sem prêmios;
@@ -715,7 +951,11 @@ function auxPrintDecision(serverPrint, incoming, serverPrints) {
 /* Crédito de premiação: cada membro só marca o próprio nick como creditado. */
 function creditFor(serverCredit, incomingCredit, nick) {
   const out = Object.assign({}, serverCredit || {});
-  if (incomingCredit && incomingCredit[nick]) out[nick] = true;
+  if (!incomingCredit || typeof incomingCredit !== 'object') return out;
+  const nk = normNick(canonicalDisplayNick(nick));
+  Object.keys(incomingCredit).forEach(function (k) {
+    if (incomingCredit[k] && normNick(canonicalDisplayNick(k)) === nk) out[nick] = true;
+  });
   return out;
 }
 
@@ -974,11 +1214,39 @@ function mergeDrawResults(serverRaw, incomingRaw) {
   Object.keys(incoming).forEach(function (k) { if (!out[k]) out[k] = incoming[k]; });
   return out;
 }
-function mergeLearningAliases(serverRaw, incomingRaw) {
+function mergeLearningAliases(serverRaw, incomingRaw, knownMembers) {
   const server = (serverRaw && typeof serverRaw === 'object' && !Array.isArray(serverRaw)) ? serverRaw : {};
   const incoming = (incomingRaw && typeof incomingRaw === 'object' && !Array.isArray(incomingRaw)) ? incomingRaw : {};
-  const serverAliases = (server && server.nickAliases && typeof server.nickAliases === 'object' && !Array.isArray(server.nickAliases)) ? server.nickAliases : {};
-  const incomingAliases = (incoming && incoming.nickAliases && typeof incoming.nickAliases === 'object' && !Array.isArray(incoming.nickAliases)) ? incoming.nickAliases : {};
+  const rawServerAliases = (server && server.nickAliases && typeof server.nickAliases === 'object' && !Array.isArray(server.nickAliases)) ? server.nickAliases : {};
+  const rawIncomingAliases = (incoming && incoming.nickAliases && typeof incoming.nickAliases === 'object' && !Array.isArray(incoming.nickAliases)) ? incoming.nickAliases : {};
+  // Nomes reais de membros do clã: um membro nunca pode virar apelido de outro.
+  const known = {};
+  const mem = (knownMembers && typeof knownMembers === 'object' && !Array.isArray(knownMembers)) ? knownMembers : {};
+  Object.keys(mem).forEach(function (k) {
+    const row = mem[k];
+    if (!row || row._deleted) return;
+    const a = normNick(canonicalDisplayNick(k));
+    if (a) known[a] = true;
+    if (row.nick) { const b = normNick(canonicalDisplayNick(row.nick)); if (b) known[b] = true; }
+  });
+  function sanitizeAliases(raw) {
+    const out = {};
+    Object.keys(raw || {}).forEach(function (k) {
+      const val = String(raw[k] == null ? '' : raw[k]).trim();
+      if (!k || !val) return;
+      const kk = normNick(canonicalDisplayNick(k));
+      const vv = normNick(canonicalDisplayNick(val));
+      if (!kk || !vv) return;
+      // Dois membros reais diferentes: nunca é apelido (evita trocar um pelo outro).
+      if (kk !== vv && known[kk] && known[vv]) return;
+      // Apelido apontando para outro apelido: ignora (evita correntes/loops).
+      if (kk !== vv && (Object.prototype.hasOwnProperty.call(raw, val) || Object.prototype.hasOwnProperty.call(raw, vv))) return;
+      out[k] = val;
+    });
+    return out;
+  }
+  const serverAliases = sanitizeAliases(rawServerAliases);
+  const incomingAliases = sanitizeAliases(rawIncomingAliases);
   // Adicionar aliases de identidade canonicalizadora (sem afetar login/reserva em renames)
   // deeppfntc → DéeppFNTC e HiggsFANATIC → HiggSFANATIC
   const defaultAliases = {
@@ -1559,7 +1827,7 @@ module.exports = async function handler(req, res) {
       const current = currentNow;
       const next = Object.assign({}, current);
       if (data.bingo !== undefined) next.bingo = mergeBingo(current.bingo, data.bingo, false, acc.nick);
-      if (data.learning !== undefined) next.learning = mergeLearningAliases(current.learning, data.learning);
+      if (data.learning !== undefined) next.learning = mergeLearningAliases(current.learning, data.learning, (current.adminData && current.adminData.members) || {});
       // Logs: membros só acrescentam registros novos; o servidor preserva o histórico.
       next.siteLogs = mergeSiteLogs(current.siteLogs, data.siteLogs);
       // Pedidos da Loja: membro só cria pedido pendente em nome próprio.
@@ -1601,36 +1869,55 @@ module.exports = async function handler(req, res) {
           !serverPrints.some(function (q) { return q && q.id === p.id && q.status === 'approved'; });
       });
       let autoIds = [];
+      const validApproved = [];
       if (newApproved.length) {
         const sameVersion = !!(row && body.baseVersion && new Date(body.baseVersion).getTime() === new Date(row.updated_at).getTime());
         if (!sameVersion) return fail(res, 409, 'Dados desatualizados: atualize a página');
         const valid = newApproved.filter(function (p) { return validAutoPrint(p, serverPrints); });
+        valid.forEach(function (p) { validApproved.push(p); });
         autoIds = valid.map(function (p) { return p.id; });
         if (valid.length) {
-          // Só os jogadores das partidas aprovadas recebem a nova estatística.
-          const nicks = {};
-          valid.forEach(function (p) { (p.awards || []).forEach(function (a) { nicks[a.nick] = true; }); });
-          const incoming = (data.adminData && data.adminData.members) || {};
+          // Servidor aplica os prêmios das partidas validadas em cima do estado
+          // atual do banco (não confia no snapshot do navegador para os pontos).
           const adm = Object.assign({}, current.adminData || {});
           const members = Object.assign({}, adm.members || {});
-          Object.keys(nicks).forEach(function (n) {
-            if (incoming[n] && typeof incoming[n] === 'object') members[n] = cleanAwardedMemberRow(incoming[n], members[n]);
-          });
+          const baseMembers = (current.adminData && current.adminData.members) || {};
+          applyPrintAwardsServer(members, valid, baseMembers);
           adm.members = members;
           next.adminData = adm;
           autoBase = row;
         }
       }
       // Cada jogador pode marcar só o próprio crédito nas partidas em que jogou.
+      const myNormKey = normNick(canonicalDisplayNick(acc.nick));
       const baseList = serverPrints.map(function (q) {
-        const credits = incomingPrints.some(function (p) { return p && p.id === (q && q.id) && p.credited && p.credited[acc.nick]; });
-        const inMatch = Array.isArray(q && q.awards) && q.awards.some(function (a) { return a && a.nick === acc.nick; });
+        const credits = incomingPrints.some(function (p) {
+          if (!p || p.id !== (q && q.id) || !p.credited || typeof p.credited !== 'object') return false;
+          return Object.keys(p.credited).some(function (k) {
+            return p.credited[k] && normNick(canonicalDisplayNick(k)) === myNormKey;
+          });
+        });
+        const inMatch = Array.isArray(q && q.awards) && q.awards.some(function (a) { return a && normNick(canonicalDisplayNick(a.nick)) === myNormKey; });
         if (credits && inMatch && q.status === 'approved' && normNick(q.owner) !== me) {
-          return Object.assign({}, q, { credited: creditFor(q.credited, { [acc.nick]: true }, acc.nick) });
+          const mergedCred = creditFor(q.credited, { [acc.nick]: true }, acc.nick);
+          const display = canonicalDisplayNick(acc.nick);
+          if (display) mergedCred[display] = true;
+          return Object.assign({}, q, { credited: mergedCred });
         }
         return q;
       });
       next.matchPrints = mergeMemberPrints(baseList, incomingPrints, acc.nick, autoIds);
+      // Mantém o mapa de crédito calculado pelo servidor (dono + demais premiados)
+      // nas partidas auto-aprovadas neste envio.
+      if (autoIds.length && validApproved.length) {
+        const validById = {};
+        validApproved.forEach(function (p) { if (p && p.id) validById[String(p.id)] = p; });
+        next.matchPrints = (next.matchPrints || []).map(function (q) {
+          const vp = q && validById[String(q.id)];
+          if (!vp) return q;
+          return Object.assign({}, q, { credited: Object.assign({}, vp.credited || {}), fgClaimed: false, fgCredited: false, fgClaimedAt: null });
+        });
+      }
       // Auxiliar confere prints pendentes (conferência/reanálise de terceiros):
       // a decisão só vale validada aqui e com a base na mesma versão.
       if (isAuxStaff(acc, currentNow)) {
@@ -1653,14 +1940,10 @@ module.exports = async function handler(req, res) {
           if (!sameVersion) return fail(res, 409, 'Dados desatualizados: atualize a página');
           next.matchPrints = next.matchPrints.map(function (q) { return (q && decisions[q.id]) || q; });
           if (decidedApproved.length) {
-            const nicks = {};
-            decidedApproved.forEach(function (p) { (p.awards || []).forEach(function (a) { nicks[a.nick] = true; }); });
-            const incomingAdm = (data.adminData && data.adminData.members) || {};
             const adm = Object.assign({}, currentNow.adminData || {});
             const members = Object.assign({}, adm.members || {});
-            Object.keys(nicks).forEach(function (n) {
-              if (incomingAdm[n] && typeof incomingAdm[n] === 'object') members[n] = cleanAwardedMemberRow(incomingAdm[n], members[n]);
-            });
+            const baseMembers = (currentNow.adminData && currentNow.adminData.members) || {};
+            applyPrintAwardsServer(members, decidedApproved, baseMembers);
             adm.members = members;
             next.adminData = adm;
           }
@@ -1677,7 +1960,7 @@ module.exports = async function handler(req, res) {
       data = Object.assign({}, data);
       if (data.bingo !== undefined) data.bingo = mergeBingo(currentNow.bingo, data.bingo, true, acc.nick);
       if (data.drawResults !== undefined) data.drawResults = mergeDrawResults(currentNow.drawResults, data.drawResults);
-      if (data.learning !== undefined) data.learning = mergeLearningAliases(currentNow.learning, data.learning);
+      if (data.learning !== undefined) data.learning = mergeLearningAliases(currentNow.learning, data.learning, (currentNow.adminData && currentNow.adminData.members) || {});
       data.siteLogs = mergeSiteLogs(currentNow.siteLogs, data.siteLogs);
       data.reactions = mergeReactions(currentNow.reactions, data.reactions, null);
       data.mascots = mergeMascots(currentNow.mascots, data.mascots, null);
@@ -1690,6 +1973,9 @@ module.exports = async function handler(req, res) {
       data.storeOrders = mergeOrdersForMaster(currentNow.storeOrders, data.storeOrders)
         .filter(function (o) { return o && !deletedSet[String(o.id || '')]; });
       data.storeSales = Math.max(Number(currentNow.storeSales) || 0, Number(data.storeSales) || 0);
+      // Partidas aprovadas neste snapshot: pontos/estatísticas aplicados no
+      // servidor sobre o estado atual, garantindo distribuição 100% correta.
+      reconcileMasterApproved(data, currentNow);
     }
 
     // Prints excluídos pelo Master nunca voltam por snapshots antigos/outros aparelhos.
