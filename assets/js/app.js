@@ -1086,7 +1086,7 @@
     D.user = Object.assign({}, BASE.user);
     var selfRow = D.members.filter(function (m) { return D.canonicalNick(m.nick) === SELF_NICK; })[0];
     if (selfRow) {
-      ['nick', 'patente', 'points', 'wins', 'losses', 'matches', 'kills', 'deaths', 'assists', 'spinsTotal', 'results', 'bonusSpins', 'fg'].forEach(function (k) {
+      ['nick', 'patente', 'pbRank', 'points', 'wins', 'losses', 'matches', 'kills', 'deaths', 'assists', 'spinsTotal', 'results', 'bonusSpins', 'fg'].forEach(function (k) {
         if (selfRow[k] !== undefined) D.user[k] = selfRow[k];
       });
       D.user.plan = selfRow.role;
@@ -1215,6 +1215,7 @@
       admTab: 'overview',
       profile: null,
       pbGoal: null,
+      pbRank: '',
       adminData: emptyAdminData(),
       deadlines: {}
     };
@@ -2120,7 +2121,7 @@
         '<span class="side-top3__pos side-top3__pos--' + (i + 1) + '">' + (i + 1) + 'º</span>' +
         U.avatar(String(p.nick).slice(0, 2).toUpperCase(), tone, { size: 34, photo: photo, ring: i === 0 ? 'gold' : null }) +
         '<span class="side-top3__body">' +
-          '<span class="side-top3__nick">' + esc(p.nick) + '</span>' +
+          '<span class="side-top3__nameline"><span class="side-top3__nick">' + esc(p.nick) + '</span>' + (mm && mm.pbRank ? U.pbPatentBadge(mm.pbRank, { size: 14, cls: 'pbp-badge--tight' }) : '') + '</span>' +
           '<span class="side-top3__sub">' + fmt(p.points) + ' pts • ' + p.wins + ' vitória' + (p.wins === 1 ? '' : 's') + '</span>' +
         '</span>' + icon('chevron-right') +
       '</button>';
@@ -2137,7 +2138,7 @@
 
     var rightInfo = '<div class="side-category">' +
       '<span class="side-category__label">' + icon('info') + 'Informações</span>' +
-      goalCard + scoringCard + aiFanaticCard + top3Card + ev + partnersCardHtml() + groupsCardHtml() +
+      goalCard + pbSideGoalCard() + scoringCard + aiFanaticCard + top3Card + ev + partnersCardHtml() + groupsCardHtml() +
     '</div>';
     var rightBonus = logged
       ? '<div class="side-category">' +
@@ -5724,12 +5725,220 @@
     if (plan.entries.length > 500) plan.entries = plan.entries.slice(-500);
     plan.updatedAt = Date.now();
     save();
+    var wasLogModal = !!(form.closest && form.closest('#modalRoot'));
+    if (wasLogModal) closeModal();
     refresh();
     var total = (Number(plan.baseXp) || 0) + plan.entries.reduce(function (s, e) { return s + (Number(e.xp) || 0); }, 0);
     var remaining = Math.max(0, (Number(plan.targetXp) || 0) - total);
     var whenTxt = dateKey === todayKey ? 'hoje' : dateKey.split('-').reverse().join('/');
     if (remaining <= 0) toast('Meta de patente batida!', '+' + fmt(xp) + ' XP em ' + whenTxt + '. Você alcançou a meta de ' + fmt(plan.targetXp) + ' XP!', 'gold');
     else toast('XP registrado!', '+' + fmt(xp) + ' XP em ' + whenTxt + '. Faltam ' + fmt(remaining) + ' XP para a meta.', 'neon');
+  }
+
+  function openPbLogModal() {
+    if (!requireLogin('registrar XP diário')) return;
+    var plan = getPbGoalPlan();
+    if (!plan) { openPbGoalModal(); return; }
+    var entries = Array.isArray(plan.entries) ? plan.entries.filter(function (e) { return e && Number(e.xp) > 0; }) : [];
+    var sumEntries = entries.reduce(function (s, e) { return s + (Number(e.xp) || 0); }, 0);
+    var currentXp = (Math.max(0, Number(plan.baseXp) || 0)) + sumEntries;
+    var targetXp = Math.max(0, Number(plan.targetXp) || 0);
+    var remaining = Math.max(0, targetXp - currentXp);
+    var todayKey = pbLocalDateKey(Date.now());
+    openModal({
+      title: 'Registrar XP de hoje',
+      eyebrow: 'Meta de Patente PB',
+      icon: 'plus',
+      body:
+        '<form id="pbLogModalForm" data-admin-form="pblog" novalidate>' +
+          '<div class="pb-log-summary">' +
+            '<div><span>XP atual</span><strong>' + fmt(currentXp) + '</strong></div>' +
+            '<div><span>Meta</span><strong>' + fmt(targetXp) + '</strong></div>' +
+            '<div><span>Falta</span><strong>' + fmt(remaining) + '</strong></div>' +
+          '</div>' +
+          '<div class="form-grid" style="margin-top:12px">' +
+            adminField('Dia', '<input class="input" id="pbLogModalDate" name="xpDate" type="date" value="' + esc(todayKey) + '" max="' + esc(todayKey) + '">', { id: 'pbLogModalDate' }) +
+            adminField('XP ganho no dia', '<input class="input" id="pbLogModalXp" name="xpAmount" type="text" inputmode="numeric" data-xp-format maxlength="17" placeholder="Ex.: 800.000" autocomplete="off" required autofocus>', { id: 'pbLogModalXp' }) +
+          '</div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Os pontos de milhar aparecem sozinhos ao digitar. Pode registrar mais de uma vez no mesmo dia: o total do dia é somado e o cronograma recalcula automaticamente (se fizer menos que a meta diária, o restante é dividido nos dias que faltam ou o prazo aumenta).</span></div>' +
+          adminFormFoot('Registrar XP', 'check') +
+        '</form>'
+    });
+  }
+
+  /* Patente do Point Blank escolhida pelo membro (aparece no ranking). */
+  function setPbPatent(key) {
+    if (!requireLogin('escolher sua patente PB')) return;
+    var k = String(key == null ? '' : key).trim().toLowerCase();
+    var valid = null;
+    (D.pbPatents || []).forEach(function (p) { if (p && p.key === k) valid = p; });
+    var rankKey = valid ? valid.key : '';
+    S.pbRank = rankKey;
+    try {
+      S.adminData = S.adminData || {};
+      S.adminData.members = S.adminData.members || {};
+      var selfK = SELF_NICK;
+      var foundK = null;
+      Object.keys(S.adminData.members).forEach(function (mk) {
+        if (!foundK && D.canonicalNick(mk) === D.canonicalNick(selfK)) foundK = mk;
+      });
+      if (foundK) selfK = foundK;
+      var ov = Object.assign({}, S.adminData.members[selfK] || {});
+      if (rankKey) ov.pbRank = rankKey; else delete ov.pbRank;
+      ov.pbRankAt = Date.now();
+      S.adminData.members[selfK] = ov;
+    } catch (ePat) { /* segue */ }
+    save();
+    applyAdminData();
+    refresh();
+    toast(valid ? 'Patente PB atualizada!' : 'Patente removida',
+      valid ? valid.name + ' agora aparece junto do seu nick no ranking.' : 'Seu nome volta a aparecer sem patente PB no ranking.',
+      valid ? 'gold' : 'muted');
+    if (apiEnabled()) {
+      fetch('/api/site', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set-pb-rank', rank: rankKey })
+      }).then(function (r) { return r.json().catch(function () { return {}; }); })
+        .then(function (j) {
+          if (j && j.updatedAt) sharedVersion = j.updatedAt;
+        }).catch(function () { /* o save local já manteve a escolha */ });
+    }
+  }
+
+  function pbPatentForGoalRank(stars, label) {
+    var list = (D.pbPatents || []);
+    var name = String(label || '').trim();
+    if (name) {
+      return list.filter(function (p) { return p && String(p.name).toLowerCase() === name.toLowerCase(); })[0] || null;
+    }
+    var keyByStar = { 1: 'general-de-brigada', 2: 'general-de-divisao', 3: 'general-de-exercito', 4: 'marechal', 5: 'heroi-de-guerra' };
+    var key = keyByStar[stars];
+    return list.filter(function (p) { return p && p.key === key; })[0] || null;
+  }
+
+  /* Card da Meta de Patente PB na barra lateral (ao lado de "Meta do Clã"). */
+  function pbSideGoalCard() {
+    var plan = getPbGoalPlan();
+    if (!isLoggedIn()) {
+      return '<section class="card pb-side-goal" aria-label="Meta de Patente PB">' +
+        '<div class="card__head"><h2 class="card__title">' + icon('target') + '<span>Meta de Patente PB</span></h2>' + U.badge('Sua meta', 'gold', 'star') + '</div>' +
+        '<p class="pb-side-goal__text">Entre na sua conta para criar sua meta de patente do Point Blank, registrar o XP do dia e ver o progresso atualizando sozinho.</p>' +
+        '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="login-required" data-feature="criar sua meta de patente">' + icon('lock') + 'Entrar e criar minha meta</button>' +
+      '</section>';
+    }
+    if (!plan) {
+      return '<section class="card pb-side-goal" aria-label="Meta de Patente PB">' +
+        '<div class="card__head"><h2 class="card__title">' + icon('target') + '<span>Meta de Patente PB</span></h2>' + U.badge('Você ainda não criou', 'muted', 'flag') + '</div>' +
+        '<p class="pb-side-goal__text">Escolha sua patente do PB, coloque seu <strong>XP atual</strong>, o <strong>XP da meta</strong> e o <strong>prazo</strong> (ou o XP por dia). O site calcula quanto falta e atualiza sozinho conforme você registra o XP diário.</p>' +
+        '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="pbgoal-edit">' + icon('target') + 'Criar minha meta</button>' +
+      '</section>';
+    }
+    var entries = Array.isArray(plan.entries) ? plan.entries.filter(function (e) { return e && /^\d{4}-\d{2}-\d{2}$/.test(String(e.date)) && Number(e.xp) > 0; }) : [];
+    var sumEntries = entries.reduce(function (s, e) { return s + (Number(e.xp) || 0); }, 0);
+    var baseXp = Math.max(0, Number(plan.baseXp) || 0);
+    var targetXp = Math.max(0, Number(plan.targetXp) || 0);
+    var currentXp = baseXp + sumEntries;
+    var remaining = Math.max(0, targetXp - currentXp);
+    var journey = Math.max(1, targetXp - baseXp);
+    var pct = remaining <= 0 ? 100 : Math.max(0, Math.min(100, ((currentXp - baseXp) / journey) * 100));
+    var todayKey = pbLocalDateKey(Date.now());
+    var startKey = pbLocalDateKey(plan.startAt || plan.createdAt || Date.now());
+    var sD = null, tD = null;
+    var mS = /^(\d{4})-(\d{2})-(\d{2})$/.exec(startKey); if (mS) sD = new Date(Number(mS[1]), Number(mS[2]) - 1, Number(mS[3]));
+    var mT = /^(\d{4})-(\d{2})-(\d{2})$/.exec(todayKey); if (mT) tD = new Date(Number(mT[1]), Number(mT[2]) - 1, Number(mT[3]));
+    var elapsedDays = (sD && tD) ? Math.max(0, Math.round((tD.getTime() - sD.getTime()) / 86400000)) : 0;
+    var distinct = {};
+    entries.forEach(function (e) { distinct[e.date] = true; });
+    var loggedDays = Object.keys(distinct).length;
+    var avgLogged = loggedDays ? (sumEntries / loggedDays) : 0;
+    var daysGoal = Math.max(0, parseInt(plan.daysGoal, 10) || 0);
+    var perDayGoal = Math.max(0, Number(plan.perDayGoal) || 0);
+    var mode = (plan.mode === 'perDay' && perDayGoal > 0) ? 'perDay' : 'days';
+    if (mode === 'days' && daysGoal <= 0 && perDayGoal > 0) mode = 'perDay';
+    var fromStars = (Number(plan.fromStars) >= 1 && Number(plan.fromStars) <= 5) ? Number(plan.fromStars) : 1;
+    var toStars = (Number(plan.toStars) >= 1 && Number(plan.toStars) <= 5) ? Number(plan.toStars) : 4;
+    if (!(Number(plan.toStars) >= 1 && Number(plan.toStars) <= 5)) {
+      var mStar = /(\d+)\s*(estrela|★)/i.exec(String(plan.toLabel || ''));
+      if (mStar) toStars = Math.max(1, Math.min(5, Number(mStar[1])));
+    }
+    var fromName = pbRankLabelFor(plan.fromLabel, fromStars);
+    var toName = pbRankLabelFor(plan.toLabel, toStars);
+    var fromPat = pbPatentForGoalRank(fromStars, plan.fromLabel);
+    var toPat = pbPatentForGoalRank(toStars, plan.toLabel);
+    var fromImgHtml = fromPat
+      ? '<img class="pb-side-goal__rankimg" src="' + esc(fromPat.img) + '" alt="' + esc(fromPat.name) + '" width="46" height="46" loading="lazy" decoding="async">'
+      : '<span class="pb-side-goal__stars">' + new Array(fromStars + 1).join('★') + '</span>';
+    var toImgHtml = toPat ? '<img class="pb-side-goal__rankimg pb-side-goal__rankimg--sm" src="' + esc(toPat.img) + '" alt="' + esc(toPat.name) + '" width="26" height="26" loading="lazy" decoding="async">' : '';
+    var status = { label: 'Comece hoje', tone: 'muted', icon: 'flag' };
+    var mainLabel = 'Falta', mainVal = fmt(remaining) + ' XP', subLine = '', hintLine = '';
+    if (remaining <= 0) {
+      status = { label: 'Meta batida!', tone: 'online', icon: 'check-circle' };
+      mainLabel = 'Meta'; mainVal = 'Concluída';
+      subLine = 'Você alcançou ' + fmt(targetXp) + ' XP (' + toName + ')!';
+      hintLine = 'Edite a meta para mirar a próxima patente.';
+    } else if (mode === 'days' && daysGoal > 0) {
+      var plannedPerDay = journey / daysGoal;
+      var daysLeft = Math.max(0, daysGoal - elapsedDays);
+      var needPerDay = Math.ceil(remaining / Math.max(1, daysLeft));
+      mainLabel = daysLeft > 0 ? 'XP por dia' : 'Falta';
+      mainVal = daysLeft > 0 ? fmt(needPerDay) + ' XP/dia' : fmt(remaining) + ' XP';
+      subLine = daysLeft > 0
+        ? ('Restam ' + daysLeft + ' dia' + (daysLeft === 1 ? '' : 's') + ' • fazendo menos, o restante é dividido nos dias que faltam')
+        : 'Prazo encerrado — conclua o restante para bater a meta';
+      hintLine = 'Plano de ' + daysGoal + ' dias (' + fmt(Math.ceil(plannedPerDay)) + ' XP/dia).';
+      if (loggedDays > 0) {
+        if (daysLeft <= 0) status = { label: 'Prazo vencido', tone: 'live', icon: 'clock' };
+        else if (avgLogged >= plannedPerDay * 0.95) status = { label: 'Em dia', tone: 'online', icon: 'check-circle' };
+        else if (avgLogged >= plannedPerDay * 0.7) status = { label: 'Quase no ritmo', tone: 'gold', icon: 'clock' };
+        else status = { label: 'Abaixo do ritmo', tone: 'gold', icon: 'trending-down' };
+      }
+    } else if (mode === 'perDay' && perDayGoal > 0) {
+      var daysNeed = Math.ceil(remaining / perDayGoal);
+      mainLabel = 'Faltam'; mainVal = daysNeed + ' dia' + (daysNeed === 1 ? '' : 's');
+      var finD = new Date((tD ? tD.getTime() : Date.now()) + daysNeed * 86400000);
+      var finTxt = ('0' + finD.getDate()).slice(-2) + '/' + ('0' + (finD.getMonth() + 1)).slice(-2) + '/' + finD.getFullYear();
+      subLine = 'Ritmo de ' + fmt(perDayGoal) + ' XP/dia • fazendo menos, os dias aumentam';
+      hintLine = 'Previsão de conclusão: ' + finTxt + '.';
+      if (loggedDays > 0) {
+        if (avgLogged >= perDayGoal * 0.95) status = { label: 'Em dia', tone: 'online', icon: 'check-circle' };
+        else if (avgLogged >= perDayGoal * 0.7) status = { label: 'Quase no ritmo', tone: 'gold', icon: 'clock' };
+        else status = { label: 'Abaixo do ritmo', tone: 'gold', icon: 'trending-down' };
+      }
+    }
+    var todayEntry = entries.filter(function (e) { return e.date === todayKey; })[0];
+    var todayXp = todayEntry ? (Number(todayEntry.xp) || 0) : 0;
+    var meNick = (D.user && D.user.nick) || SELF_NICK || 'Membro';
+    return '<section class="card pb-side-goal" aria-label="Meta de Patente PB">' +
+      '<div class="card__head pb-side-goal__head">' +
+        '<h2 class="card__title">' + icon('target') + '<span>Meta de Patente PB</span></h2>' +
+        U.badge(status.label, status.tone, status.icon) +
+      '</div>' +
+      '<div class="pb-side-goal__who">' +
+        fromImgHtml +
+        '<div class="pb-side-goal__whotext">' +
+          '<strong class="pb-side-goal__nick">' + esc(meNick) + '</strong>' +
+          '<span class="pb-side-goal__rank">' + esc(fromName) + '</span>' +
+        '</div>' +
+        '<div class="pb-side-goal__target">' +
+          '<span class="pb-side-goal__target-label">Meta • ' + toStars + ' estrela' + (toStars > 1 ? 's' : '') + '</span>' +
+          '<div class="pb-side-goal__target-row">' + toImgHtml + '<strong>' + esc(toName) + '</strong></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="pb-side-goal__bar" role="progressbar" aria-valuenow="' + Math.round(pct) + '" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso de XP até a meta"><span style="width:' + pct.toFixed(1) + '%"></span></div>' +
+      '<div class="pb-side-goal__nums"><span>EXP TOTAL</span><strong>' + fmt(currentXp) + ' <small>/ ' + fmt(targetXp) + '</small> <em>(' + Math.round(pct) + '%)</em></strong></div>' +
+      '<div class="pb-side-goal__stats">' +
+        '<div><span>' + esc(mainLabel) + '</span><strong>' + esc(mainVal) + '</strong></div>' +
+        '<div><span>Hoje</span><strong>' + (todayXp > 0 ? '+' + fmt(todayXp) + ' XP' : (loggedDays ? fmt(Math.round(avgLogged)) + ' XP/dia' : '—')) + '</strong></div>' +
+      '</div>' +
+      '<p class="pb-side-goal__text">' + esc(subLine) + '</p>' +
+      '<p class="pb-side-goal__hint">' + esc(hintLine) + '</p>' +
+      '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="pbgoal-log">' + icon('plus') + 'Registrar XP de hoje</button>' +
+      '<div class="pb-side-goal__actions">' +
+        '<button class="btn btn--ghost btn--sm" type="button" data-action="pbgoal-edit">' + icon('settings') + 'Editar meta</button>' +
+        '<a class="btn btn--secondary btn--sm" href="#/membro">' + icon('file-text') + 'Ver cronograma</a>' +
+      '</div>' +
+    '</section>';
   }
 
   /* ==========================================================================
@@ -5746,7 +5955,7 @@
      carregados. A identidade exibida acompanha a sessão. */
   var ACCOUNT_FIELDS = ['fg', 'bonusSpins', 'lastBonusDate', 'lastSpinBonusDate', 'lastBonusAmount', 'bonusStreak',
     'goldDoubleUntil', 'pointsDoubleUntil', 'spins', 'ledger', 'claimedAchievements', 'ownedItems', 'tickets', 'ticketNumbers', 'ticketSeq',
-    'myPrizes', 'claimedAdminPrizes', 'readNotifications', 'profile', 'onboarding', 'missions', 'equippedPet', 'pbGoal'];
+    'myPrizes', 'claimedAdminPrizes', 'readNotifications', 'profile', 'onboarding', 'missions', 'equippedPet', 'pbGoal', 'pbRank'];
 
   /* Campos COMPARTILHADOS do site (todos os visitantes veem o mesmo):
      configuração do ADM, ranking, loja, bingo, sorteios, XP do clã, etc. */
@@ -5788,7 +5997,7 @@
       lastBonusDate: null, lastSpinBonusDate: null, lastBonusAmount: 0, bonusStreak: 0,
       goldDoubleUntil: 0, pointsDoubleUntil: 0,
       spins: [], ledger: [], claimedAchievements: [], ownedItems: [], tickets: {}, ticketNumbers: {}, ticketSeq: 14561,
-      myPrizes: [], claimedAdminPrizes: [], readNotifications: [], profile: null, pbGoal: null,
+      myPrizes: [], claimedAdminPrizes: [], readNotifications: [], profile: null, pbGoal: null, pbRank: '',
       onboarding: { tourSeen: false, dismissed: false }, missions: {}, equippedPet: ''
     };
   }
@@ -7617,6 +7826,7 @@ function openPrintImageModal(id) {
         (pet ? U.petMarkup(pet, { size: 110, owner: nick, cls: 'mh-hero__pet' }) : '') +
         '<div class="mh-hero__meta">' +
           '<div class="mh-hero__name">' + esc(nick) + '</div>' +
+          (member && member.pbRank ? '<div class="mh-hero__pb">' + U.pbPatentBadge(member.pbRank, { size: 20 }) + '</div>' : '') +
           '<div class="mh-hero__sub">' + esc(role) + ' • #' + esc(String(rank)) + ' no ranking</div>' +
         '</div>' +
         memberReactionHtml(nick) +
@@ -9838,6 +10048,8 @@ function openPrintImageModal(id) {
         return 'keep';
       }
       case 'pbgoal-edit': if (!requireLogin('editar sua meta de patente')) return; openPbGoalModal(); return;
+      case 'pbgoal-log': if (!requireLogin('registrar XP diário')) return; openPbLogModal(); return;
+      case 'set-pb-patent': setPbPatent(el.dataset.key || ''); return 'keep';
       case 'pbgoal-clear':
         if (!requireLogin('limpar sua meta de patente')) return;
         confirmModal({
@@ -10416,7 +10628,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '6.1', date: '29/12/2026 14:10' };
+  var SITE_BUILD = { version: '6.2', date: '29/12/2026 14:45' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

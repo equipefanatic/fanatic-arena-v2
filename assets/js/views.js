@@ -2082,8 +2082,22 @@
     }
     return { from: Math.max(1, Math.min(5, f || 1)), to: Math.max(1, Math.min(5, t || 4)) };
   }
-  function pbRankBadge(stars, extraCls) {
+  function pbPatentForGoalRank(stars, label) {
+    var list = D.pbPatents || [];
+    var name = String(label || '').trim();
+    if (name) {
+      return list.filter(function (p) { return p && String(p.name).toLowerCase() === name.toLowerCase(); })[0] || null;
+    }
+    var keyByStar = { 1: 'general-de-brigada', 2: 'general-de-divisao', 3: 'general-de-exercito', 4: 'marechal', 5: 'heroi-de-guerra' };
+    var key = keyByStar[stars];
+    return list.filter(function (p) { return p && p.key === key; })[0] || null;
+  }
+  function pbRankBadge(stars, extraCls, label) {
     var n = Math.max(1, Math.min(5, parseInt(stars, 10) || 1));
+    var pat = pbPatentForGoalRank(n, label);
+    if (pat) {
+      return '<img class="pb-rank pb-rank--img' + (extraCls ? ' ' + extraCls : '') + '" src="' + esc(pat.img) + '" alt="' + esc(pat.name) + '" title="' + esc(pat.name) + '" width="86" height="86" loading="lazy" decoding="async">';
+    }
     var svg = '<svg class="pb-rank__star" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><defs><linearGradient id="pbStarGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8c9"/><stop offset=".46" stop-color="#f4d061"/><stop offset="1" stop-color="#a97612"/></linearGradient></defs><path d="M12 2.05l2.98 6.1 6.7.94-4.9 4.66 1.19 6.64L12 17.24l-5.97 3.15 1.19-6.64L2.32 9.09l6.7-.94L12 2.05z" fill="url(#pbStarGrad)" stroke="#76540c" stroke-width=".55" stroke-linejoin="round"/></svg>';
     var starsHtml = '';
     for (var i = 0; i < n; i++) starsHtml += svg;
@@ -2267,7 +2281,7 @@
       '<div class="pb-goal__pbcard">' +
         '<div class="pb-goal__pbhead">' +
           '<div class="pb-goal__pbcurrent">' +
-            pbRankBadge(stars.from) +
+            pbRankBadge(stars.from, '', plan.fromLabel) +
             '<div class="pb-goal__pbwho">' +
               '<strong class="pb-goal__pbnick">' + esc(meNick) + '</strong>' +
               '<span class="pb-goal__pbrname">' + esc(fromName) + '</span>' +
@@ -2276,7 +2290,7 @@
           '<div class="pb-goal__pbgoalbox">' +
             '<span class="pb-goal__pbgoallabel">Meta • ' + stars.to + ' estrela' + (stars.to > 1 ? 's' : '') + '</span>' +
             '<div class="pb-goal__pbgoalrow">' +
-              pbRankBadge(stars.to, 'pb-rank--sm') +
+              pbRankBadge(stars.to, 'pb-rank--sm', plan.toLabel) +
               '<strong class="pb-goal__pbgoalname">' + esc(toName) + '</strong>' +
             '</div>' +
           '</div>' +
@@ -2289,6 +2303,7 @@
       '</div>' +
       metricsHtml +
       '<p class="pb-goal__plan">' + info.join(' • ') + '</p>' +
+      '<p class="pb-goal__hint">Regra automática: se em um dia você fizer menos que a meta diária, o que faltar é dividido nos dias restantes (no modo Prazo) ou aumenta os dias (no modo XP por dia).</p>' +
       '<div class="pb-goal__log">' +
         '<div class="pb-goal__log-head">' +
           '<h3>' + icon('calendar') + 'Registrar XP diário</h3>' +
@@ -2308,6 +2323,30 @@
     '</article>';
   }
 
+  /* Escolha da patente PB do membro (aparece no perfil e no ranking do site). */
+  function pbPatentCard(S) {
+    var list = D.pbPatents || [];
+    var selKey = String(S.pbRank || (D.user && D.user.pbRank) || '').trim().toLowerCase();
+    var sel = U.pbPatentInfo(selKey);
+    return '<article class="card pb-patent-pick anim-in" style="--i:2" id="pbPatentCard">' +
+      '<div class="card__head pb-goal__head">' +
+        '<h2 class="card__title">' + icon('shield') + '<span>Minha Patente PB</span></h2>' +
+        '<div class="pb-goal__badges">' + (sel ? U.badge('Exibindo: ' + sel.name, 'gold', 'star') : U.badge('Nenhuma escolhida', 'muted', 'star')) + '</div>' +
+      '</div>' +
+      '<p class="pb-goal__lead">Escolha a patente do jogo que vai aparecer junto do seu nome no ranking e no seu perfil. ' + (sel ? 'A patente <strong>' + esc(sel.name) + '</strong> está sendo exibida.' : 'Selecione uma das patentes disponíveis abaixo.') + '</p>' +
+      '<div class="pb-patent-grid" role="list">' + list.map(function (p) {
+        var on = !!(sel && sel.key === p.key);
+        return '<button class="pb-patent-opt' + (on ? ' is-on' : '') + '" role="listitem" type="button" data-action="set-pb-patent" data-key="' + esc(p.key) + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(p.name) + '">' +
+          '<span class="pb-patent-opt__imgwrap"><img src="' + esc(p.img) + '" alt="" width="64" height="64" loading="lazy" decoding="async"></span>' +
+          '<span class="pb-patent-opt__name">' + esc(p.name) + '</span>' +
+          (on ? '<span class="pb-patent-opt__check">' + icon('check') + '</span>' : '') +
+        '</button>';
+      }).join('') + '</div>' +
+      (sel ? '<div class="pb-goal__foot"><button class="btn btn--ghost btn--sm" type="button" data-action="set-pb-patent" data-key="">' + icon('x') + 'Remover patente do ranking</button></div>' : '') +
+      '<p class="pb-goal__hint">Mais patentes serão adicionadas em breve. Cada membro escolhe a sua livremente e ela aparece no ranking do site.</p>' +
+    '</article>';
+  }
+
   function viewMembro(S) {
     var u = D.user;
     var matches = u.matches || 0;
@@ -2323,11 +2362,13 @@
       '<a class="btn btn--secondary" href="#/loja">' + icon('bag') + 'Ir para a Loja</a>'
     );
 
+    var selPbProfile = U.pbPatentInfo(S.pbRank || u.pbRank || '');
     var profile =
       '<section class="card profile-card anim-in" style="--i:1">' +
         U.avatar(u.initials, 'gold', { size: 82, cls: 'avatar--ring', photo: u.photo || null }) +
         '<div class="profile-card__info">' +
           '<div class="profile-card__name">' + esc(u.nick) + U.badge(u.plan, 'gold', 'crown') + U.badge('Verificado', 'online', 'badge-check') + '</div>' +
+          (selPbProfile ? '<div class="profile-card__pb">' + U.pbPatentBadge(selPbProfile.key, { size: 22 }) + '</div>' : '') +
           '<div class="profile-card__tag">' + esc(u.tag) + ' • ' + esc(u.team) + ' • Membro desde ' + esc(u.since) + (u.patente ? ' • Patente ' + esc(U.patenteFull(u.patente)) : '') + '</div>' +
           '<div class="profile-card__level">' + U.progressBlock('Aproveitamento em partidas', winRate, winRateTxt + ' • ' + U.fmt(u.wins) + 'V / ' + U.fmt(u.losses) + 'D') + '</div>' +
         '</div>' +
@@ -2501,7 +2542,7 @@
       '<div class="notice" style="margin-top:12px">' + icon('cpu') + '<span><strong>IA FANATIC ativa:</strong> ela lê o placar de cima para baixo, identifica os nicks FANATIC, o mapa, o resultado e as estatísticas e <strong>aprova ou recusa sozinha</strong> quando confirma resultado, membros do clã e ordem/colocação. O que ficar ilegível vira <strong>null</strong> e vai para conferência do ADM — nada é inventado. O FG aprovado fica disponível para resgate dentro do prazo.</span></div>' +
     '</article>';
 
-    return head + profile + stats + pbGoalCard(S) + prints + '<div class="grid grid--2">' + ledger + items + '</div>' + achBadges + myPrizes;
+    return head + profile + stats + pbGoalCard(S) + pbPatentCard(S) + prints + '<div class="grid grid--2">' + ledger + items + '</div>' + achBadges + myPrizes;
   }
 
   /* ==========================================================================

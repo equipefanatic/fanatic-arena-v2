@@ -84,6 +84,21 @@
       51: 'Herói de Guerra'
     },
 
+    /* ---------- Patentes PB (ícones do jogo) — escolhidas pelo membro ----------
+       Cada arquivo em assets/img/patentes tem o nome da patente. O membro escolhe
+       a sua no painel do membro e ela aparece junto do nick no ranking do site.
+       Mais patentes podem ser adicionadas depois nesta lista. */
+    pbPatents: [
+      { key: 'coronel-4', name: 'Coronel 4', img: 'assets/img/patentes/coronel-4.png', stars: 0 },
+      { key: 'coronel-5', name: 'Coronel 5', img: 'assets/img/patentes/coronel-5.png', stars: 0 },
+      { key: 'general-de-brigada', name: 'General de Brigada', img: 'assets/img/patentes/general-de-brigada.png', stars: 1 },
+      { key: 'general-de-divisao', name: 'General de Divisão', img: 'assets/img/patentes/general-de-divisao.png', stars: 2 },
+      { key: 'general-de-exercito', name: 'General de Exército', img: 'assets/img/patentes/general-de-exercito.png', stars: 3 },
+      { key: 'marechal', name: 'Marechal', img: 'assets/img/patentes/marechal.png', stars: 4 },
+      { key: 'heroi-de-guerra', name: 'Herói de Guerra', img: 'assets/img/patentes/heroi-de-guerra.png', stars: 5 },
+      { key: 'lendario', name: 'Lendário', img: 'assets/img/patentes/lendario.png', stars: 5 }
+    ],
+
     /* ---------- Temporada ---------- */
     season: {
       number: '1.1',

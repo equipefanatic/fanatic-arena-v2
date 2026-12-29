@@ -2514,3 +2514,78 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
   .pb-goal__metrics .pb-goal__metric-val { font-size: 12.5px; }
   .pb-goal__log { padding: 11px 11px; }
 }
+
+/* ==========================================================================
+   PATENTE PB — selo no ranking/perfil, escolha no painel do membro e card na home
+   ========================================================================== */
+.pb-rank--img { object-fit: cover; display: inline-block; flex: none; padding: 0; background: #140404; box-shadow: 0 6px 16px rgba(0, 0, 0, .5); }
+.pbp-badge { display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 1px 7px 1px 3px; border-radius: 999px; border: 1px solid rgba(213, 165, 38, .35); background: rgba(213, 165, 38, .10); color: var(--c-gold-light); font-family: var(--f-alt); font-size: 10.5px; font-weight: 700; letter-spacing: .02em; line-height: 1.35; white-space: nowrap; vertical-align: middle; }
+.pbp-badge__img { width: 17px; height: 17px; border-radius: 4px; object-fit: cover; flex: none; display: block; }
+.pbp-badge__name { overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.pbp-badge--tight { padding: 1px 5px 1px 2px; font-size: 9.5px; }
+.pbp-badge--tight .pbp-badge__name { max-width: 90px; }
+.cell-user__pb { display: inline-flex; margin-left: 6px; vertical-align: middle; }
+.cell-user__meta { display: flex; flex-wrap: wrap; align-items: center; row-gap: 3px; }
+.cell-user__meta .cell-user__name { flex: none; }
+.cell-user__meta .cell-user__tag { flex-basis: 100%; }
+.podium__pb { display: flex; justify-content: center; margin: 3px 0 2px; }
+.mh-hero__pb { margin: 2px 0 3px; }
+.side-top3__nameline { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.profile-card__pb { margin: 3px 0 4px; display: flex; }
+.pb-log-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pb-log-summary > div { border: 1px solid var(--c-border); background: rgba(12, 12, 12, .55); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pb-log-summary span { font-family: var(--f-alt); font-size: 10px; letter-spacing: .09em; text-transform: uppercase; color: var(--c-gray); }
+.pb-log-summary strong { font-size: 14px; color: var(--c-white); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-log-summary > div:last-child strong { color: var(--c-gold-light); }
+
+/* Escolha da patente no painel do membro */
+.pb-patent-pick .pb-goal__lead { margin-bottom: 12px; }
+.pb-patent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 9px; }
+.pb-patent-opt { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 11px 8px 9px; border-radius: 13px; border: 1px solid var(--c-border); background: rgba(12, 12, 12, .55); color: var(--c-white); cursor: pointer; transition: border-color .15s ease, transform .15s ease, background .15s ease; text-align: center; }
+.pb-patent-opt:hover { border-color: rgba(213, 165, 38, .55); transform: translateY(-1px); background: rgba(22, 22, 22, .85); }
+.pb-patent-opt.is-on { border-color: #f0cb4a; background: rgba(213, 165, 38, .12); box-shadow: 0 0 0 1px rgba(240, 203, 74, .35), 0 6px 18px rgba(0, 0, 0, .35); }
+.pb-patent-opt__imgwrap { width: 64px; height: 64px; display: inline-flex; border-radius: 14px; overflow: hidden; }
+.pb-patent-opt__imgwrap img { width: 64px; height: 64px; object-fit: cover; display: block; }
+.pb-patent-opt__name { font-family: var(--f-alt); font-size: 11.5px; font-weight: 700; line-height: 1.25; color: #E8E8E8; }
+.pb-patent-opt.is-on .pb-patent-opt__name { color: var(--c-gold-light); }
+.pb-patent-opt__check { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%; background: var(--g-gold); color: var(--c-ink); display: inline-flex; align-items: center; justify-content: center; }
+.pb-patent-opt__check .ico { width: 13px; height: 13px; }
+
+/* Card "Meta de Patente PB" na barra lateral (junto de Meta do Clã) */
+.pb-side-goal { position: relative; overflow: hidden; }
+.pb-side-goal::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(240px 120px at 100% 0%, rgba(213, 165, 38, .14), transparent 70%), radial-gradient(220px 120px at 0% 100%, rgba(255, 60, 40, .08), transparent 70%); }
+.pb-side-goal > * { position: relative; }
+.pb-side-goal__head { flex-wrap: wrap; gap: 8px; }
+.pb-side-goal__who { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
+.pb-side-goal__rankimg { width: 46px; height: 46px; border-radius: 11px; object-fit: cover; flex: none; box-shadow: 0 4px 12px rgba(0, 0, 0, .45); }
+.pb-side-goal__rankimg--sm { width: 26px; height: 26px; border-radius: 7px; box-shadow: none; }
+.pb-side-goal__stars { font-size: 20px; line-height: 1; color: #f4d061; text-shadow: 0 0 10px rgba(244, 208, 97, .45); }
+.pb-side-goal__whotext { min-width: 0; display: flex; flex-direction: column; gap: 1px; flex: 1; }
+.pb-side-goal__nick { font-family: var(--f-display); font-size: 14.5px; color: #f4d061; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-side-goal__rank { font-family: var(--f-alt); font-size: 11.5px; font-weight: 700; color: var(--c-white); }
+.pb-side-goal__target { text-align: right; display: flex; flex-direction: column; gap: 3px; flex: none; }
+.pb-side-goal__target-label { font-family: var(--f-alt); font-size: 9px; letter-spacing: .09em; text-transform: uppercase; color: var(--c-gray); }
+.pb-side-goal__target-row { display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.pb-side-goal__target-row strong { font-family: var(--f-alt); font-size: 12px; color: var(--c-gold-light); }
+.pb-side-goal__bar { height: 10px; border-radius: 4px; background: #231313; border: 1px solid rgba(255, 255, 255, .10); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .65); overflow: hidden; }
+.pb-side-goal__bar > span { display: block; height: 100%; min-width: 2px; border-radius: 3px; background: linear-gradient(180deg, #ff5a45 0%, #e62718 45%, #a50d08 100%); box-shadow: 0 0 10px rgba(255, 64, 44, .5), inset 0 1px 0 rgba(255, 255, 255, .3); transition: width .45s ease; }
+.pb-side-goal__nums { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 7px; flex-wrap: wrap; }
+.pb-side-goal__nums > span { font-family: var(--f-alt); font-size: 10px; letter-spacing: .09em; color: var(--c-gray); }
+.pb-side-goal__nums strong { font-size: 12.5px; color: var(--c-white); font-variant-numeric: tabular-nums; }
+.pb-side-goal__nums small { font-size: 11px; color: var(--c-gray); font-weight: 500; }
+.pb-side-goal__nums em { font-style: normal; font-weight: 700; color: #ffd84a; }
+.pb-side-goal__stats { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 10px; }
+.pb-side-goal__stats > div { border: 1px solid var(--c-border); background: rgba(12, 12, 12, .55); border-radius: 9px; padding: 7px 9px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pb-side-goal__stats > div:first-child { border-color: var(--c-gold-border); background: rgba(213, 165, 38, .07); }
+.pb-side-goal__stats span { font-family: var(--f-alt); font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--c-gray); }
+.pb-side-goal__stats strong { font-size: 12.5px; color: var(--c-white); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-side-goal__stats > div:first-child strong { color: var(--c-gold-light); }
+.pb-side-goal__text { margin: 9px 0 0; font-size: 12px; line-height: 1.5; color: #C9C9C9; }
+.pb-side-goal__text strong { color: var(--c-white); }
+.pb-side-goal__hint { margin: 4px 0 10px; font-size: 11px; line-height: 1.45; color: var(--c-gray); }
+.pb-side-goal__actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.pb-side-goal__actions .btn { flex: 1 1 auto; }
+@media (max-width: 520px) {
+  .pb-patent-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pb-log-summary { grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+}

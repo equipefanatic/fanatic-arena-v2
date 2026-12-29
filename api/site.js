@@ -9,7 +9,7 @@ const aiApprove = require('../server/lib/ai-approve');
 /* Versão publicada do site (manter igual ao SITE_BUILD.version de assets/js/app.js).
    Vai em todas as respostas de sincronização para o auto-update dos clientes:
    quem estiver com uma versão mais antiga aberta recarrega sozinho. */
-const APP_BUILD = '6.1';
+const APP_BUILD = '6.2';
 
 /* Estado compartilhado do site: leitura pública e escrita só do Master. */
 function canManage(acc) {
@@ -1057,6 +1057,40 @@ function reconcileFgGuard(data, currentNow) {
   } catch (e) { /* não bloqueia o salvamento */ }
 }
 
+/* Patente PB escolhida pelo membro no painel dele: fica na linha do membro
+   (adminData.members[nick].pbRank) para aparecer no ranking de todos.
+   Guarda contra snapshot atrasado no PUT do Master (pbRankAt mais recente). */
+function reconcilePbRanks(data, currentNow) {
+  try {
+    const curM = (currentNow && currentNow.adminData && currentNow.adminData.members && typeof currentNow.adminData.members === 'object' && !Array.isArray(currentNow.adminData.members)) ? currentNow.adminData.members : null;
+    if (!curM) return;
+    data.adminData = (data.adminData && typeof data.adminData === 'object' && !Array.isArray(data.adminData)) ? data.adminData : {};
+    data.adminData.members = (data.adminData.members && typeof data.adminData.members === 'object' && !Array.isArray(data.adminData.members)) ? data.adminData.members : {};
+    const incM = data.adminData.members;
+    Object.keys(curM).forEach(function (k) {
+      const c = curM[k];
+      if (!c || typeof c !== 'object') return;
+      const cAt = Number(c.pbRankAt) || 0;
+      if (!cAt) return;
+      let ik = incM[k] ? k : null;
+      if (!ik) {
+        const nk = normNick(canonicalDisplayNick(k));
+        ik = Object.keys(incM).filter(function (x) {
+          const r = incM[x];
+          return normNick(canonicalDisplayNick(x)) === nk || (r && r.nick && normNick(canonicalDisplayNick(r.nick)) === nk);
+        })[0];
+      }
+      if (!ik) return;
+      const inc = (incM[ik] && typeof incM[ik] === 'object' && !Array.isArray(incM[ik])) ? incM[ik] : (incM[ik] = { nick: c.nick || k });
+      const iAt = Number(inc.pbRankAt) || 0;
+      if (cAt > iAt) {
+        if (c.pbRank) inc.pbRank = c.pbRank; else delete inc.pbRank;
+        inc.pbRankAt = cAt;
+      }
+    });
+  } catch (e) { /* não bloqueia o salvamento */ }
+}
+
 /* No PUT do Master: garante que partidas recém-aprovadas neste snapshot
    tenham seus prêmios aplicados no servidor (antídoto contra snapshot velho)
    e que créditos já feitos pelo servidor não sejam perdidos. */
@@ -1979,6 +2013,30 @@ module.exports = async function handler(req, res) {
         return send(res, 200, { ok: true, nick: displayNick, deletedLogin: deletedLogin, updatedAt: savedA ? savedA.updated_at : null });
       }
 
+      // Membro escolhe a patente PB que aparece junto do nome dele no ranking.
+      if (action === 'set-pb-rank') {
+        const rankRaw = String((postBody && postBody.rank) || '').trim().toLowerCase();
+        const allowedRanks = ['', 'coronel-4', 'coronel-5', 'general-de-brigada', 'general-de-divisao', 'general-de-exercito', 'marechal', 'heroi-de-guerra', 'lendario'];
+        if (allowedRanks.indexOf(rankRaw) === -1) return fail(res, 400, 'Patente PB inválida');
+        const rowR = (await sql`select data from site_state where id = 1 limit 1`)[0];
+        const siteR = rowR && rowR.data && typeof rowR.data === 'object' ? JSON.parse(JSON.stringify(rowR.data)) : {};
+        siteR.adminData = (siteR.adminData && typeof siteR.adminData === 'object' && !Array.isArray(siteR.adminData)) ? siteR.adminData : {};
+        siteR.adminData.members = (siteR.adminData.members && typeof siteR.adminData.members === 'object' && !Array.isArray(siteR.adminData.members)) ? siteR.adminData.members : {};
+        const membersR = siteR.adminData.members;
+        const meNorm = normNick(canonicalDisplayNick(acc.nick));
+        let rowKeyR = Object.keys(membersR).filter(function (k) { return normNick(canonicalDisplayNick(k)) === meNorm; })[0];
+        if (!rowKeyR) rowKeyR = canonicalDisplayNick(acc.nick);
+        const prevR = (membersR[rowKeyR] && typeof membersR[rowKeyR] === 'object' && !Array.isArray(membersR[rowKeyR])) ? membersR[rowKeyR] : { nick: canonicalDisplayNick(acc.nick) };
+        if (rankRaw) prevR.pbRank = rankRaw; else delete prevR.pbRank;
+        prevR.pbRankAt = Date.now();
+        membersR[rowKeyR] = prevR;
+        const savedR = (await sql`
+          insert into site_state (id, data, updated_at) values (1, ${JSON.stringify(siteR)}::jsonb, now())
+          on conflict (id) do update set data = excluded.data, updated_at = now()
+          returning updated_at`)[0];
+        return send(res, 200, { ok: true, rank: rankRaw, updatedAt: savedR ? savedR.updated_at : null });
+      }
+
       // Ações administrativas: somente Master.
       if (!canManage(acc)) return fail(res, 403, 'Somente o Master pode alterar nick/ID');
       if (action !== 'rename-player') return fail(res, 400, 'Ação inválida');
@@ -2174,6 +2232,7 @@ module.exports = async function handler(req, res) {
       // blindados contra snapshots atrasados.
       reconcileStatsGuard(data, currentNow);
       reconcileFgGuard(data, currentNow);
+      reconcilePbRanks(data, currentNow);
     }
 
     // Prints excluídos pelo Master nunca voltam por snapshots antigos/outros aparelhos.
