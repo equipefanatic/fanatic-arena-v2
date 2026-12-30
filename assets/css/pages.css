@@ -2863,6 +2863,7 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
    PATENTE PB ANTES DO NICK (somente ícone, sem nome)
    ========================================================================== */
 .pbp-ico { display: inline-block; flex: none; object-fit: cover; border-radius: 4px; vertical-align: middle; }
+.ban-tag { display: inline-block; flex: none; object-fit: cover; border-radius: 4px; vertical-align: middle; box-shadow: 0 2px 6px rgba(0, 0, 0, .45); }
 .cell-user__meta { column-gap: 5px; }
 .cell-user__pb { margin-left: 0; margin-right: 0; }
 .cell-user__pb .pbp-ico { display: block; }

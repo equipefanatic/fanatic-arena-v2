@@ -517,8 +517,8 @@
     function tile(kind, iconName, label, value, sub, attrs, tone, cta) {
       var tl = tone || 'neon';
       var badgeIcon = kind === 'map' ? iconName : (tl === 'gold' ? 'crown' : (iconName === 'swords' ? 'swords' : 'flame'));
-      var pbKey = kind === 'person' ? memberPbRank(value) : '';
-      var valueInner = (pbKey ? U.pbPatentIcon(pbKey, { size: 18 }) : '') + '<span class="hl-tile__valtext">' + esc(value) + '</span>';
+      var mem = kind === 'person' ? memberByNick(value) : null;
+      var valueInner = (mem ? U.memberPrefixIcons(mem, { size: 18 }) : '') + '<span class="hl-tile__valtext">' + esc(value) + '</span>';
       var inner = '<span class="hl-tile__aura" aria-hidden="true"></span>' +
         '<span class="hl-tile__kicker">' + icon(iconName) + '<span>' + esc(label) + '</span></span>' +
         (kind === 'map' ? mediaMap(value, badgeIcon) : mediaPerson(value, badgeIcon)) +
@@ -2477,7 +2477,7 @@
       '<section class="card profile-card anim-in" style="--i:1">' +
         U.avatar(u.initials, 'gold', { size: 82, cls: 'avatar--ring', photo: u.photo || null }) +
         '<div class="profile-card__info">' +
-          '<div class="profile-card__name">' + (selPbProfile ? U.pbPatentIcon(selPbProfile.key, { size: 24 }) : '') + '<span class="profile-card__nick">' + esc(u.nick) + '</span>' + U.badge(u.plan, 'gold', 'crown') + U.badge('Verificado', 'online', 'badge-check') + '</div>' +
+          '<div class="profile-card__name">' + (U.isBannedMember(u) ? U.banTag({ size: 24 }) : '') + (selPbProfile ? U.pbPatentIcon(selPbProfile.key, { size: 24 }) : '') + '<span class="profile-card__nick">' + esc(u.nick) + '</span>' + U.badge(u.plan, 'gold', 'crown') + U.badge('Verificado', 'online', 'badge-check') + '</div>' +
           '<div class="profile-card__tag">' + esc(u.tag) + ' • ' + esc(u.team) + ' • Membro desde ' + esc(u.since) + (u.patente ? ' • Patente ' + esc(U.patenteFull(u.patente)) : '') + '</div>' +
           '<div class="profile-card__level">' + U.progressBlock('Aproveitamento em partidas', winRate, winRateTxt + ' • ' + U.fmt(u.wins) + 'V / ' + U.fmt(u.losses) + 'D') + '</div>' +
         '</div>' +
@@ -2916,7 +2916,7 @@
         '<tbody>' + list.map(function (u) {
           var roleTone = u.role === 'Master' ? 'gold' : (u.role === 'Auxiliar' ? 'online' : (u.role === 'Banido' ? 'banned' : 'muted'));
           return '<tr>' +
-            '<td><div class="cell-user">' + U.avatar(u.initials, u.tone, { size: 30, photo: u.photo || null }) + '<div class="cell-user__meta"><span class="cell-user__name">' + esc(u.nick) + '</span></div></div></td>' +
+            '<td><div class="cell-user">' + U.avatar(u.initials, u.tone, { size: 30, photo: u.photo || null }) + '<div class="cell-user__meta">' + U.memberPrefixIcons(u, { size: 18 }) + '<span class="cell-user__name">' + esc(u.nick) + '</span></div></div></td>' +
             '<td class="hide-sm muted txt-sm nowrap">' + esc(U.dateTime(u.createdAt)) + '</td>' +
             '<td>' + U.badge(u.role, roleTone) + '</td>' +
             '<td class="hide-xs nowrap">' + patenteCell(u) + '</td>' +
@@ -3058,7 +3058,7 @@
       var balanceRows = balList.slice(balPage * BAL_PER, balPage * BAL_PER + BAL_PER).map(function (m) {
         var roleTone = m.role === 'Master' ? 'gold' : (m.role === 'Auxiliar' ? 'online' : (m.role === 'Banido' ? 'banned' : 'muted'));
         return '<tr>' +
-          '<td><div class="cell-user">' + U.avatar(m.initials, m.tone, { size: 30, photo: m.photo || null }) + '<div class="cell-user__meta"><span class="cell-user__name">' + esc(m.nick) + '</span></div></div></td>' +
+          '<td><div class="cell-user">' + U.avatar(m.initials, m.tone, { size: 30, photo: m.photo || null }) + '<div class="cell-user__meta">' + U.memberPrefixIcons(m, { size: 18 }) + '<span class="cell-user__name">' + esc(m.nick) + '</span></div></div></td>' +
           '<td>' + U.badge(m.role, roleTone) + '</td>' +
           '<td class="t-right"><span class="fg-value">' + U.fmt(m.fg) + '<span class="fg-mark" aria-hidden="true">FG</span></span></td>' +
           '<td class="t-right"><strong class="gold-value">' + U.fmt(m.bonusSpins) + '</strong></td>' +
