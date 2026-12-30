@@ -1532,43 +1532,42 @@
       'Central de <em>Premiações</em>',
       'Desbloqueie conquistas jogando, resgate recompensas em FG e acompanhe os prêmios exclusivos da temporada.',
       (logged && claimable ? '<button class="btn btn--gold" type="button" data-action="claim-all">' + icon('gift') + 'Resgatar ' + claimable + ' prêmio' + (claimable > 1 ? 's' : '') + '</button>' : '') +
-      (logged ? U.badge(unlocked + '/' + activeAchievements.length + ' desbloqueadas', 'gold', 'medal') : U.badge('Acesso do membro', 'muted', 'lock'))
+      (logged ? (activeAchievements.length ? U.badge(unlocked + '/' + activeAchievements.length + ' desbloqueadas', 'gold', 'medal') : U.badge('Novas em breve', 'gold', 'gift')) : U.badge('Acesso do membro', 'muted', 'lock'))
     );
 
     var premium =
       '<article class="card card--gold anim-in" style="--i:1">' +
         cardHead('Prêmios da Temporada', 'crown', { right: U.badge('Temporada ' + D.season.number, 'gold', 'flame') }) +
-        (activePremium.length || true
-          ? PREMIUM_PLACES.map(function (place) {
-              var items = activePremium.filter(function (p) { return premiumPlace(p).id === place.id; });
-              return '<div class="premium-group premium-group--' + place.id + '">' +
-                '<div class="premium-group__head">' +
-                  '<span class="premium-group__rank">' + icon(place.id === 'top1' ? 'crown' : (place.id === 'top2' ? 'medal' : (place.id === 'top3' ? 'star' : 'users'))) + place.label + '</span>' +
-                  U.badge(items.length + (items.length === 1 ? ' prêmio' : ' prêmios'), items.length ? 'gold' : 'muted') +
-                '</div>' +
-                (items.length
-                  ? '<div class="grid grid--auto">' + items.map(function (p) {
-                      return '<div class="premium-prize">' +
-                        '<span class="premium-prize__icon">' + icon(p.icon) + '</span>' +
-                        '<div class="premium-prize__body">' +
-                          '<div class="premium-prize__title">' + esc(p.title) + '</div>' +
-                          '<div class="premium-prize__text">' + esc(p.text) + '</div>' +
-                        '</div>' +
-                        '<div class="premium-prize__tag">' + U.badge(p.tag || 'Prêmio', p.badgeStyle || 'gold', 'medal', p) + '</div>' +
-                      '</div>';
-                    }).join('') + '</div>'
-                  : '<div class="premium-empty">' + icon('plus') + 'Nenhum prêmio cadastrado para esta colocação. Adicione no Painel ADM • Premiações.</div>') +
-              '</div>';
-            }).join('')
-          : '<div class="empty">' + icon('crown') + '<strong>Nenhum prêmio em destaque ativo</strong><span>Ative ou adicione prêmios no Painel ADM • Premiações.</span></div>') +
+        '<div class="premium-board">' + PREMIUM_PLACES.map(function (place) {
+          var items = activePremium.filter(function (p) { return premiumPlace(p).id === place.id; });
+          var placeIcon = place.id === 'top1' ? 'crown' : (place.id === 'top2' ? 'medal' : (place.id === 'top3' ? 'star' : 'users'));
+          return '<section class="premium-tier premium-tier--' + place.id + '">' +
+            '<div class="premium-tier__head">' +
+              '<span class="premium-tier__rank">' + icon(placeIcon) + '<span>' + esc(place.label) + '</span></span>' +
+              U.badge(items.length + (items.length === 1 ? ' prêmio' : ' prêmios'), items.length ? 'gold' : 'muted') +
+            '</div>' +
+            (items.length
+              ? '<div class="premium-tier__list">' + items.map(function (p) {
+                  return '<div class="premium-tier__prize">' +
+                    '<span class="premium-tier__ico">' + icon(p.icon) + '</span>' +
+                    '<div class="premium-tier__body">' +
+                      '<div class="premium-tier__title">' + esc(p.title) + '</div>' +
+                      '<div class="premium-tier__text">' + esc(p.text) + '</div>' +
+                    '</div>' +
+                    '<span class="premium-tier__tag">' + U.badge(p.tag || 'Prêmio', p.badgeStyle || 'gold', null, p) + '</span>' +
+                  '</div>';
+                }).join('') + '</div>'
+              : '<div class="premium-tier__empty">' + icon('plus') + '<span>Nenhum prêmio cadastrado para esta colocação.</span></div>') +
+          '</section>';
+        }).join('') + '</div>' +
       '</article>';
 
     var achievements = logged
       ? '<article class="card anim-in" style="--i:2">' +
-          cardHead('Suas conquistas', 'medal', { right: '<span class="txt-sm muted">' + unlocked + ' de ' + activeAchievements.length + ' concluídas</span>' }) +
+          cardHead('Suas conquistas', 'medal', { right: activeAchievements.length ? '<span class="txt-sm muted">' + unlocked + ' de ' + activeAchievements.length + ' concluídas</span>' : U.badge('Em breve', 'gold', 'gift') }) +
           (items.length
             ? '<div class="ach-grid">' + items.map(function (x) { return achievementCard(x.a, x.info); }).join('') + '</div>'
-            : '<div class="empty">' + icon('medal') + '<strong>Nenhuma conquista ativa</strong><span>Ative ou adicione conquistas no Painel ADM • Conquistas.</span></div>') +
+            : '<div class="empty">' + icon('medal') + '<strong>Nenhuma conquista ativa</strong><span>Em breve novas conquistas disponíveis para os membros.</span></div>') +
         '</article>'
       : '<article class="card anim-in" style="--i:2">' +
           cardHead('Suas conquistas', 'medal') +

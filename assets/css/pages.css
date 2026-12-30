@@ -2987,3 +2987,37 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
   .fold-card__summary { padding: 12px 14px; }
   .fold-card__body { padding: 12px 14px 14px; }
 }
+
+/* ==========================================================================
+   PRÊMIOS DA TEMPORADA (aba Premiações) — grade compacta e bonita
+   ========================================================================== */
+.premium-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.premium-tier { --rank: var(--c-gold-light); --rank-soft: rgba(240, 201, 75, .13); position: relative; overflow: hidden; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 11px 12px 12px 14px; border-radius: 13px; border: 1px solid rgba(255, 255, 255, .08); background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(0, 0, 0, .14)); }
+.premium-tier::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: linear-gradient(180deg, var(--rank), rgba(0, 0, 0, 0)); opacity: .9; }
+.premium-tier--top1 { grid-column: 1 / -1; --rank: #F0C94B; --rank-soft: rgba(240, 201, 75, .16); border-color: rgba(213, 165, 38, .36); background: linear-gradient(115deg, rgba(213, 165, 38, .16), rgba(255, 255, 255, .025) 55%, rgba(0, 0, 0, .12)); }
+.premium-tier--top2 { --rank: #D8DCE3; --rank-soft: rgba(216, 220, 227, .12); }
+.premium-tier--top3 { --rank: #E0A574; --rank-soft: rgba(224, 165, 116, .12); }
+.premium-tier--top4-10 { --rank: var(--c-neon-hover); --rank-soft: rgba(32, 230, 0, .09); }
+.premium-tier__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.premium-tier__rank { display: inline-flex; align-items: center; gap: 6px; font-family: var(--f-alt); font-size: 11.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--rank); }
+.premium-tier__rank .ico { width: 15px; height: 15px; color: var(--rank); flex: none; }
+.premium-tier__list { display: flex; flex-direction: column; gap: 6px; }
+.premium-tier__prize { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 9px; min-width: 0; padding: 8px 9px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .07); background: rgba(8, 8, 8, .46); }
+.premium-tier__ico { width: 30px; height: 30px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .1); background: var(--rank-soft); color: var(--rank); }
+.premium-tier__ico .ico { width: 15px; height: 15px; }
+.premium-tier--top1 .premium-tier__ico { width: 36px; height: 36px; border-radius: 10px; }
+.premium-tier--top1 .premium-tier__ico .ico { width: 18px; height: 18px; }
+.premium-tier__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.premium-tier__title { font-size: 12.5px; font-weight: 700; color: var(--c-white); line-height: 1.25; }
+.premium-tier--top1 .premium-tier__title { font-size: 13.5px; }
+.premium-tier__text { font-size: 11px; color: #B9B9B9; line-height: 1.35; }
+.premium-tier__tag { flex: none; }
+.premium-tier__tag .badge { height: 20px; font-size: 9.5px; padding: 0 7px; }
+.premium-tier__empty { display: flex; align-items: center; gap: 6px; padding: 8px 9px; border: 1px dashed rgba(255, 255, 255, .12); border-radius: 9px; font-size: 11px; color: var(--c-gray); background: rgba(10, 10, 10, .35); }
+.premium-tier__empty .ico { width: 13px; height: 13px; color: #5C6B5C; flex: none; }
+@media (max-width: 640px) {
+  .premium-board { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .premium-tier--top1 { grid-column: auto; }
+  .premium-tier { padding: 10px 10px 10px 12px; }
+  .premium-tier__tag { margin-left: 38px; }
+}
