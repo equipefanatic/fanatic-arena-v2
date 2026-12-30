@@ -1673,35 +1673,47 @@
 
   function teamCardHtml() {
     var now = Date.now();
-    var list = (D.members || []).filter(function (m) {
+    var staffList = (D.members || []).filter(function (m) {
       return m && (m.role === 'Master' || m.role === 'Auxiliar') && m.status !== 'Bloqueada' && !m._deleted;
     }).sort(function (a, b) {
       var ra = a.role === 'Master' ? 0 : 1, rb = b.role === 'Master' ? 0 : 1;
       return (ra - rb) || String(a.nick).localeCompare(String(b.nick), 'pt-BR');
     });
+    var memberList = (D.members || []).filter(function (m) {
+      return m && m.role === 'Membro' && m.status !== 'Bloqueada' && m.status !== 'Suspensa' && !m._deleted;
+    }).sort(function (a, b) { return String(a.nick).localeCompare(String(b.nick), 'pt-BR'); });
     var presence = S.teamPresence || {};
     function isOnline(nick) {
       if (isLoggedIn() && nick === SELF_NICK) return true;
       var last = Number(presence[nick]) || 0;
-      return last > 0 && (now - last) < 60000;
+      return last > 0 && (now - last) < 50000;
     }
-    var onlineCount = list.filter(function (m) { return isOnline(m.nick); }).length;
+    var onlineMembers = memberList.filter(function (m) { return isOnline(m.nick); });
+    var onlineCount = staffList.filter(function (m) { return isOnline(m.nick); }).length + onlineMembers.length;
+    function teamRowHtml(m, isMember) {
+      var on = isOnline(m.nick);
+      var roleCls = isMember ? 'member' : (m.role === 'Master' ? 'master' : 'aux');
+      var roleTxt = isMember ? 'Membro FANATIC' : m.role;
+      return '<button class="team-member' + (isMember ? ' team-member--member' : '') + '" type="button" data-action="open-member" data-nick="' + esc(m.nick) + '" title="Ver perfil de ' + esc(m.nick) + '">' +
+        U.avatar(m.initials || String(m.nick).slice(0, 2).toUpperCase(), m.tone || (m.role === 'Master' ? 'gold' : 'green'), { size: 30, photo: m.photo || null }) +
+        '<span class="team-member__body">' +
+          '<span class="team-member__name">' + U.memberPrefixIcons(m, { size: 16 }) + '<span class="team-member__nick">' + esc(m.nick) + '</span></span>' +
+          '<span class="team-member__role team-member__role--' + roleCls + '">' + esc(roleTxt) + '</span>' +
+        '</span>' +
+        '<span class="team-member__status ' + (on ? 'is-online' : 'is-offline') + '"><span class="dot' + (on ? ' dot--online' : '') + '"></span>' + (on ? 'Online' : 'Offline') + '</span>' +
+      '</button>';
+    }
+    var rowsHtml = staffList.map(function (m) { return teamRowHtml(m, false); }).join('');
+    if (onlineMembers.length) {
+      rowsHtml += '<div class="team-topic"><span>Membro FANATIC</span></div>' +
+        onlineMembers.map(function (m) { return teamRowHtml(m, true); }).join('');
+    }
     return '<section class="card side-card team-card" aria-label="Equipe FANATIC">' +
       '<div class="card__head" style="margin-bottom:8px">' +
         '<h2 class="card__title" style="font-size:13px">' + icon('shield-check') + '<span>Equipe FANATIC</span></h2>' +
         U.badge(onlineCount + ' online', onlineCount ? 'online' : 'muted') +
       '</div>' +
-      '<div class="team-list">' + (list.length ? list.map(function (m) {
-        var on = isOnline(m.nick);
-        return '<button class="team-member" type="button" data-action="open-member" data-nick="' + esc(m.nick) + '" title="Ver perfil de ' + esc(m.nick) + '">' +
-          U.avatar(m.initials || String(m.nick).slice(0, 2).toUpperCase(), m.tone || (m.role === 'Master' ? 'gold' : 'green'), { size: 30, photo: m.photo || null }) +
-          '<span class="team-member__body">' +
-            '<span class="team-member__name">' + U.memberPrefixIcons(m, { size: 16 }) + '<span class="team-member__nick">' + esc(m.nick) + '</span></span>' +
-            '<span class="team-member__role team-member__role--' + (m.role === 'Master' ? 'master' : 'aux') + '">' + esc(m.role) + '</span>' +
-          '</span>' +
-          '<span class="team-member__status ' + (on ? 'is-online' : 'is-offline') + '"><span class="dot' + (on ? ' dot--online' : '') + '"></span>' + (on ? 'Online' : 'Offline') + '</span>' +
-        '</button>';
-      }).join('') : '<div class="txt-xs muted">Nenhum Master/Auxiliar cadastrado.</div>') + '</div>' +
+      '<div class="team-list">' + (rowsHtml || '<div class="txt-xs muted">Nenhum Master/Auxiliar cadastrado.</div>') + '</div>' +
     '</section>';
   }
 
@@ -1742,9 +1754,9 @@
   function teamPresenceSignature(presence) {
     var now = Date.now(), out = {};
     (D.members || []).forEach(function (m) {
-      if (!m || (m.role !== 'Master' && m.role !== 'Auxiliar') || m.status === 'Bloqueada' || m._deleted) return;
+      if (!m || m._deleted || m.status === 'Bloqueada' || m.status === 'Suspensa' || m.role === 'Banido') return;
       var last = Number((presence || {})[m.nick]) || 0;
-      out[m.nick] = (isLoggedIn() && m.nick === SELF_NICK) || (last > 0 && (now - last) < 60000) ? 1 : 0;
+      out[m.nick] = (isLoggedIn() && m.nick === SELF_NICK) || (last > 0 && (now - last) < 50000) ? 1 : 0;
     });
     return JSON.stringify(out);
   }
@@ -6406,9 +6418,11 @@
       }
       return;
     }
+    var hbNick = SELF_NICK;
     window.FANATIC_API.heartbeat().then(function () {
+      if (!isLoggedIn() || SELF_NICK !== hbNick) return;
       S.teamPresence = S.teamPresence || {};
-      S.teamPresence[SELF_NICK] = Date.now();
+      S.teamPresence[hbNick] = Date.now();
       // Força renovação da presença visual imediatamente
       try { renderLeft(); } catch (e) { }
     }).catch(function (err) {
@@ -7266,7 +7280,9 @@
   }
 
   function logoutSession() {
-    if (apiEnabled()) window.FANATIC_API.logout().catch(function () { });
+    var oldSelf = SELF_NICK;
+    if (S.teamPresence && oldSelf) { try { delete S.teamPresence[oldSelf]; } catch (ePres) {} }
+    if (apiEnabled()) window.FANATIC_API.logout().then(function () { try { refreshTeamPresence(); } catch (ePres2) {} }).catch(function () { });
     snapshotAccount();
     S.session = null;
     save();
@@ -11038,7 +11054,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '8.7', date: '30/12/2026 01:25' };
+  var SITE_BUILD = { version: '8.8', date: '30/12/2026 01:30' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
