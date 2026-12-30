@@ -826,6 +826,11 @@
       p.currency = 'fg';
       p.consumable = p.consumable !== false;
       p.active = p.active !== false;
+      p.promoActive = p.promoActive === true;
+      p.promoMode = p.promoMode === 'units' ? 'units' : 'time';
+      p.promoEndsAt = Math.max(0, toInt(p.promoEndsAt, 0, 0));
+      p.promoUnits = Math.max(0, toInt(p.promoUnits, 0, 0));
+      p.promoCampaign = String(p.promoCampaign || '');
       if (p.petId && !(D.pets && Object.prototype.hasOwnProperty.call(D.pets, p.petId))) p.petId = '';
       if (p.badgeStyle === 'default') p.badgeStyle = '';
       return p;
@@ -1197,6 +1202,7 @@
       roomFilter: 'all',
       storeCategory: 'all',
       storeSales: 1560,
+      promoSold: {},
       siteLogs: [],
       storeOrders: [],
       storeOrdersDeleted: [],
@@ -2026,11 +2032,34 @@
     var pointsPrice = Number((D.products.filter(function (x) { return x.effect === 'points-double' && x.active !== false; })[0] || {}).price) || 0;
 
     // Notificações ficam só no sino do cabeçalho (painel completo) — sem card na lateral.
-    // Eventos da Arena = todos os sorteios ativos (com prazo em aberto).
+    // Eventos ativos = sorteios com prazo em aberto + itens da Loja em promoção.
     var activeDraws = D.draws.filter(function (d) {
       var dl = S.deadlines['draw-' + d.id];
       return dl && dl > Date.now();
     });
+    var activePromoProducts = (D.products || []).filter(function (p) {
+      return p && p.active !== false && (!p.petId || D.petsEnabled !== false);
+    }).map(function (p) {
+      return { p: p, pr: U.productPromo(p, S) };
+    }).filter(function (x) { return x.pr.running; });
+    var promoEvents = activePromoProducts.map(function (x) {
+      var p = x.p, pr = x.pr;
+      var priceTxt = pr.showOld
+        ? 'de ' + fmt(pr.oldPrice) + ' por ' + fmt(pr.price) + ' FG'
+        : fmt(pr.price) + ' FG';
+      var whenTxt = pr.mode === 'time'
+        ? 'Termina em ' + U.promoLeftText(pr.msLeft)
+        : 'Restam ' + pr.left + ' de ' + pr.limit + ' un.';
+      return '<a class="event-card event-card--promo" href="#/loja">' +
+        '<span class="event-card__promo-art" aria-hidden="true">' + icon(p.icon) + '</span>' +
+        '<span class="event-card__promo-off">' + (pr.discount ? '-' + pr.discount + '%' : 'PROMO') + '</span>' +
+        '<div class="event-card__body">' +
+          '<div class="event-card__meta">' + U.badge('Promoção', 'gold', 'flame') + (pr.mode === 'time' ? '' : U.badge(pr.left + ' restantes', 'muted', 'percent')) + '</div>' +
+          '<div class="event-card__title">' + esc(p.name) + '</div>' +
+          '<div class="event-card__text">' + esc(priceTxt) + ' • ' + (pr.mode === 'time' ? '<span data-promo-until="' + pr.endsAt + '">' + esc(whenTxt) + '</span>' : esc(whenTxt)) + '</div>' +
+        '</div>' +
+      '</a>';
+    }).join('');
     var events = activeDraws.map(function (d) {
       var tickets = toInt(S.tickets[d.id], 0, 0);
       var ticketTxt = d.ticketFg === 0 ? 'Bilhete grátis' : 'Bilhete ' + fmt(d.ticketFg) + ' FG';
@@ -2044,15 +2073,16 @@
       '</a>';
     }).join('');
 
+    var totalEvents = activePromoProducts.length + activeDraws.length;
     var ev =
-      '<section class="card" aria-label="Eventos da arena">' +
+      '<section class="card" aria-label="Eventos ativos">' +
         '<div class="card__head">' +
-          '<h2 class="card__title">' + icon('flame') + '<span>Eventos da Arena</span></h2>' +
-          U.badge(activeDraws.length + (activeDraws.length === 1 ? ' ativo' : ' ativos'), 'gold') +
+          '<h2 class="card__title">' + icon('flame') + '<span>Eventos ativos</span></h2>' +
+          U.badge(totalEvents + (totalEvents === 1 ? ' ativo' : ' ativos'), 'gold') +
         '</div>' +
-        (activeDraws.length
-          ? '<div class="stack--sm" style="display:flex;flex-direction:column;gap:10px">' + events + '</div>'
-          : '<div class="empty">' + icon('ticket') + '<strong>Nenhum sorteio ativo</strong><span>Os sorteios com prazo em aberto aparecem aqui.</span></div>') +
+        (totalEvents
+          ? '<div class="stack--sm" style="display:flex;flex-direction:column;gap:10px">' + promoEvents + events + '</div>'
+          : '<div class="empty">' + icon('ticket') + '<strong>Nenhum evento ativo agora</strong><span>Sorteios abertos e promoções da Loja aparecem aqui.</span></div>') +
       '</section>';
 
     var doubleCard = active
@@ -5303,12 +5333,14 @@
       toast('FG em Dobro já está ativo', 'Aproveite o multiplicador 2x de FG enquanto o tempo não expira.', 'muted');
       return;
     }
+    var promo = U.productPromo(p, S);
+    var payPrice = promo.price;
     var balance = round2(S.fg);
-    if (balance < p.price) {
-      toast('Saldo insuficiente em FG', 'Você precisa de ' + fmt(round2(p.price - balance)) + ' FG a mais para comprar "' + p.name + '".', 'gold');
+    if (balance < payPrice) {
+      toast('Saldo insuficiente em FG', 'Você precisa de ' + fmt(round2(payPrice - balance)) + ' FG a mais para comprar "' + p.name + '".', 'gold');
       return;
     }
-    var after = round2(balance - p.price);
+    var after = round2(balance - payPrice);
     var afterHtml = U.fgValue(after);
     var curHtml = U.fgValue(balance);
     var manual = p.category === 'reetfps' || p.category === 'pbcash';
@@ -5353,7 +5385,8 @@
               '<div><div class="fw-700" style="font-size:14px">' + esc(p.name) + '</div><div class="txt-sm muted">' + esc(p.catLabel) + '</div></div>' +
             '</div>' +
             '<div class="kv-list">' +
-              '<div class="kv-row"><span>Preço</span><span class="gold">' + fmt(p.price) + ' FG</span></div>' +
+              '<div class="kv-row"><span>Preço' + (promo.running ? ' promocional' : '') + '</span><span class="gold">' + fmt(payPrice) + ' FG' + (promo.running && promo.showOld ? ' <s class="promo-old">' + fmt(promo.oldPrice) + ' FG</s>' : '') + '</span></div>' +
+              (promo.running ? '<div class="kv-row kv-row--promo"><span>' + icon('flame') + ' Promoção</span><span>' + (promo.mode === 'time' ? 'Termina em ' + U.promoLeftText(promo.msLeft) : 'Restam ' + promo.left + ' de ' + promo.limit + ' unidades') + '</span></div>' : '') +
               '<div class="kv-row"><span>Saldo atual</span><span>' + curHtml + '</span></div>' +
               '<div class="kv-row kv-row--total"><span>Saldo após a compra</span><span>' + afterHtml + '</span></div>' +
             '</div>' +
@@ -5379,14 +5412,15 @@
           '<div><div class="fw-700" style="font-size:14px">' + esc(p.name) + '</div><div class="txt-sm muted">' + esc(p.catLabel) + '</div></div>' +
         '</div>' +
         '<div class="kv-list">' +
-          '<div class="kv-row"><span>Preço</span><span class="gold">' + fmt(p.price) + ' FG</span></div>' +
+          '<div class="kv-row"><span>Preço' + (promo.running ? ' promocional' : '') + '</span><span class="gold">' + fmt(payPrice) + ' FG' + (promo.running && promo.showOld ? ' <s class="promo-old">' + fmt(promo.oldPrice) + ' FG</s>' : '') + '</span></div>' +
+          (promo.running ? '<div class="kv-row kv-row--promo"><span>' + icon('flame') + ' Promoção</span><span>' + (promo.mode === 'time' ? 'Termina em ' + U.promoLeftText(promo.msLeft) : 'Restam ' + promo.left + ' de ' + promo.limit + ' unidades') + '</span></div>' : '') +
           '<div class="kv-row"><span>Saldo atual</span><span>' + curHtml + '</span></div>' +
           '<div class="kv-row kv-row--total"><span>Saldo após a compra</span><span>' + afterHtml + '</span></div>' +
         '</div>' +
         '<p class="txt-sm muted" style="margin-top:10px">' + effectNote + '</p>',
       onConfirm: function () {
-        S.fg = round2(S.fg - p.price);
-        addLedger('loja', 'Compra: ' + p.name, -p.price, 'fg');
+        S.fg = round2(S.fg - payPrice);
+        addLedger('loja', 'Compra: ' + p.name, -payPrice, 'fg');
         var extraParts = [];
         var deliveredParts = [];
         if (p.effect === 'spin') {
@@ -5423,8 +5457,12 @@
         var extra = extraParts.length ? ' ' + extraParts.join(' ') : '';
         var delivered = deliveredParts.join(' + ');
         S.storeSales += 1;
+        if (promo.running) {
+          S.promoSold = (S.promoSold && typeof S.promoSold === 'object' && !Array.isArray(S.promoSold)) ? S.promoSold : {};
+          S.promoSold[promo.key] = Math.max(0, Math.round(Number(S.promoSold[promo.key]) || 0)) + 1;
+        }
         addLedger('loja', 'Entrega automática: ' + p.name + (delivered ? ' (' + delivered + ')' : ''), 0, 'fg');
-        adminLog(SELF_NICK + ' comprou ' + p.name + ' por ' + fmt(p.price) + ' FG (entrega imediata).', 'GOLD', 'gold');
+        adminLog(SELF_NICK + ' comprou ' + p.name + ' por ' + fmt(payPrice) + ' FG' + (promo.running ? ' (promoção)' : '') + ' (entrega imediata).', 'GOLD', 'gold');
         save();
         closeModal();
         if (p.petId) applyAdminData();
@@ -5446,15 +5484,17 @@
       toast('Informe a chave PIX', 'Digite a chave PIX que receberá o prêmio em PB Cash.', 'gold');
       return;
     }
+    var promo = U.productPromo(p, S);
+    var payPrice = promo.price;
     var balance = round2(S.fg);
-    if (balance < p.price) {
-      toast('Saldo insuficiente em FG', 'Você precisa de ' + fmt(round2(p.price - balance)) + ' FG a mais para comprar "' + p.name + '".', 'gold');
+    if (balance < payPrice) {
+      toast('Saldo insuficiente em FG', 'Você precisa de ' + fmt(round2(payPrice - balance)) + ' FG a mais para comprar "' + p.name + '".', 'gold');
       return;
     }
     var now = Date.now();
     var isCash = p.category === 'pbcash';
-    S.fg = round2(S.fg - p.price);
-    addLedger('loja', 'Compra: ' + p.name, -p.price, 'fg');
+    S.fg = round2(S.fg - payPrice);
+    addLedger('loja', 'Compra: ' + p.name, -payPrice, 'fg');
     var order = {
       id: 'so' + now.toString(36) + Math.floor(Math.random() * 900 + 100),
       at: now,
@@ -5463,7 +5503,7 @@
       name: p.name,
       category: p.category,
       catLabel: p.catLabel || (isCash ? 'PB Cash' : 'REETFPS'),
-      price: p.price,
+      price: payPrice,
       currency: 'fg',
       status: 'pending',
       pixKey: isCash ? pixKey : '',
@@ -5475,7 +5515,11 @@
     S.storeOrders.unshift(order);
     if (S.storeOrders.length > 150) S.storeOrders.length = 150;
     S.storeSales = (Number(S.storeSales) || 0) + 1;
-    adminLog(SELF_NICK + ' comprou ' + p.name + ' por ' + fmt(p.price) + ' FG (entrega manual: ' + (isCash ? 'PIX' : 'KEY REETFPS') + ').', 'GOLD', 'gold');
+    if (promo.running) {
+      S.promoSold = (S.promoSold && typeof S.promoSold === 'object' && !Array.isArray(S.promoSold)) ? S.promoSold : {};
+      S.promoSold[promo.key] = Math.max(0, Math.round(Number(S.promoSold[promo.key]) || 0)) + 1;
+    }
+    adminLog(SELF_NICK + ' comprou ' + p.name + ' por ' + fmt(payPrice) + ' FG' + (promo.running ? ' (promoção)' : '') + ' (entrega manual: ' + (isCash ? 'PIX' : 'KEY REETFPS') + ').', 'GOLD', 'gold');
     save();
     closeModal();
     applyAdminData();
@@ -6299,7 +6343,7 @@
 
   /* Campos COMPARTILHADOS do site (todos os visitantes veem o mesmo):
      configuração do ADM, ranking, loja, bingo, sorteios, XP do clã, etc. */
-  var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'auxGiven', 'drawResults', 'bingo', 'storeSales', 'storeOrders', 'storeOrdersDeleted', 'siteLogs', 'seasonPayout', 'newPlayers', 'learning', 'deadlines', 'matchPrints', 'reactions', 'mascots'];
+  var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'auxGiven', 'drawResults', 'bingo', 'storeSales', 'promoSold', 'storeOrders', 'storeOrdersDeleted', 'siteLogs', 'seasonPayout', 'newPlayers', 'learning', 'deadlines', 'matchPrints', 'reactions', 'mascots'];
 
   function accountKey(nick) {
     return D.nickKey ? D.nickKey(nick) : String(nick == null ? '' : nick).toLowerCase();
@@ -8962,12 +9006,36 @@ function openPrintImageModal(id) {
     toast('Nick alterado!', oldNick + ' agora é ' + newNick + '. O nick antigo ficou salvo como alias.', 'neon');
   }
 
+  function toDateTimeLocalValue(ms) {
+    var d = new Date(Number(ms) || 0);
+    if (!ms || isNaN(d.getTime())) return '';
+    function p(v) { return (v < 10 ? '0' : '') + v; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function syncProductPromoForm(form) {
+    if (!form) return;
+    var act = form.querySelector('[name="promoActive"]');
+    var modeEl = form.querySelector('[name="promoMode"]');
+    var wrap = form.querySelector('#apPromoFields');
+    var on = !!(act && act.value === 'true');
+    if (wrap) wrap.style.display = on ? '' : 'none';
+    var mode = (modeEl && modeEl.value === 'units') ? 'units' : 'time';
+    var fields = form.querySelectorAll('[data-promo-field]');
+    for (var i = 0; i < fields.length; i++) {
+      fields[i].style.display = (on && fields[i].getAttribute('data-promo-field') === mode) ? '' : 'none';
+    }
+  }
+
   function openEditProductModal(id) {
     var isAdd = !id;
     var p = isAdd
-      ? { name: '', desc: '', price: 100, oldPrice: 0, category: 'reetfps', catLabel: 'REETFPS', icon: 'zap', media: 'neon', consumable: true, effect: '', badge: '', active: true }
+      ? { name: '', desc: '', price: 100, oldPrice: 0, category: 'reetfps', catLabel: 'REETFPS', icon: 'zap', media: 'neon', consumable: true, effect: '', badge: '', active: true, promoActive: false, promoMode: 'time', promoEndsAt: 0, promoUnits: 10 }
       : D.products.filter(function (x) { return x.id === id; })[0];
     if (!p) return;
+    var promoOn = p.promoActive === true;
+    var pMode = p.promoMode === 'units' ? 'units' : 'time';
+    var promoEndVal = toDateTimeLocalValue(p.promoEndsAt && p.promoEndsAt > Date.now() ? p.promoEndsAt : (Date.now() + 24 * HOUR));
     var catOpts = D.storeCategories.filter(function (c) { return c.id !== 'all' && (D.petsEnabled !== false || c.id !== 'mascotes'); }).map(function (c) {
       return '<option value="' + esc(c.id) + '"' + (p.category === c.id ? ' selected' : '') + '>' + esc(c.label) + '</option>';
     }).join('');
@@ -8989,6 +9057,36 @@ function openPrintImageModal(id) {
             adminField('Estilo do cartão', '<select class="select" id="apMedia" name="media"><option value="neon"' + (p.media !== 'gold' ? ' selected' : '') + '>Verde (neon)</option><option value="gold"' + (p.media === 'gold' ? ' selected' : '') + '>Dourado</option></select>', { id: 'apMedia' }) +
             adminField('Tipo de item', '<select class="select" id="apConsumable" name="consumable"><option value="true"' + (p.consumable !== false ? ' selected' : '') + '>Consumível (pode comprar de novo)</option><option value="false"' + (p.consumable === false ? ' selected' : '') + '>Permanente (vai para "Meus itens")</option></select>', { id: 'apConsumable' }) +
             adminField('Situação', '<select class="select" id="apActive" name="active"><option value="true"' + (p.active !== false ? ' selected' : '') + '>Ativo (aparece na Loja)</option><option value="false"' + (p.active === false ? ' selected' : '') + '>Inativo (oculto)</option></select>', { id: 'apActive' }) +
+            '<div class="field field--full ap-promo-box">' +
+              '<label class="field__label" for="apPromoActive">Promoção</label>' +
+              '<select class="select" id="apPromoActive" name="promoActive" data-promo-toggle>' +
+                '<option value="false"' + (!promoOn ? ' selected' : '') + '>Não • item normal</option>' +
+                '<option value="true"' + (promoOn ? ' selected' : '') + '>Sim • colocar em promoção</option>' +
+              '</select>' +
+              '<div class="ap-promo-fields" id="apPromoFields"' + (promoOn ? '' : ' style="display:none"') + '>' +
+                '<div class="form-grid" style="margin-top:10px">' +
+                  adminField('Modo da promoção', '<select class="select" id="apPromoMode" name="promoMode" data-promo-mode>' +
+                    '<option value="time"' + (pMode !== 'units' ? ' selected' : '') + '>Por tempo (cronômetro)</option>' +
+                    '<option value="units"' + (pMode === 'units' ? ' selected' : '') + '>Por unidades vendidas</option>' +
+                  '</select>', { id: 'apPromoMode' }) +
+                  '<div data-promo-field="time"' + (pMode === 'time' ? '' : ' style="display:none"') + '>' +
+                    adminField('Termina em (data e hora)', '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+                      '<input class="input" id="apPromoEndsAt" name="promoEndsAt" type="datetime-local" value="' + esc(promoEndVal) + '" style="flex:1;min-width:160px">' +
+                      '<select class="select" id="apPromoPreset" data-promo-preset="apPromoEndsAt" style="max-width:150px" aria-label="Atalho de duração">' +
+                        '<option value="">Duração...</option>' +
+                        [['60', '1 hora'], ['360', '6 horas'], ['720', '12 horas'], ['1440', '1 dia'], ['4320', '3 dias'], ['10080', '7 dias'], ['21600', '15 dias'], ['43200', '30 dias']].map(function (o) {
+                          return '<option value="' + o[0] + '">' + o[1] + '</option>';
+                        }).join('') +
+                      '</select>' +
+                    '</div>', { id: 'apPromoEndsAt' }) +
+                  '</div>' +
+                  '<div data-promo-field="units"' + (pMode === 'units' ? '' : ' style="display:none"') + '>' +
+                    adminField('Unidades limite da promoção', '<input class="input" id="apPromoUnits" name="promoUnits" type="number" min="1" step="1" inputmode="numeric" value="' + (p.promoUnits || 10) + '">', { id: 'apPromoUnits' }) +
+                  '</div>' +
+                '</div>' +
+                '<div class="notice notice--gold" style="margin-top:10px">' + icon('flame') + '<span><strong>Como funciona:</strong> com a promoção ativa, o campo <strong>Preço (FG)</strong> vira o preço promocional e o <strong>Preço antigo</strong> aparece riscado no cartão. No modo <strong>por tempo</strong>, a Loja mostra um cronômetro até a data/hora escolhida. No modo <strong>por unidades</strong>, a promoção termina sozinha quando o limite de compras for atingido. Depois disso, o item volta a custar o preço antigo. Ative com Preço antigo maior que o preço promocional.</span></div>' +
+              '</div>' +
+            '</div>' +
             seloFields('ap', p, { label: 'Selo do item (modelo e cores)' }) +
           '</div>' +
           '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Itens com <strong>efeito</strong> entregam o benefício na hora: +1 giro entra como giro bônus e os itens em dobro ativam o multiplicador por 24 horas. O selo aparece no cartão da Loja com o modelo e as cores escolhidos.</span></div>' +
@@ -8996,6 +9094,7 @@ function openPrintImageModal(id) {
         '</form>'
     });
     initSeloPreview('ap');
+    syncProductPromoForm(document.getElementById('adminProductForm'));
   }
 
   function openEditDrawModal(id) {
@@ -9640,6 +9739,40 @@ function openPrintImageModal(id) {
     var catObj = D.storeCategories.filter(function (c) { return c.id === category; })[0];
     var oldPrice = Math.round(parseFloat(fd.get('oldPrice')));
     if (!isFinite(oldPrice) || oldPrice < 0) oldPrice = 0;
+    var promoActive = String(fd.get('promoActive') || 'false') === 'true';
+    var promoMode = String(fd.get('promoMode') || 'time') === 'units' ? 'units' : 'time';
+    var promoEndsAt = 0;
+    var promoUnits = 0;
+    if (promoActive) {
+      if (!(oldPrice > price)) {
+        toast('Preço antigo inválido', 'Para ativar a promoção, informe um Preço antigo maior que o preço promocional.', 'gold');
+        return;
+      }
+      if (promoMode === 'time') {
+        var promoEndRaw = String(fd.get('promoEndsAt') || '').trim();
+        var promoEndTs = promoEndRaw ? new Date(promoEndRaw).getTime() : NaN;
+        if (!isFinite(promoEndTs) || promoEndTs <= Date.now() + 30000) {
+          toast('Fim da promoção inválido', 'Escolha uma data e hora futuras para o cronômetro da promoção.', 'gold');
+          return;
+        }
+        promoEndsAt = Math.round(promoEndTs);
+      } else {
+        promoUnits = Math.round(parseFloat(fd.get('promoUnits')));
+        if (!isFinite(promoUnits) || promoUnits < 1) {
+          toast('Unidades inválidas', 'Informe pelo menos 1 unidade para a promoção por unidades vendidas.', 'gold');
+          return;
+        }
+      }
+    }
+    var existingProduct = id ? (S.adminData.products[id] || {}) : {};
+    var promoCampaign = '';
+    if (promoActive) {
+      if (existingProduct.promoActive === true && existingProduct.promoMode === promoMode && existingProduct.promoCampaign) {
+        promoCampaign = String(existingProduct.promoCampaign);
+      } else {
+        promoCampaign = 'pc' + Date.now().toString(36) + Math.floor(Math.random() * 900 + 100);
+      }
+    }
     var selo = readSeloForm(fd, 'badge');
     var patch = {
       name: name,
@@ -9658,7 +9791,12 @@ function openPrintImageModal(id) {
       consumable: String(fd.get('consumable')) !== 'false',
       icon: String(fd.get('icon') || 'zap'),
       media: String(fd.get('media') || 'neon'),
-      active: String(fd.get('active')) !== 'false'
+      active: String(fd.get('active')) !== 'false',
+      promoActive: promoActive,
+      promoMode: promoActive ? promoMode : 'time',
+      promoEndsAt: promoActive && promoMode === 'time' ? promoEndsAt : 0,
+      promoUnits: promoActive && promoMode === 'units' ? promoUnits : 0,
+      promoCampaign: promoCampaign
     };
     if (!id) {
       id = 'c' + Date.now().toString(36) + Math.floor(Math.random() * 90 + 10);
@@ -9717,7 +9855,7 @@ function openPrintImageModal(id) {
       closeModal();
       applyAdminData();
       refresh();
-      toast('Sorteio criado!', '"' + title + '" já está aberto em Sorteios e no card Eventos da Arena.', 'gold');
+      toast('Sorteio criado!', '"' + title + '" já está aberto em Sorteios e no card Eventos ativos.', 'gold');
       return;
     }
     S.adminData.draws[id] = Object.assign({}, S.adminData.draws[id] || {}, patch);
@@ -10680,6 +10818,13 @@ function openPrintImageModal(id) {
       var files = t.files ? Array.prototype.slice.call(t.files) : [];
       t.value = '';
       files.forEach(function (f) { pickPrintFile(f); });
+    } else if (t.matches('[data-promo-toggle]') || t.matches('[data-promo-mode]')) {
+      syncProductPromoForm(t.closest ? t.closest('form') : null);
+    } else if (t.dataset.promoPreset) {
+      var pPresetTarget = document.getElementById(t.dataset.promoPreset);
+      var pPresetMins = Number(t.value) || 0;
+      if (pPresetTarget && pPresetMins > 0) pPresetTarget.value = toDateTimeLocalValue(Date.now() + pPresetMins * 60000);
+      t.value = '';
     } else if (t.dataset.drawPreset) {
       var target = document.getElementById(t.dataset.drawPreset);
       if (target && t.value) target.value = t.value;
@@ -11000,6 +11145,24 @@ function openPrintImageModal(id) {
       }
     }
 
+    // Promoções da Loja: cronômetro ao vivo (modo por tempo)
+    var promoTimers = document.querySelectorAll('[data-promo-until]');
+    var promoExpired = false;
+    for (var pm = 0; pm < promoTimers.length; pm++) {
+      var pmEl = promoTimers[pm];
+      var pmUntil = Number(pmEl.dataset.promoUntil);
+      var pmLeft = pmUntil - now;
+      if (!(pmLeft > 0)) {
+        promoExpired = true;
+      } else {
+        var pmTxt = (pmEl.dataset.promoPrefix || '') + U.promoLeftText(pmLeft);
+        if (pmEl.textContent !== pmTxt) pmEl.textContent = pmTxt;
+      }
+    }
+    if (promoExpired && !S.spinning) {
+      try { refresh(); } catch (ePromoRefresh) { /* segue */ }
+    }
+
     // Bônus diário: libera novamente após a meia-noite
     var today = new Date().toDateString();
     if (today !== lastKnownDay) {
@@ -11052,7 +11215,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '9.7', date: '30/12/2026 02:55' };
+  var SITE_BUILD = { version: '9.8', date: '30/12/2026 02:10' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

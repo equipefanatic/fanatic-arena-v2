@@ -397,6 +397,60 @@
     return patenteName(value) + ' (PB-' + parseInt(m[1], 10) + ')';
   }
 
+  /* Situação de promoção de um item da Loja.
+     promoMode: 'time' (cronômetro até promoEndsAt) ou 'units' (termina ao
+     atingir promoUnits compras). O contador de vendas fica em S.promoSold,
+     separado por campanha (id do produto + promoCampaign) para nunca misturar
+     promoções antigas com novas. Quando a promoção termina, o item volta a
+     custar o preço antigo (oldPrice). */
+  function productPromo(p, S) {
+    p = p || {};
+    var basePrice = Math.max(0, Number(p.price) || 0);
+    var oldPrice = Math.max(0, Number(p.oldPrice) || 0);
+    var active = p.promoActive === true;
+    var mode = p.promoMode === 'units' ? 'units' : 'time';
+    var campaign = String(p.promoCampaign || '0');
+    var key = String(p.id || '') + ':' + campaign;
+    var sold = 0;
+    var map = S && S.promoSold && typeof S.promoSold === 'object' ? S.promoSold : null;
+    if (map && map[key] != null) sold = Math.max(0, Math.round(Number(map[key]) || 0));
+    var endsAt = Math.max(0, Number(p.promoEndsAt) || 0);
+    var limit = Math.max(0, Math.round(Number(p.promoUnits) || 0));
+    var now = Date.now();
+    var running = false, expired = false, exhausted = false;
+    if (active) {
+      if (mode === 'units') {
+        exhausted = limit <= 0 || sold >= limit;
+        running = !exhausted;
+      } else {
+        expired = !(endsAt > now);
+        running = !expired;
+      }
+    }
+    var price = active && !running ? (oldPrice > 0 ? oldPrice : basePrice) : basePrice;
+    var showOld = running && oldPrice > basePrice;
+    var discount = showOld ? Math.max(1, Math.round((1 - basePrice / oldPrice) * 100)) : 0;
+    return {
+      active: active, running: running, mode: mode, key: key, campaign: campaign,
+      sold: sold, endsAt: endsAt, limit: limit,
+      left: mode === 'units' ? Math.max(0, limit - sold) : 0,
+      price: price, basePrice: basePrice, oldPrice: oldPrice, showOld: showOld,
+      discount: discount, expired: expired, exhausted: exhausted,
+      msLeft: mode === 'time' ? Math.max(0, endsAt - now) : 0
+    };
+  }
+
+  function promoLeftText(ms) {
+    ms = Math.max(0, Number(ms) || 0);
+    var s = Math.floor(ms / 1000);
+    var d = Math.floor(s / 86400); s -= d * 86400;
+    var h = Math.floor(s / 3600); s -= h * 3600;
+    var m = Math.floor(s / 60); s -= m * 60;
+    function pad(v) { return (v < 10 ? '0' : '') + v; }
+    if (d > 0) return d + 'd ' + pad(h) + 'h ' + pad(m) + 'm';
+    return pad(h) + 'h ' + pad(m) + 'm ' + pad(s) + 's';
+  }
+
   window.UI = {
     esc: esc,
     fmt: fmt,
@@ -426,6 +480,8 @@
     pbPatentIcon: pbPatentIcon,
     isBannedMember: isBannedMember,
     banTag: banTag,
-    memberPrefixIcons: memberPrefixIcons
+    memberPrefixIcons: memberPrefixIcons,
+    productPromo: productPromo,
+    promoLeftText: promoLeftText
   };
 })();

@@ -599,6 +599,17 @@
     var logged = !!(S.session && S.session.nick);
     var now = Date.now();
     var list = [];
+    // Promoções da Loja em andamento entram primeiro nos eventos ativos.
+    (D.products || []).forEach(function (p) {
+      if (!p || p.active === false || (p.petId && D.petsEnabled === false)) return;
+      var pr = U.productPromo(p, S);
+      if (!pr.running) return;
+      var priceTxt = 'de ' + U.fmt(pr.oldPrice || pr.price) + ' por ' + U.fmt(pr.price) + ' FG';
+      var whenTxt = pr.mode === 'time'
+        ? 'termina em ' + U.promoLeftText(pr.msLeft)
+        : 'restam ' + pr.left + ' unidade' + (pr.left === 1 ? '' : 's');
+      list.push({ icon: 'percent', tone: 'gold', title: 'Promoção: ' + p.name, text: priceTxt + ' • ' + whenTxt, href: '#/loja', cta: 'Aproveitar' });
+    });
     if (logged && !U.isSameDay(S.lastBonusDate, now)) {
       list.push({ icon: 'gift', tone: 'gold', title: 'Bônus diário disponível', text: '+' + U.fmt(bonusAmount(S)) + ' FG esperando por você', action: 'claim-bonus', cta: 'Resgatar' });
     }
@@ -611,7 +622,7 @@
     }
     if (!list.length) return '';
     return '<section class="event-strip anim-in" style="--i:1" aria-label="Eventos ativos">' +
-      list.slice(0, 4).map(function (ev) {
+      list.slice(0, 5).map(function (ev) {
         var inner = '<span class="event-chip__icon event-chip__icon--' + ev.tone + '">' + icon(ev.icon) + '</span>' +
           '<span class="event-chip__body"><strong>' + esc(ev.title) + '</strong><small>' + esc(ev.text) + '</small></span>' +
           '<span class="event-chip__cta">' + esc(ev.cta) + icon('chevron-right') + '</span>';
@@ -1536,45 +1547,29 @@
     );
 
     var premium =
-      '<article class="card card--gold spz-card anim-in" style="--i:1">' +
-        '<div class="spz-hero">' +
-          '<img class="spz-hero__img" src="assets/img/premios/hero-premios.jpg" alt="" width="860" height="549" loading="lazy" decoding="async">' +
-          '<img class="spz-hero__emblem" src="assets/img/logo-fanatic.png" alt="" width="64" height="64" loading="lazy" decoding="async" aria-hidden="true">' +
-          '<div class="spz-hero__content">' +
-            '<span class="spz-hero__eyebrow">' + icon('flame') + 'Temporada ' + esc(D.season.number) + ' • Premiação oficial</span>' +
-            '<h2 class="spz-hero__title">Prêmios da <em>Temporada</em></h2>' +
-            '<p class="spz-hero__sub">Recompensas exclusivas para os melhores colocados do ranking FANATIC.</p>' +
-            '<div class="spz-hero__chips">' +
-              U.badge(activePremium.length + (activePremium.length === 1 ? ' prêmio ativo' : ' prêmios ativos'), 'gold', 'gift') +
-              U.badge('Clã eQuipeeFANATIC', 'online', 'shield') +
+      '<article class="card card--gold prz-card anim-in" style="--i:1">' +
+        cardHead('Prêmios por colocação', 'crown', { right: U.badge('Temporada ' + D.season.number, 'gold', 'trophy') }) +
+        '<div class="premium-board">' + PREMIUM_PLACES.map(function (place) {
+          var items = activePremium.filter(function (p) { return premiumPlace(p).id === place.id; });
+          var placeIcon = place.id === 'top1' ? 'crown' : (place.id === 'top2' ? 'medal' : (place.id === 'top3' ? 'star' : 'users'));
+          return '<section class="premium-tier premium-tier--' + place.id + '">' +
+            (place.id === 'top1' ? '<img class="premium-tier__art" src="assets/img/premios/elenco-premios.png" alt="" width="300" height="332" loading="lazy" decoding="async" aria-hidden="true">' : '') +
+            '<div class="premium-tier__head">' +
+              '<span class="premium-tier__rank">' + icon(placeIcon) + '<span>' + esc(place.label) + '</span></span>' +
             '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="spz-body">' +
-          '<div class="premium-board">' + PREMIUM_PLACES.map(function (place) {
-            var items = activePremium.filter(function (p) { return premiumPlace(p).id === place.id; });
-            var placeIcon = place.id === 'top1' ? 'crown' : (place.id === 'top2' ? 'medal' : (place.id === 'top3' ? 'star' : 'users'));
-            return '<section class="premium-tier premium-tier--' + place.id + '">' +
-              (place.id === 'top1' ? '<img class="premium-tier__art" src="assets/img/premios/elenco-premios.png" alt="" width="300" height="332" loading="lazy" decoding="async" aria-hidden="true">' : '') +
-              '<div class="premium-tier__head">' +
-                '<span class="premium-tier__rank">' + icon(placeIcon) + '<span>' + esc(place.label) + '</span></span>' +
-                U.badge(items.length + (items.length === 1 ? ' prêmio' : ' prêmios'), items.length ? 'gold' : 'muted') +
-              '</div>' +
-              (items.length
-                ? '<div class="premium-tier__list">' + items.map(function (p) {
-                    return '<div class="premium-tier__prize">' +
-                      '<span class="premium-tier__ico">' + icon(p.icon) + '</span>' +
-                      '<div class="premium-tier__body">' +
-                        '<div class="premium-tier__title">' + esc(p.title) + '</div>' +
-                        '<div class="premium-tier__text">' + esc(p.text) + '</div>' +
-                      '</div>' +
-                      '<span class="premium-tier__tag">' + U.badge(p.tag || 'Prêmio', p.badgeStyle || 'gold', null, p) + '</span>' +
-                    '</div>';
-                  }).join('') + '</div>'
-                : '<div class="premium-tier__empty">' + icon('plus') + '<span>Nenhum prêmio cadastrado para esta colocação.</span></div>') +
-            '</section>';
-          }).join('') + '</div>' +
-        '</div>' +
+            (items.length
+              ? '<div class="premium-tier__list">' + items.map(function (p) {
+                  return '<div class="premium-tier__prize">' +
+                    '<span class="premium-tier__ico">' + icon(p.icon) + '</span>' +
+                    '<div class="premium-tier__body">' +
+                      '<div class="premium-tier__title">' + esc(p.title) + '</div>' +
+                      '<div class="premium-tier__text">' + esc(p.text) + '</div>' +
+                    '</div>' +
+                  '</div>';
+                }).join('') + '</div>'
+              : '<div class="premium-tier__empty">' + icon('plus') + '<span>Nenhum prêmio cadastrado para esta colocação.</span></div>') +
+          '</section>';
+        }).join('') + '</div>' +
       '</article>';
 
     var achievements = logged
@@ -1604,6 +1599,7 @@
     var petEquipped = isPet && owned && S.equippedPet === p.petId;
     var boostOn = (p.effect === 'points-double' && pointsActive(S)) || (p.effect === 'fg-double' && goldActive(S));
     var boostLabel = p.effect === 'fg-double' ? 'Ativo • 2x FG' : 'Ativo • 2x pontos';
+    var promo = U.productPromo(p, S);
     var fgMark = U.fgMark();
     var mediaCls = p.media === 'gold' ? ' product__media--gold' : (p.media === 'art' ? ' product__media--art' : '');
     var themeCls = p.category ? ' product__media--' + String(p.category).replace(/[^a-z0-9_-]/gi, '') : '';
@@ -1616,8 +1612,30 @@
     else if (p.effect === 'fg-double') gainBadges.push('<span class="product__gain product__gain--effect">' + icon('sparkles') + 'Ativa FG em dobro por 24h</span>');
     else if (p.effect === 'points-double') gainBadges.push('<span class="product__gain product__gain--effect">' + icon('trending-up') + 'Ativa Pontos em dobro por 24h</span>');
     var gainsHtml = gainBadges.length ? '<div class="product__gains">' + gainBadges.join('') + '</div>' : '';
+    var oldPriceHtml = promo.active
+      ? (promo.running && promo.showOld ? '<span class="product__old">' + U.fmt(promo.oldPrice) + '</span>' : '')
+      : (p.oldPrice ? '<span class="product__old">' + U.fmt(p.oldPrice) + '</span>' : '');
+    var promoStrip = '';
+    if (promo.running) {
+      if (promo.mode === 'time') {
+        promoStrip = '<div class="product__promo product__promo--time">' +
+          '<span class="product__promo-label">' + icon('clock') + 'Termina em</span>' +
+          '<strong class="product__promo-clock" data-promo-until="' + promo.endsAt + '">' + U.promoLeftText(promo.msLeft) + '</strong>' +
+        '</div>';
+      } else {
+        var pctSold = promo.limit ? Math.min(100, Math.round((promo.sold / promo.limit) * 100)) : 0;
+        var hot = promo.left <= Math.max(1, Math.round(promo.limit * 0.2));
+        promoStrip = '<div class="product__promo product__promo--units">' +
+          '<div class="product__promo-row">' +
+            '<span class="product__promo-label">' + icon('flame') + 'Restam <strong>' + promo.left + '</strong> de ' + promo.limit + ' un.</span>' +
+            (hot ? '<span class="product__promo-hot">Últimas!</span>' : '') +
+          '</div>' +
+          U.progress(Math.max(3, pctSold), { sm: true }) +
+        '</div>';
+      }
+    }
 
-    return '<article class="card card--hover product' + (isPet ? ' product--pet' : '') + '">' +
+    return '<article class="card card--hover product' + (isPet ? ' product--pet' : '') + (promo.running ? ' product--promo' : '') + '">' +
       '<div class="product__media' + mediaCls + themeCls + petCls + '">' +
         (isPet
           ? '<span class="product__pet-preview" aria-hidden="true">' + U.petMarkup(p.petId, { size: 144 }) + '</span>'
@@ -1626,23 +1644,25 @@
             '<span class="product__watermark" aria-hidden="true">' + icon(p.icon) + '</span>' +
             '<span class="product__glyph">' + icon(p.icon) + '</span>') +
         (p.badge ? '<span class="product__badge">' + U.badge(p.badge, p.badgeStyle || 'gold', null, p) + '</span>' : '') +
+        (promo.running ? '<span class="product__promo-flag">' + icon('flame') + 'PROMOÇÃO' + (promo.discount ? ' <b>-' + promo.discount + '%</b>' : '') + '</span>' : '') +
         '<span class="product__cat">' + esc(p.catLabel) + '</span>' +
       '</div>' +
       '<div class="product__body">' +
         '<h3 class="product__name">' + esc(p.name) + '</h3>' +
         '<p class="product__desc">' + esc(p.desc) + '</p>' +
         gainsHtml +
-        '<div class="product__price-row">' +
-          '<span class="product__price">' + U.fmt(p.price) + ' ' + curMark + '</span>' +
-          (p.oldPrice ? '<span class="product__old">' + U.fmt(p.oldPrice) + '</span>' : '') +
+        '<div class="product__price-row' + (promo.running ? ' product__price-row--promo' : '') + '">' +
+          '<span class="product__price' + (promo.running ? ' product__price--promo' : '') + '">' + U.fmt(promo.price) + ' ' + curMark + '</span>' +
+          oldPriceHtml +
         '</div>' +
+        promoStrip +
         (boostOn
           ? '<button class="btn btn--gold btn--sm btn--block" type="button" disabled>' + icon('check') + boostLabel + '</button>'
           : owned && isPet
             ? '<button class="btn ' + (petEquipped ? 'btn--secondary' : 'btn--gold') + ' btn--sm btn--block" type="button" data-action="equip-pet" data-id="' + esc(p.id) + '">' + icon(petEquipped ? 'check' : 'paw') + (petEquipped ? 'Desequipar mascote' : 'Equipar mascote') + '</button>'
             : owned
               ? '<button class="btn btn--secondary btn--sm btn--block" type="button" disabled>' + icon('check') + 'Adquirido</button>'
-              : '<button class="btn ' + buyCls + ' btn--sm btn--block" type="button" data-action="buy-product" data-id="' + p.id + '">' + icon('cart') + 'Comprar</button>') +
+              : '<button class="btn ' + (promo.running ? 'btn--gold' : buyCls) + ' btn--sm btn--block" type="button" data-action="buy-product" data-id="' + p.id + '">' + icon('cart') + (promo.running ? 'Comprar em promoção' : 'Comprar') + '</button>') +
       '</div>' +
     '</article>';
   }
@@ -1654,6 +1674,13 @@
     var storeCatsList = D.storeCategories.filter(function (c) { return petsOn || c.id !== 'mascotes'; });
     if (cat !== 'all' && !storeCatsList.some(function (c) { return c.id === cat; })) cat = 'all';
     var products = D.products.filter(function (p) { return p.active !== false && (petsOn || !p.petId) && (cat === 'all' || p.category === cat); });
+    var promoCount = products.filter(function (p) { return U.productPromo(p, S).running; }).length;
+    if (promoCount > 0) {
+      // Itens em promoção aparecem primeiro para se destacar dos demais.
+      products = products.slice().sort(function (a, b) {
+        return (U.productPromo(b, S).running ? 1 : 0) - (U.productPromo(a, S).running ? 1 : 0);
+      });
+    }
     var goalPct = Math.min(100, (S.storeSales / D.storeGoal.target) * 100);
     var active = goldActive(S);
     var goldProd = D.products.filter(function (x) { return x.effect === 'fg-double' && x.active !== false; })[0];
@@ -1716,7 +1743,7 @@
       '</article>';
 
     return head + banner + pointsBanner +
-      '<div class="toolbar anim-in" style="--i:2">' + chips + '<span class="txt-sm muted">' + products.length + ' ite' + (products.length === 1 ? 'm' : 'ns') + '</span></div>' +
+      '<div class="toolbar anim-in" style="--i:2">' + chips + '<span class="toolbar__count">' + (promoCount ? '<span class="badge badge--gold">' + icon('flame') + promoCount + ' em promoção</span>' : '') + '<span class="txt-sm muted">' + products.length + ' ite' + (products.length === 1 ? 'm' : 'ns') + '</span></span></div>' +
       '<div class="anim-in" style="--i:3">' + grid + '</div>' + goal;
   }
 
@@ -3446,16 +3473,24 @@
       };
       var storeRow = function (p) {
         var off = p.active === false;
-        var priceTxt = U.fmt(p.price) + ' FG';
+        var ap = U.productPromo(p, S);
+        var priceTxt = U.fmt(ap.price) + ' FG';
+        var oldTxt = (ap.active ? (ap.running && ap.showOld ? ' • de ' + U.fmt(ap.oldPrice) + ' FG' : '') : (p.oldPrice ? ' • de ' + U.fmt(p.oldPrice) + ' FG' : ''));
+        var promoBadge = '';
+        if (ap.active) {
+          promoBadge = ap.running
+            ? U.badge('Promoção' + (ap.discount ? ' -' + ap.discount + '%' : '') + ' • ' + (ap.mode === 'time' ? 'por tempo' : ap.left + '/' + ap.limit + ' un.'), 'gold', 'flame')
+            : U.badge('Promoção encerrada', 'muted', 'flame');
+        }
         var effectTxt = p.effect === 'spin' ? 'Bônus: +1 giro na Roleta'
           : p.effect === 'fg-double' ? 'Bônus: FG em dobro por 24h'
             : p.effect === 'points-double' ? 'Bônus: Pontos em dobro por 24h'
               : '';
-        return '<div class="adm-edit-row' + (off ? ' is-off' : '') + '">' +
+        return '<div class="adm-edit-row adm-edit-row--promo' + (off ? ' is-off' : '') + '">' +
           '<span class="shortcut__icon' + (p.media === 'gold' || p.media === 'art' ? ' shortcut__icon--gold' : '') + '">' + icon(p.icon) + '</span>' +
           '<div class="adm-edit-row__body">' +
-            '<div class="adm-edit-row__title"><span>' + esc(p.name) + '</span>' + (p.badge ? U.badge(p.badge, p.badgeStyle || 'gold', null, p) : '') + U.badge(p.catLabel, 'muted') + offBadge(off) + (p.custom ? U.badge('Adicionado por você', 'muted', 'plus') : '') + (p.petId ? U.badge('Mascote 3D', 'gold', 'paw') : '') + '</div>' +
-            '<div class="adm-edit-row__sub">' + priceTxt + (p.oldPrice ? ' • de ' + U.fmt(p.oldPrice) + ' FG' : '') + (effectTxt ? ' • ' + effectTxt : '') + '</div>' +
+            '<div class="adm-edit-row__title"><span>' + esc(p.name) + '</span>' + (p.badge ? U.badge(p.badge, p.badgeStyle || 'gold', null, p) : '') + U.badge(p.catLabel, 'muted') + promoBadge + offBadge(off) + (p.custom ? U.badge('Adicionado por você', 'muted', 'plus') : '') + (p.petId ? U.badge('Mascote 3D', 'gold', 'paw') : '') + '</div>' +
+            '<div class="adm-edit-row__sub">' + priceTxt + oldTxt + (effectTxt ? ' • ' + effectTxt : '') + '</div>' +
             '<div class="adm-edit-row__desc">' + esc(p.desc) + '</div>' +
           '</div>' +
           '<div class="adm-edit-row__end">' + rowActions('product', 'data-id', p.id, p.active) + '</div>' +

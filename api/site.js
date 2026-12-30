@@ -9,7 +9,7 @@ const aiApprove = require('../server/lib/ai-approve');
 /* Versão publicada do site (manter igual ao SITE_BUILD.version de assets/js/app.js).
    Vai em todas as respostas de sincronização para o auto-update dos clientes:
    quem estiver com uma versão mais antiga aberta recarrega sozinho. */
-const APP_BUILD = '9.7';
+const APP_BUILD = '9.8';
 
 /* Estado compartilhado do site: leitura pública e escrita só do Master. */
 function canManage(acc) {
@@ -571,6 +571,30 @@ function mergeOrdersForMaster(serverOrders, incomingOrders) {
   return ids.map(function (id) { return byId[id]; })
     .sort(function (a, b) { return (b.at || 0) - (a.at || 0); })
     .slice(0, 150);
+}
+
+/* Contador compartilhado de unidades vendidas em promoções da Loja.
+   Cada campanha usa uma chave própria (produto:campanha), então o merge
+   sempre mantém o maior valor e nunca perde compras feitas em outro aparelho. */
+function cleanPromoSoldMap(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  Object.keys(raw).slice(0, 800).forEach(function (k) {
+    const key = String(k || '').slice(0, 90);
+    if (!key) return;
+    const n = Math.max(0, Math.min(1000000, Math.round(Number(raw[k]) || 0)));
+    if (n > 0) out[key] = n;
+  });
+  return out;
+}
+function mergePromoSold(serverMap, incomingMap) {
+  const cur = cleanPromoSoldMap(serverMap);
+  const inc = cleanPromoSoldMap(incomingMap);
+  const out = Object.assign({}, cur);
+  Object.keys(inc).forEach(function (k) {
+    if (!out[k] || inc[k] > out[k]) out[k] = inc[k];
+  });
+  return out;
 }
 
 /* Reações do histórico do jogador: 4 emojis por jogador, separados por votante.
@@ -2210,6 +2234,7 @@ module.exports = async function handler(req, res) {
           .slice(0, 150);
         next.storeSales = Math.max(0, Math.round(Number(current.storeSales) || 0)) + additions.length;
       }
+      next.promoSold = mergePromoSold(current.promoSold, data.promoSold);
       const me = normNick(acc.nick);
       const serverPrints = Array.isArray(current.matchPrints) ? current.matchPrints : [];
       const incomingPrints = Array.isArray(data.matchPrints) ? data.matchPrints : [];
@@ -2331,6 +2356,7 @@ module.exports = async function handler(req, res) {
       data.storeOrders = mergeOrdersForMaster(currentNow.storeOrders, data.storeOrders)
         .filter(function (o) { return o && !deletedSet[String(o.id || '')]; });
       data.storeSales = Math.max(Number(currentNow.storeSales) || 0, Number(data.storeSales) || 0);
+      data.promoSold = mergePromoSold(currentNow.promoSold, data.promoSold);
       // Partidas aprovadas neste snapshot: pontos/estatísticas aplicados no
       // servidor sobre o estado atual, garantindo distribuição 100% correta.
       reconcileMasterApproved(data, currentNow);
