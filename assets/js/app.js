@@ -11052,7 +11052,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '9.4', date: '30/12/2026 02:10' };
+  var SITE_BUILD = { version: '9.5', date: '30/12/2026 02:25' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
@@ -11199,6 +11199,11 @@ function openPrintImageModal(id) {
     document.getElementById('userBtn').addEventListener('click', function () { togglePanel('user'); });
 
     document.addEventListener('click', onDocumentClick);
+    document.addEventListener('toggle', function (e) {
+      var d = e.target;
+      if (!d || !d.getAttribute || !d.getAttribute('data-pb-pick-fold')) return;
+      try { localStorage.setItem('fanaticArenaV2.pbPickOpen.' + d.getAttribute('data-pb-pick-fold'), d.open ? '1' : '0'); } catch (e2) { }
+    }, true);
     document.addEventListener('submit', onDocumentSubmit);
     document.addEventListener('keydown', onDocumentKeydown);
     document.addEventListener('change', onDocumentChange);

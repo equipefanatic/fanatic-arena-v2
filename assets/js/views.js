@@ -2445,23 +2445,35 @@
     var list = D.pbPatents || [];
     var selKey = String(S.pbRank || (D.user && D.user.pbRank) || '').trim().toLowerCase();
     var sel = U.pbPatentInfo(selKey);
-    return '<article class="card pb-patent-pick anim-in" style="--i:2" id="pbPatentCard">' +
-      '<div class="card__head pb-goal__head">' +
-        '<h2 class="card__title">' + icon('shield') + '<span>Minha Patente PB</span></h2>' +
-        '<div class="pb-goal__badges">' + (sel ? U.badge('Exibindo: ' + sel.name, 'gold', 'star') : U.badge('Nenhuma escolhida', 'muted', 'star')) + '</div>' +
-      '</div>' +
-      '<p class="pb-goal__lead">Escolha a patente do jogo que vai aparecer junto do seu nome no ranking e no seu perfil. ' + (sel ? 'A patente <strong>' + esc(sel.name) + '</strong> está sendo exibida.' : 'Selecione uma das patentes disponíveis abaixo.') + '</p>' +
-      '<div class="pb-patent-grid" role="list">' + list.map(function (p) {
-        var on = !!(sel && sel.key === p.key);
-        return '<button class="pb-patent-opt' + (on ? ' is-on' : '') + '" role="listitem" type="button" data-action="set-pb-patent" data-key="' + esc(p.key) + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(p.name) + '">' +
-          '<span class="pb-patent-opt__imgwrap"><img src="' + esc(p.img) + '" alt="" width="64" height="64" loading="lazy" decoding="async">' +
-            (on ? '<span class="pb-patent-opt__check">' + icon('check') + '</span>' : '') +
+    var account = (S.session && S.session.nick) || (D.user && D.user.nick) || '';
+    var foldKey = String(D.canonicalNick ? D.canonicalNick(account) : account).toLowerCase() || 'membro';
+    var savedOpen = null;
+    try { savedOpen = localStorage.getItem('fanaticArenaV2.pbPickOpen.' + foldKey); } catch (eFold) { }
+    var isOpen = savedOpen !== '0';
+    return '<article class="card fold-card pb-patent-pick anim-in" style="--i:2" id="pbPatentCard">' +
+      '<details class="fold-card__details" data-pb-pick-fold="' + esc(foldKey) + '"' + (isOpen ? ' open' : '') + '>' +
+        '<summary class="fold-card__summary">' +
+          '<span class="card__title fold-card__title">' + icon('shield') + '<span>Minha Patente PB</span></span>' +
+          '<span class="fold-card__meta">' +
+            (sel ? U.badge('Exibindo: ' + sel.name, 'gold', 'star') : U.badge('Nenhuma escolhida', 'muted', 'star')) +
+            '<span class="fold-card__chev">' + icon('chevron-down') + '</span>' +
           '</span>' +
-          '<span class="pb-patent-opt__name">' + esc(p.name) + '</span>' +
-        '</button>';
-      }).join('') + '</div>' +
-      (sel ? '<div class="pb-goal__foot"><button class="btn btn--ghost btn--sm" type="button" data-action="set-pb-patent" data-key="">' + icon('x') + 'Remover patente do ranking</button></div>' : '') +
-      '<p class="pb-goal__hint">Mais patentes serão adicionadas em breve. Cada membro escolhe a sua livremente e ela aparece no ranking do site.</p>' +
+        '</summary>' +
+        '<div class="fold-card__body">' +
+          '<p class="pb-goal__lead">Escolha a patente do jogo que vai aparecer junto do seu nome no ranking e no seu perfil. ' + (sel ? 'A patente <strong>' + esc(sel.name) + '</strong> está sendo exibida.' : 'Selecione uma das patentes disponíveis abaixo.') + '</p>' +
+          '<div class="pb-patent-grid" role="list">' + list.map(function (p) {
+            var on = !!(sel && sel.key === p.key);
+            return '<button class="pb-patent-opt' + (on ? ' is-on' : '') + '" role="listitem" type="button" data-action="set-pb-patent" data-key="' + esc(p.key) + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(p.name) + '">' +
+              '<span class="pb-patent-opt__imgwrap"><img src="' + esc(p.img) + '" alt="" width="64" height="64" loading="lazy" decoding="async">' +
+                (on ? '<span class="pb-patent-opt__check">' + icon('check') + '</span>' : '') +
+              '</span>' +
+              '<span class="pb-patent-opt__name">' + esc(p.name) + '</span>' +
+            '</button>';
+          }).join('') + '</div>' +
+          (sel ? '<div class="pb-goal__foot"><button class="btn btn--ghost btn--sm" type="button" data-action="set-pb-patent" data-key="">' + icon('x') + 'Remover patente do ranking</button></div>' : '') +
+          '<p class="pb-goal__hint">Mais patentes serão adicionadas em breve. Cada membro escolhe a sua livremente e ela aparece no ranking do site.</p>' +
+        '</div>' +
+      '</details>' +
     '</article>';
   }
 
