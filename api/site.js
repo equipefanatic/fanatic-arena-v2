@@ -9,7 +9,7 @@ const aiApprove = require('../server/lib/ai-approve');
 /* Versão publicada do site (manter igual ao SITE_BUILD.version de assets/js/app.js).
    Vai em todas as respostas de sincronização para o auto-update dos clientes:
    quem estiver com uma versão mais antiga aberta recarrega sozinho. */
-const APP_BUILD = '8.4';
+const APP_BUILD = '8.5';
 
 /* Estado compartilhado do site: leitura pública e escrita só do Master. */
 function canManage(acc) {

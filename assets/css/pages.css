@@ -2871,9 +2871,11 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
 .podium__name > span { min-width: 0; }
 .podium__name .pbp-ico { border-radius: 4px; box-shadow: 0 2px 6px rgba(0, 0, 0, .45); }
 .podium__name .fntc-seal { vertical-align: 0; }
-.hl-tile__value { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.hl-tile__value { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; }
 .hl-tile__valtext { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hl-tile__value .pbp-ico { border-radius: 4px; box-shadow: 0 2px 6px rgba(0, 0, 0, .45); }
+.hl-tile__value--person { justify-content: center; flex-wrap: wrap; row-gap: 2px; gap: 5px; font-size: 13px; line-height: 1.15; white-space: normal; overflow: visible; text-overflow: clip; }
+.hl-tile__value--person .hl-tile__valtext { max-width: 100%; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.hl-tile__value .pbp-ico, .hl-tile__value .ban-tag { border-radius: 4px; box-shadow: 0 2px 6px rgba(0, 0, 0, .45); }
 .profile-card__name .pbp-ico { border-radius: 5px; flex: none; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); }
 .mh-hero__name { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .mh-hero__name > span { min-width: 0; overflow-wrap: anywhere; }

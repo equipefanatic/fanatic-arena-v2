@@ -518,11 +518,11 @@
       var tl = tone || 'neon';
       var badgeIcon = kind === 'map' ? iconName : (tl === 'gold' ? 'crown' : (iconName === 'swords' ? 'swords' : 'flame'));
       var mem = kind === 'person' ? memberByNick(value) : null;
-      var valueInner = (mem ? U.memberPrefixIcons(mem, { size: 18 }) : '') + '<span class="hl-tile__valtext">' + esc(value) + '</span>';
+      var valueInner = (mem ? U.memberPrefixIcons(mem, { size: 16 }) : '') + '<span class="hl-tile__valtext">' + esc(value) + '</span>';
       var inner = '<span class="hl-tile__aura" aria-hidden="true"></span>' +
         '<span class="hl-tile__kicker">' + icon(iconName) + '<span>' + esc(label) + '</span></span>' +
         (kind === 'map' ? mediaMap(value, badgeIcon) : mediaPerson(value, badgeIcon)) +
-        '<span class="hl-tile__body"><strong class="hl-tile__value">' + valueInner + '</strong>' + (sub ? '<span class="hl-tile__sub">' + esc(sub) + '</span>' : '') + '</span>' +
+        '<span class="hl-tile__body"><strong class="hl-tile__value' + (kind === 'person' ? ' hl-tile__value--person' : '') + '">' + valueInner + '</strong>' + (sub ? '<span class="hl-tile__sub">' + esc(sub) + '</span>' : '') + '</span>' +
         (attrs ? '<span class="hl-tile__cta"><span>' + esc(cta || 'Ver detalhes') + '</span>' + icon('chevron-right') + '</span>' : '');
       var cls = 'hl-tile hl-tile--' + tl + ' hl-tile--' + (kind === 'map' ? 'map' : 'person') + (attrs ? '' : ' hl-tile--empty');
       return attrs
