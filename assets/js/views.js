@@ -1536,30 +1536,45 @@
     );
 
     var premium =
-      '<article class="card card--gold anim-in" style="--i:1">' +
-        cardHead('Prêmios da Temporada', 'crown', { right: U.badge('Temporada ' + D.season.number, 'gold', 'flame') }) +
-        '<div class="premium-board">' + PREMIUM_PLACES.map(function (place) {
-          var items = activePremium.filter(function (p) { return premiumPlace(p).id === place.id; });
-          var placeIcon = place.id === 'top1' ? 'crown' : (place.id === 'top2' ? 'medal' : (place.id === 'top3' ? 'star' : 'users'));
-          return '<section class="premium-tier premium-tier--' + place.id + '">' +
-            '<div class="premium-tier__head">' +
-              '<span class="premium-tier__rank">' + icon(placeIcon) + '<span>' + esc(place.label) + '</span></span>' +
-              U.badge(items.length + (items.length === 1 ? ' prêmio' : ' prêmios'), items.length ? 'gold' : 'muted') +
+      '<article class="card card--gold spz-card anim-in" style="--i:1">' +
+        '<div class="spz-hero">' +
+          '<img class="spz-hero__img" src="assets/img/premios/hero-premios.jpg" alt="" width="860" height="549" loading="lazy" decoding="async">' +
+          '<img class="spz-hero__emblem" src="assets/img/logo-fanatic.png" alt="" width="64" height="64" loading="lazy" decoding="async" aria-hidden="true">' +
+          '<div class="spz-hero__content">' +
+            '<span class="spz-hero__eyebrow">' + icon('flame') + 'Temporada ' + esc(D.season.number) + ' • Premiação oficial</span>' +
+            '<h2 class="spz-hero__title">Prêmios da <em>Temporada</em></h2>' +
+            '<p class="spz-hero__sub">Recompensas exclusivas para os melhores colocados do ranking FANATIC.</p>' +
+            '<div class="spz-hero__chips">' +
+              U.badge(activePremium.length + (activePremium.length === 1 ? ' prêmio ativo' : ' prêmios ativos'), 'gold', 'gift') +
+              U.badge('Clã eQuipeeFANATIC', 'online', 'shield') +
             '</div>' +
-            (items.length
-              ? '<div class="premium-tier__list">' + items.map(function (p) {
-                  return '<div class="premium-tier__prize">' +
-                    '<span class="premium-tier__ico">' + icon(p.icon) + '</span>' +
-                    '<div class="premium-tier__body">' +
-                      '<div class="premium-tier__title">' + esc(p.title) + '</div>' +
-                      '<div class="premium-tier__text">' + esc(p.text) + '</div>' +
-                    '</div>' +
-                    '<span class="premium-tier__tag">' + U.badge(p.tag || 'Prêmio', p.badgeStyle || 'gold', null, p) + '</span>' +
-                  '</div>';
-                }).join('') + '</div>'
-              : '<div class="premium-tier__empty">' + icon('plus') + '<span>Nenhum prêmio cadastrado para esta colocação.</span></div>') +
-          '</section>';
-        }).join('') + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="spz-body">' +
+          '<div class="premium-board">' + PREMIUM_PLACES.map(function (place) {
+            var items = activePremium.filter(function (p) { return premiumPlace(p).id === place.id; });
+            var placeIcon = place.id === 'top1' ? 'crown' : (place.id === 'top2' ? 'medal' : (place.id === 'top3' ? 'star' : 'users'));
+            return '<section class="premium-tier premium-tier--' + place.id + '">' +
+              (place.id === 'top1' ? '<img class="premium-tier__art" src="assets/img/premios/elenco-premios.png" alt="" width="300" height="332" loading="lazy" decoding="async" aria-hidden="true">' : '') +
+              '<div class="premium-tier__head">' +
+                '<span class="premium-tier__rank">' + icon(placeIcon) + '<span>' + esc(place.label) + '</span></span>' +
+                U.badge(items.length + (items.length === 1 ? ' prêmio' : ' prêmios'), items.length ? 'gold' : 'muted') +
+              '</div>' +
+              (items.length
+                ? '<div class="premium-tier__list">' + items.map(function (p) {
+                    return '<div class="premium-tier__prize">' +
+                      '<span class="premium-tier__ico">' + icon(p.icon) + '</span>' +
+                      '<div class="premium-tier__body">' +
+                        '<div class="premium-tier__title">' + esc(p.title) + '</div>' +
+                        '<div class="premium-tier__text">' + esc(p.text) + '</div>' +
+                      '</div>' +
+                      '<span class="premium-tier__tag">' + U.badge(p.tag || 'Prêmio', p.badgeStyle || 'gold', null, p) + '</span>' +
+                    '</div>';
+                  }).join('') + '</div>'
+                : '<div class="premium-tier__empty">' + icon('plus') + '<span>Nenhum prêmio cadastrado para esta colocação.</span></div>') +
+            '</section>';
+          }).join('') + '</div>' +
+        '</div>' +
       '</article>';
 
     var achievements = logged
