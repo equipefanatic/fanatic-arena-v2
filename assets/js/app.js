@@ -2053,7 +2053,6 @@
             '<strong class="clan-card__name">' + esc(clanName) + '</strong>' +
             '<span class="clan-card__rank"><span class="clan-card__rankico">' + icon('crown') + '</span><span class="clan-card__rankname">' + esc(clanRankName) + '</span></span>' +
           '</div>' +
-          U.badge('Nível ' + clanLv.level, 'gold', 'crown') +
         '</div>' +
         '<div class="clan-card__xprow">' +
           '<div class="clan-card__pct"><strong>' + Math.round(clanLv.pct) + '%</strong><span>' + (clanLv.next != null ? 'até o nível ' + (clanLv.level + 1) : 'nível máximo') + '</span></div>' +
@@ -10974,7 +10973,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '7.9', date: '30/12/2026 00:50' };
+  var SITE_BUILD = { version: '8.0', date: '30/12/2026 00:55' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
