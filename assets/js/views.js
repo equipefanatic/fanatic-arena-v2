@@ -685,16 +685,23 @@
     }).sort(function (a, b) { return (Number(b.pts) || 0) - (Number(a.pts) || 0); });
     if (!awards.length) return '';
     var f = (last.analysis && last.analysis.fields) || {};
-    var itemsHtml = awards.map(function (a) {
+    function tickerItemHtml(a, isClone) {
       var pts = Number(a.pts) || 0;
-      return '<span class="led-ticker__item">' + esc(a.nick) + ' <b>+' + U.fmt(pts) + ' pt' + (pts === 1 ? '' : 's') + '</b></span>';
-    }).join('');
+      var mem = memberByNick(a.nick);
+      var icons = mem ? U.memberPrefixIcons(mem, { size: 16 }) : '';
+      return '<button class="led-ticker__item" type="button" data-action="open-member" data-nick="' + esc(a.nick) + '" title="Ver perfil de ' + esc(a.nick) + '"' + (isClone ? ' tabindex="-1"' : '') + '>' +
+        icons + '<span class="led-ticker__nick">' + esc(a.nick) + '</span>' +
+        '<b>+' + U.fmt(pts) + ' pt' + (pts === 1 ? '' : 's') + '</b></button>';
+    }
+    var itemsHtml = awards.map(function (a) { return tickerItemHtml(a, false); }).join('');
+    var itemsCloneHtml = awards.map(function (a) { return tickerItemHtml(a, true); }).join('');
     var dur = Math.max(12, awards.length * 4);
-    return '<div class="led-ticker" role="group" aria-label="Últimos pontuadores da última partida enviada' + (f.map ? ': ' + esc(f.map) : '') + '">' +
+    var resultCls = f.result === 'win' ? ' led-ticker--win' : (f.result === 'loss' ? ' led-ticker--loss' : '');
+    return '<div class="led-ticker' + resultCls + '" role="group" aria-label="Últimos pontuadores da última partida enviada' + (f.map ? ': ' + esc(f.map) : '') + '">' +
       '<span class="led-ticker__tag">' + icon('crown') + 'Pontuaram</span>' +
       '<div class="led-ticker__screen"><div class="led-ticker__track" style="--led-dur:' + dur + 's">' +
         '<span class="led-ticker__group">' + itemsHtml + '</span>' +
-        '<span class="led-ticker__group" aria-hidden="true">' + itemsHtml + '</span>' +
+        '<span class="led-ticker__group" aria-hidden="true">' + itemsCloneHtml + '</span>' +
       '</div></div>' +
     '</div>';
   }
