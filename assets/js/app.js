@@ -2381,7 +2381,7 @@
     document.documentElement.classList.add('is-locked');
     var modal = document.querySelector('#modalRoot .modal');
     var focusTarget = modal.querySelector('input:not([type="hidden"]), select, textarea') ||
-      modal.querySelector('.modal__foot .btn--primary, .modal__foot .btn--gold') ||
+      modal.querySelector('.modal__foot .btn--primary, .modal__foot .btn--gold, .modal__foot .btn--reet') ||
       modal.querySelector('.modal__close');
     if (focusTarget) focusTarget.focus({ preventScroll: true });
   }
@@ -2432,7 +2432,7 @@
   function promoMetaBody() {
     return '<div class="promo promo--meta">' +
       '<div class="promo-meta__hero">' +
-        '<span class="promo-meta__badge">' + icon('sparkles') + 'Novidade no site</span>' +
+        '<span class="promo-meta__badge">' + icon('sparkles') + 'Acompanhe seu XP</span>' +
         '<div class="promo-meta__rankrow">' +
           '<img class="promo-meta__img" src="assets/img/patentes/general-de-divisao.png" alt="General de Divisão" width="52" height="52" loading="lazy" decoding="async">' +
           '<div class="promo-meta__rankinfo">' +
@@ -10953,7 +10953,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '7.5', date: '29/12/2026 21:20' };
+  var SITE_BUILD = { version: '7.6', date: '29/12/2026 21:35' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
