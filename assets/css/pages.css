@@ -2825,3 +2825,32 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
   .promo-profile__nick { font-size: 13.5px; }
   .promo-profile__pos { font-size: 9px; padding: 3px 6px; }
 }
+
+/* ==========================================================================
+   CARD META DO CLÃ (sidebar) — identidade do clã + progresso POP XP
+   ========================================================================== */
+.clan-card { position: relative; overflow: hidden; border-color: rgba(213, 165, 38, .24); background: radial-gradient(120% 120% at 100% 0%, rgba(213, 165, 38, .13), transparent 55%), radial-gradient(100% 100% at 0% 100%, rgba(22, 201, 0, .10), transparent 60%), var(--g-card); }
+.clan-card__top { display: flex; align-items: center; gap: 10px; }
+.clan-card__crest { width: 46px; height: 46px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
+.clan-card__crest img { width: 46px; height: 46px; object-fit: contain; display: block; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .55)) drop-shadow(0 0 10px rgba(213, 165, 38, .16)); }
+.clan-card__id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.clan-card__eyebrow { display: inline-flex; align-items: center; gap: 4px; font-family: var(--f-alt); font-size: 9px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--c-gold-light); opacity: .92; }
+.clan-card__eyebrow .ico { width: 10px; height: 10px; }
+.clan-card__name { font-family: var(--f-display); font-size: 15px; font-weight: 800; line-height: 1.2; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clan-card__rank { display: inline-flex; align-items: center; gap: 5px; min-width: 0; margin-top: 1px; }
+.clan-card__rankico { width: 18px; height: 18px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 3px; border: 1px solid rgba(213, 165, 38, .55); background: #0a0a09; color: #FFD84A; box-shadow: 0 0 8px rgba(213, 165, 38, .18); }
+.clan-card__rankico .ico { width: 11px; height: 11px; }
+.clan-card__rankname { font-family: var(--f-alt); font-size: 10.5px; font-weight: 600; color: #E6E6E6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clan-card__top > .badge { flex: none; align-self: flex-start; }
+.clan-card__xprow { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 13px; flex-wrap: wrap; }
+.clan-card__pct { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.clan-card__pct strong { font-family: var(--f-display); font-size: 24px; font-weight: 800; line-height: 1; color: var(--c-gold-light); }
+.clan-card__pct span { font-size: 11.5px; color: var(--c-gray); }
+.clan-card__total { font-family: var(--f-alt); font-size: 11.5px; font-weight: 700; color: #F1F1F1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.clan-card__total small { font-size: 9px; font-weight: 600; letter-spacing: .06em; color: var(--c-gray); }
+.clan-card__xprow + .progress { margin-top: 8px; }
+.clan-card__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.clan-card__stats > div { min-width: 0; padding: 6px 7px; border-radius: 9px; border: 1px solid var(--c-border-dark); background: rgba(10, 10, 10, .55); display: flex; flex-direction: column; gap: 2px; }
+.clan-card__stats span { font-family: var(--f-alt); font-size: 8.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--c-gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clan-card__stats strong { font-family: var(--f-alt); font-size: 10.5px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clan-card__stats > div:first-child strong { color: var(--c-gold-light); }

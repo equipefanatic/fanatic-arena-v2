@@ -1165,7 +1165,7 @@
       siteLogs: [],
       storeOrders: [],
       storeOrdersDeleted: [],
-      clan: { xp: D.clan.xp, rank: D.clan.rank },
+      clan: { name: D.clan.name, rankName: D.clan.rankName, xp: D.clan.xp, rank: D.clan.rank },
       auxTickets: {},
       auxReports: {},
       readNotifications: [],
@@ -2042,15 +2042,29 @@
           '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="activate-points">' + icon('trending-up') + (pointsPrice > 0 ? 'Ativar • ' + fmt(pointsPrice) + ' FG' : 'Ativar agora') + '</button>' +
         '</section>';
 
+    var clanName = String(clanState.name || D.clan.name || 'eQuipeeFANATIC');
+    var clanRankName = String(clanState.rankName || D.clan.rankName || 'BlackOps Battalion');
     var goalCard =
-      '<section class="card" aria-label="Meta do clã">' +
-        '<div class="card__head">' +
-          '<h2 class="card__title">' + icon('crown') + '<span>Meta do Clã</span></h2>' +
+      '<section class="card clan-card" aria-label="Meta do clã">' +
+        '<div class="clan-card__top">' +
+          '<span class="clan-card__crest"><img src="assets/img/logo-fanatic.png" alt="Emblema do clã" width="46" height="46" loading="lazy" decoding="async"></span>' +
+          '<div class="clan-card__id">' +
+            '<span class="clan-card__eyebrow">' + icon('crown') + 'Meta do Clã</span>' +
+            '<strong class="clan-card__name">' + esc(clanName) + '</strong>' +
+            '<span class="clan-card__rank"><span class="clan-card__rankico">' + icon('crown') + '</span><span class="clan-card__rankname">' + esc(clanRankName) + '</span></span>' +
+          '</div>' +
           U.badge('Nível ' + clanLv.level, 'gold', 'crown') +
         '</div>' +
-        '<div class="goal-card__value"><strong>' + Math.round(clanLv.pct) + '%</strong><span>' + (clanLv.next != null ? 'para o nível ' + (clanLv.level + 1) : 'nível máximo') + '</span></div>' +
+        '<div class="clan-card__xprow">' +
+          '<div class="clan-card__pct"><strong>' + Math.round(clanLv.pct) + '%</strong><span>' + (clanLv.next != null ? 'até o nível ' + (clanLv.level + 1) : 'nível máximo') + '</span></div>' +
+          '<span class="clan-card__total">' + fmt(clanState.xp) + ' <small>POP XP</small></span>' +
+        '</div>' +
         U.progress(clanLv.pct, { gold: true, label: 'XP do clã' }) +
-        '<div class="goal-card__foot"><span>' + fmt(clanState.xp) + ' XP' + (clanLv.next != null ? ' • faltam ' + fmt(clanLv.toNext) : '') + '</span><span>' + (clanState.rank ? 'TOP ' + clanState.rank : icon('rocket')) + '</span></div>' +
+        '<div class="clan-card__stats">' +
+          '<div><span>Nível</span><strong>' + clanLv.level + '</strong></div>' +
+          '<div><span>Faltam</span><strong>' + (clanLv.next != null ? fmt(clanLv.toNext) + ' XP' : 'Máximo') + '</strong></div>' +
+          '<div><span>Ranking</span><strong>' + (clanState.rank ? 'TOP ' + clanState.rank : '—') + '</strong></div>' +
+        '</div>' +
       '</section>';
 
     var scoringCard = (route === 'temporada' && H.temporadaScoringCard) ? H.temporadaScoringCard(S) : '';
@@ -9957,7 +9971,9 @@ function openPrintImageModal(id) {
     var xp = parseInt(String(fd.get('xp') || '').replace(/\D/g, ''), 10);
     if (!isFinite(xp) || xp < 0) xp = 0;
     var rank = Math.max(0, Math.round(parseFloat(fd.get('rank')) || 0));
-    S.clan = { xp: xp, rank: rank || null };
+    var name = String(fd.get('name') || '').trim().slice(0, 40) || D.clan.name || 'eQuipeeFANATIC';
+    var rankName = String(fd.get('rankName') || '').trim().slice(0, 40) || D.clan.rankName || 'BlackOps Battalion';
+    S.clan = { name: name, rankName: rankName, xp: xp, rank: rank || null };
     var lv = U.clanLevel(xp);
     adminLog('POP XP do clã atualizado: ' + fmt(xp) + ' XP • nível ' + lv.level + (rank ? ' • TOP ' + rank : '') + '.', 'INFO', 'neon');
     save();
@@ -10958,7 +10974,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '7.8', date: '30/12/2026 00:45' };
+  var SITE_BUILD = { version: '7.9', date: '30/12/2026 00:50' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

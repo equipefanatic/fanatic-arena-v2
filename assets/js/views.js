@@ -3817,6 +3817,8 @@
           cardHead('Meta do Clã (POP XP)', 'crown', { right: U.badge('Nível ' + U.clanLevel((S.clan || {}).xp).level + ((S.clan || {}).rank ? ' • TOP ' + S.clan.rank : ''), 'gold', 'crown') }) +
           '<form id="adminClanForm" data-admin-form="clan" novalidate>' +
             '<div class="form-grid">' +
+              fld('Nome do clã', '<input class="input" id="clName" name="name" type="text" maxlength="40" value="' + esc((S.clan || {}).name || D.clan.name) + '" placeholder="Ex.: eQuipeeFANATIC" required>', { id: 'clName' }) +
+              fld('Patente / divisão do clã', '<input class="input" id="clRankName" name="rankName" type="text" maxlength="40" value="' + esc((S.clan || {}).rankName || D.clan.rankName) + '" placeholder="Ex.: BlackOps Battalion">', { id: 'clRankName' }) +
               fld('XP atual do clã (POP XP)', '<input class="input" id="clXp" name="xp" type="text" inputmode="numeric" value="' + U.fmt((S.clan || {}).xp || 0) + '" placeholder="Ex.: 112.360.164" required>', { id: 'clXp' }) +
               fld('Posição no ranking do clã', '<input class="input" id="clRank" name="rank" type="number" min="0" step="1" inputmode="numeric" value="' + (Number((S.clan || {}).rank) || 0) + '">', { id: 'clRank' }) +
             '</div>' +

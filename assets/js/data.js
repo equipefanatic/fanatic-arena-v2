@@ -527,7 +527,7 @@
        Tabela de níveis fornecida pelo Master: nível 1 = Liberado (0 XP),
        nível 2 = 115.000.000 e +4.000.000 por nível até o 50 (307.000.000),
        nível 51 = 310.000.000. O XP é atualizado manualmente no ADM. */
-    clan: { name: 'eQuipeFANATIC', xp: 112320421, rank: 51 },
+    clan: { name: 'eQuipeeFANATIC', rankName: 'BlackOps Battalion', xp: 112320421, rank: 51 },
     clanLevels: (function () {
       var levels = [0, 0];
       for (var n = 2; n <= 50; n++) levels[n] = 115000000 + (n - 2) * 4000000;
