@@ -774,7 +774,12 @@
        membros com TAG ou sem TAG reconhecidos pelo brasão do clã em prints).
        O catálogo geral (D.players) continua existindo para busca/histórico,
        mas jogador de fora/sem vínculo não entra no ranking. */
-    D.ranking = D.players.filter(function (p) { return !!p.member; }).map(function (p) {
+    D.ranking = D.players.filter(function (p) {
+      if (!p.member) return false;
+      var mm = p.member;
+      // Contas banidas/bloqueadas/suspensas não entram no ranking.
+      return !(mm.role === 'Banido' || mm.status === 'Bloqueada' || mm.status === 'Suspensa');
+    }).map(function (p) {
       return Object.assign({}, p.member, { playerId: p.id, hasAccount: true, playerOrigin: p.origin });
     }).sort(function (a, b) {
       return (b.points - a.points) || (b.wins - a.wins) || (b.kills - a.kills) || String(a.nick).localeCompare(String(b.nick), 'pt-BR');

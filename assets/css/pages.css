@@ -2893,3 +2893,6 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
 .side-top3__avatar:not(.avatar--ring) { box-shadow: 0 0 0 1px rgba(240, 201, 74, .28), 0 5px 12px rgba(0, 0, 0, .45); }
 .ranking-avatar { box-shadow: 0 0 0 1px rgba(240, 201, 74, .26), 0 4px 10px rgba(0, 0, 0, .4); }
 .ranking-avatar.avatar--photo { border-color: rgba(240, 201, 74, .42); }
+.team-member__name { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.team-member__nick { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-member__name .pbp-ico, .team-member__name .ban-tag { flex: none; }

@@ -941,7 +941,7 @@
 
   function viewTemporada(S) {
     var pct = seasonPercent(S);
-    var sort = S.rankingSort === 'wins' || S.rankingSort === 'kills' ? S.rankingSort : 'points';
+    var sort = S.rankingSort === 'wins' || S.rankingSort === 'losses' ? S.rankingSort : 'points';
     var key = sort;
 
     var head = U.pageHead(
@@ -1026,7 +1026,9 @@
       var from = period === 'today' ? new Date().setHours(0, 0, 0, 0)
         : period === 'week' ? now - 7 * 86400000 : now - 30 * 86400000;
       var agg = periodStats(S, from, now + 60000);
-      rankingList = D.members.map(function (m) {
+      rankingList = D.members.filter(function (m) {
+        return m && !(m.role === 'Banido' || m.status === 'Bloqueada' || m.status === 'Suspensa');
+      }).map(function (m) {
         var o = agg[m.nick];
         if (!o) return null;
         return Object.assign({}, m, o, { rank: 0 });
@@ -1056,7 +1058,7 @@
         '</div>' +
         '<div class="card__head ranking-tools" style="padding-top:0">' +
           '<div class="chips" role="group" aria-label="Ordenar ranking">' + [
-            { id: 'points', label: 'Pontos' }, { id: 'wins', label: 'Vitórias' }, { id: 'kills', label: 'Kills' }
+            { id: 'points', label: 'Pontos' }, { id: 'wins', label: 'Vitórias' }, { id: 'losses', label: 'Derrotas' }
           ].map(function (c) {
             return '<button class="chip' + (sort === c.id ? ' is-active' : '') + '" type="button" data-action="sort-ranking" data-sort="' + c.id + '" aria-pressed="' + (sort === c.id) + '">' + c.label + '</button>';
           }).join('') + '</div>' +

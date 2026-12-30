@@ -1696,7 +1696,7 @@
         return '<button class="team-member" type="button" data-action="open-member" data-nick="' + esc(m.nick) + '" title="Ver perfil de ' + esc(m.nick) + '">' +
           U.avatar(m.initials || String(m.nick).slice(0, 2).toUpperCase(), m.tone || (m.role === 'Master' ? 'gold' : 'green'), { size: 30, photo: m.photo || null }) +
           '<span class="team-member__body">' +
-            '<span class="team-member__name">' + esc(m.nick) + '</span>' +
+            '<span class="team-member__name">' + U.memberPrefixIcons(m, { size: 16 }) + '<span class="team-member__nick">' + esc(m.nick) + '</span></span>' +
             '<span class="team-member__role team-member__role--' + (m.role === 'Master' ? 'master' : 'aux') + '">' + esc(m.role) + '</span>' +
           '</span>' +
           '<span class="team-member__status ' + (on ? 'is-online' : 'is-offline') + '"><span class="dot' + (on ? ' dot--online' : '') + '"></span>' + (on ? 'Online' : 'Offline') + '</span>' +
@@ -11038,7 +11038,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '8.6', date: '30/12/2026 01:20' };
+  var SITE_BUILD = { version: '8.7', date: '30/12/2026 01:25' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

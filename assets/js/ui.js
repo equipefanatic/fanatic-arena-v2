@@ -233,7 +233,7 @@
     var out = '';
     if (isBannedMember(r)) out += banTag({ size: size, cls: opts.cls });
     if (r && r.pbRank) out += pbPatentIcon(r.pbRank, { size: size, cls: opts.cls });
-    else if (opts.seal === true && r) out += fntcSeal(r);
+    else if (opts.seal === true && r && !isBannedMember(r)) out += fntcSeal(r);
     return out;
   }
   function isMeNick(nick) {
