@@ -2756,21 +2756,29 @@
     var balancesCard = '<article class="card anim-in" style="--i:5">' +
       cardHead('Saldos dos membros', 'wallet', { right: U.badge(recruited.length + ' membro' + (recruited.length === 1 ? '' : 's'), 'muted') }) +
       (recruited.length
-        ? '<div class="table-wrap"><table class="table">' +
-            '<thead><tr><th>Membro</th><th class="t-right">Saldo FG</th><th class="t-right">Giros</th><th class="t-right">Ação</th></tr></thead>' +
-            '<tbody>' + recruited.map(function (a) {
-              var m = findMember(a.nick);
-              return '<tr>' +
-                '<td><div class="cell-user">' + U.avatar(String(a.nick).slice(0, 2).toUpperCase(), m ? m.tone : 'green', { size: 28, photo: m ? m.photo : null }) +
-                  '<div class="cell-user__meta"><span class="cell-user__name">' + esc(a.nick) + '</span></div></div></td>' +
-                '<td class="t-right"><strong class="gold-value">' + U.fmt(m ? m.fg : (a.fg != null ? a.fg : 0)) + '</strong></td>' +
-                '<td class="t-right"><strong>' + U.fmt(m ? m.bonusSpins : (a.spins != null ? a.spins : 0)) + '</strong></td>' +
-                '<td class="t-right">' + (m || a.hasAccount
-                  ? '<button class="btn btn--gold btn--sm" type="button" data-action="aux-send" data-nick="' + esc(a.nick) + '">' + icon('send') + 'Enviar</button>'
-                  : U.badge('Sem cadastro', 'muted', 'lock')) + '</td>' +
-              '</tr>';
-            }).join('') + '</tbody>' +
-          '</table></div>'
+        ? '<div class="adm-mrow-list">' + recruited.map(function (a) {
+            var m = findMember(a.nick);
+            var role = m ? m.role : 'Membro';
+            var tone = m ? m.tone : 'green';
+            var fgVal = m ? m.fg : (a.fg != null ? a.fg : 0);
+            var spinsVal = m ? m.bonusSpins : (a.spins != null ? a.spins : 0);
+            return '<div class="adm-mrow">' +
+              '<div class="adm-mrow__main">' +
+                U.avatar(String(a.nick).slice(0, 2).toUpperCase(), tone || 'green', { size: 38, photo: m ? m.photo : null, cls: 'adm-mrow__avatar' }) +
+                '<div class="adm-mrow__info">' +
+                  '<div class="adm-mrow__line1">' + (m ? U.memberPrefixIcons(m, { size: 18 }) : '') + '<span class="adm-mrow__nick adm-mrow__nick--static">' + esc(a.nick) + '</span>' + U.badge(role, role === 'Master' ? 'gold' : (role === 'Auxiliar' ? 'online' : 'muted')) + '</div>' +
+                  '<div class="adm-mrow__meta-line">' +
+                    '<span class="adm-mrow__meta"><b>FG</b> <span class="fg-value">' + U.fmt(fgVal) + '<span class="fg-mark" aria-hidden="true">FG</span></span></span>' +
+                    '<span class="adm-mrow__dot">•</span>' +
+                    '<span class="adm-mrow__meta"><b>Giros</b> <strong class="gold-value">' + U.fmt(spinsVal) + '</strong></span>' +
+                  '</div>' +
+                '</div>' +
+              '</div>' +
+              '<div class="adm-mrow__actions">' + (m || a.hasAccount
+                ? '<button class="btn btn--gold btn--sm" type="button" data-action="aux-send" data-nick="' + esc(a.nick) + '">' + icon('send') + 'Enviar</button>'
+                : U.badge('Sem cadastro', 'muted', 'lock')) + '</div>' +
+            '</div>';
+          }).join('') + '</div>'
         : '<div class="empty">' + icon('wallet') + '<strong>Nenhum saldo para mostrar</strong><span>Os membros recrutados aparecem aqui com o saldo de cada um.</span></div>') +
     '</article>';
 
@@ -2909,6 +2917,39 @@
     var statusTone = function (status) {
       return status === 'Aprovada' ? 'online' : (status === 'Pendente' ? 'gold' : 'muted');
     };
+    var roleTone = function (role) {
+      return role === 'Master' ? 'gold' : (role === 'Auxiliar' ? 'online' : (role === 'Banido' ? 'banned' : 'muted'));
+    };
+    var admMeta = function (label, value) {
+      return '<span class="adm-mrow__meta"><b>' + esc(label) + '</b> ' + value + '</span>';
+    };
+    /* Linha compacta de membro para as listas do ADM (sem tabela larga/espalhada). */
+    var admMemberRow = function (u, opts) {
+      opts = opts || {};
+      var meta = [];
+      if (opts.entry !== false) meta.push(admMeta('Entrada', esc(U.dateTime(u.createdAt))));
+      if (opts.patente !== false) meta.push(admMeta('Patente', patenteCell(u)));
+      if (opts.fg) meta.push(admMeta('FG', '<span class="fg-value">' + U.fmt(u.fg) + '<span class="fg-mark" aria-hidden="true">FG</span></span>'));
+      if (opts.spins) meta.push(admMeta('Giros bônus', '<strong class="gold-value">' + U.fmt(u.bonusSpins) + '</strong>'));
+      var avatarTone = u.tone || (u.role === 'Master' ? 'gold' : 'green');
+      var initial = u.initials || String(u.nick || '?').slice(0, 2).toUpperCase();
+      var statusHtml = u.status ? U.badge(u.status, statusTone(u.status), u.status === 'Aprovada' ? 'check' : 'clock') : '';
+      return '<div class="adm-mrow">' +
+        '<div class="adm-mrow__main">' +
+          U.avatar(initial, avatarTone, { size: 38, photo: u.photo || null, cls: 'adm-mrow__avatar' }) +
+          '<div class="adm-mrow__info">' +
+            '<div class="adm-mrow__line1">' +
+              U.memberPrefixIcons(u, { size: 18 }) +
+              '<button class="adm-mrow__nick" type="button" data-action="view-user" data-nick="' + esc(u.nick) + '" title="Ver detalhes de ' + esc(u.nick) + '">' + esc(u.nick) + '</button>' +
+              U.badge(u.role || 'Membro', roleTone(u.role)) +
+              statusHtml +
+            '</div>' +
+            (meta.length ? '<div class="adm-mrow__meta-line">' + meta.join('<span class="adm-mrow__dot">•</span>') + '</div>' : '') +
+          '</div>' +
+        '</div>' +
+        (opts.actions === false ? '' : '<div class="adm-mrow__actions">' + memberActions(u.nick) + '</div>') +
+      '</div>';
+    };
 
     /* ---------- Ações reutilizáveis das listas do editor ADM ---------- */
     var rowActions = function (kind, attr, val, active) {
@@ -2941,21 +2982,9 @@
     };
 
     var usersTable = function (list, withActions) {
-      return '<div class="table-wrap"><table class="table">' +
-        '<thead><tr><th>Membro</th><th class="hide-sm">Entrada (UTC)</th><th>Cargo</th><th class="hide-xs">Patente</th><th class="t-right hide-sm">FG</th><th class="hide-xs">Status</th>' + (withActions ? '<th class="t-right">Ação</th>' : '') + '</tr></thead>' +
-        '<tbody>' + list.map(function (u) {
-          var roleTone = u.role === 'Master' ? 'gold' : (u.role === 'Auxiliar' ? 'online' : (u.role === 'Banido' ? 'banned' : 'muted'));
-          return '<tr>' +
-            '<td><div class="cell-user">' + U.avatar(u.initials, u.tone, { size: 30, photo: u.photo || null }) + '<div class="cell-user__meta">' + U.memberPrefixIcons(u, { size: 18 }) + '<span class="cell-user__name">' + esc(u.nick) + '</span></div></div></td>' +
-            '<td class="hide-sm muted txt-sm nowrap">' + esc(U.dateTime(u.createdAt)) + '</td>' +
-            '<td>' + U.badge(u.role, roleTone) + '</td>' +
-            '<td class="hide-xs nowrap">' + patenteCell(u) + '</td>' +
-            '<td class="t-right hide-sm"><span class="fg-value">' + U.fmt(u.fg) + '<span class="fg-mark" aria-hidden="true">FG</span></span></td>' +
-            '<td class="hide-xs">' + U.badge(u.status, statusTone(u.status), u.status === 'Aprovada' ? 'check' : 'clock') + '</td>' +
-            (withActions ? '<td class="t-right">' + memberActions(u.nick) + '</td>' : '') +
-          '</tr>';
-        }).join('') + '</tbody>' +
-      '</table></div>';
+      return list.map(function (u) {
+        return admMemberRow(u, { entry: true, patente: true, fg: true, spins: false, actions: withActions });
+      }).join('');
     };
 
     var content = '';
@@ -3072,12 +3101,12 @@
         '<article class="card anim-in" style="--i:3">' +
           cardHead('Contas cadastradas', 'users', { right: U.badge(D.members.length + ' contas • ' + nMembro + ' membros • ' + nAux + ' auxiliares' + (nMaster ? ' • ' + nMaster + ' master' : ''), 'muted') }) +
           searchField('users', 'Pesquisar conta por nick, cargo ou status...') +
-          '<div data-table-scope="users">' + usersTable(D.members, true) + '</div>' +
-          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Use <strong>+ FG</strong> ou <strong>+ Giros</strong> para creditar rapidamente, ou <strong>Editar</strong> para alterar cargo, status, patente e estatísticas. A conta logada recebe o saldo/giros direto no próprio saldo; os demais membros recebem o crédito na conta quando abrirem o site (fila de prêmios). Na aba <strong>Entregas</strong> você também adiciona REETFPS, PB Cash e mascotes 3D.</span></div>' +
+          '<div class="adm-mrow-list" data-table-scope="users">' + usersTable(D.members, true) + '</div>' +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Use <strong>FG</strong> ou <strong>Giros</strong> para creditar rapidamente, ou <strong>Editar</strong> para alterar cargo, status, patente e estatísticas. A conta logada recebe o saldo/giros direto no próprio saldo; os demais membros recebem o crédito na conta quando abrirem o site (fila de prêmios). Na aba <strong>Entregas</strong> você também adiciona REETFPS, PB Cash e mascotes 3D.</span></div>' +
         '</article>' +
         '<article class="card anim-in" style="--i:4">' +
           cardHead('Top membros do ranking', 'medal', { link: { label: 'Ver temporada', href: '#/temporada' } }) +
-          U.rankingTable(D.ranking, { compact: false }) +
+          U.rankingTable(D.ranking.slice(0, 10), { compact: false }) +
         '</article>';
     } else if (tab === 'members') {
       var balQ = String((S.admSearch || {}).members || '').toLowerCase();
@@ -3086,23 +3115,13 @@
       var balPages = Math.max(1, Math.ceil(balList.length / BAL_PER));
       var balPage = Math.min(Math.max(0, Number(S.admMembersPage) || 0), balPages - 1);
       var balanceRows = balList.slice(balPage * BAL_PER, balPage * BAL_PER + BAL_PER).map(function (m) {
-        var roleTone = m.role === 'Master' ? 'gold' : (m.role === 'Auxiliar' ? 'online' : (m.role === 'Banido' ? 'banned' : 'muted'));
-        return '<tr>' +
-          '<td><div class="cell-user">' + U.avatar(m.initials, m.tone, { size: 30, photo: m.photo || null }) + '<div class="cell-user__meta">' + U.memberPrefixIcons(m, { size: 18 }) + '<span class="cell-user__name">' + esc(m.nick) + '</span></div></div></td>' +
-          '<td>' + U.badge(m.role, roleTone) + '</td>' +
-          '<td class="t-right"><span class="fg-value">' + U.fmt(m.fg) + '<span class="fg-mark" aria-hidden="true">FG</span></span></td>' +
-          '<td class="t-right"><strong class="gold-value">' + U.fmt(m.bonusSpins) + '</strong></td>' +
-          '<td class="t-right">' + memberActions(m.nick) + '</td>' +
-        '</tr>';
+        return admMemberRow(m, { entry: false, patente: false, fg: true, spins: true, actions: true });
       }).join('');
       content =
         '<article class="card anim-in" style="--i:3">' +
           cardHead('Saldos e giros dos membros', 'wallet', { right: U.badge(U.fmt(totalFg) + ' FG no total • ' + U.fmt(totalBonusSpins) + ' giros bônus', 'gold', 'coins') }) +
           '<div class="field" style="margin-bottom:10px"><input class="input" type="search" data-list-search="members" value="' + esc((S.admSearch || {}).members || '') + '" placeholder="Pesquisar membro por nick ou cargo..."></div>' +
-          '<div class="table-wrap" data-table-scope="members"><table class="table">' +
-            '<thead><tr><th>Membro</th><th>Cargo</th><th class="t-right">Saldo FG</th><th class="t-right">Giros bônus</th><th class="t-right">Ação</th></tr></thead>' +
-            '<tbody>' + balanceRows + '</tbody>' +
-          '</table></div>' +
+          '<div class="adm-mrow-list" data-table-scope="members">' + balanceRows + '</div>' +
           '<div class="draw-pager">' +
             '<button class="btn btn--secondary btn--sm" type="button" data-action="adm-members-page" data-page="' + (balPage - 1) + '"' + (balPage <= 0 ? ' disabled' : '') + '>‹ Anterior</button>' +
             '<span class="txt-sm muted">Página ' + (balPage + 1) + ' de ' + balPages + ' • ' + balList.length + ' membro' + (balList.length === 1 ? '' : 's') + (balQ ? ' encontrados' : '') + '</span>' +
@@ -3113,26 +3132,29 @@
         '<article class="card anim-in" style="--i:4">' +
           cardHead('Carteiras de distribuição', 'life-buoy', { right: U.badge('Auxiliares e Master • renova a cada 30 dias', 'gold', 'clock') }) +
           '<div class="field" style="margin-bottom:10px"><input class="input" type="search" data-list-search="wallets" value="' + esc((S.admSearch || {}).wallets || '') + '" placeholder="Pesquisar auxiliar..."></div>' +
-          '<div class="table-wrap" data-table-scope="wallets"><table class="table">' +
-            '<thead><tr><th>Auxiliar</th><th class="t-right">FG</th><th class="t-right">Giros</th><th class="hide-sm">Última recarga</th><th class="t-right hide-xs">Distribuído</th><th class="t-right">Ação</th></tr></thead>' +
-            '<tbody>' + D.members.filter(function (a) {
-              var wq = String((S.admSearch || {}).wallets || '').toLowerCase();
-              return (a.role === 'Auxiliar' || a.role === 'Master') && (!wq || String(a.nick).toLowerCase().indexOf(wq) !== -1);
-            }).map(function (a) {
-              var w = (S.auxWallets || {})[a.nick] || { fg: 100, spins: 100, at: Date.now() };
-              var grants = (S.auxGrants || []).filter(function (g) { return g.from === a.nick; });
-              var totalFg = grants.reduce(function (acc, g) { return acc + (Number(g.fg) || 0); }, 0);
-              var totalSpins = grants.reduce(function (acc, g) { return acc + (Number(g.spins) || 0); }, 0);
-              return '<tr>' +
-                '<td><div class="cell-user">' + U.avatar(a.initials, a.tone, { size: 28, photo: a.photo || null }) + '<div class="cell-user__meta"><span class="cell-user__name">' + esc(a.nick) + '</span></div></div></td>' +
-                '<td class="t-right"><strong class="gold-value">' + U.fmt(w.fg) + '</strong></td>' +
-                '<td class="t-right"><strong>' + U.fmt(w.spins) + '</strong></td>' +
-                '<td class="hide-sm muted txt-sm">' + esc(U.timeAgo(w.at)) + '</td>' +
-                '<td class="t-right hide-xs txt-sm">' + U.fmt(totalFg) + ' FG • ' + U.fmt(totalSpins) + ' giros</td>' +
-                '<td class="t-right"><button class="btn btn--gold btn--sm" type="button" data-action="aux-wallet-add" data-nick="' + esc(a.nick) + '">' + icon('plus') + 'Saldo</button></td>' +
-              '</tr>';
-            }).join('') + '</tbody>' +
-          '</table></div>' +
+          '<div class="adm-mrow-list" data-table-scope="wallets">' + D.members.filter(function (a) {
+            var wq = String((S.admSearch || {}).wallets || '').toLowerCase();
+            return (a.role === 'Auxiliar' || a.role === 'Master') && (!wq || String(a.nick).toLowerCase().indexOf(wq) !== -1);
+          }).map(function (a) {
+            var w = (S.auxWallets || {})[a.nick] || { fg: 100, spins: 100, at: Date.now() };
+            var grants = (S.auxGrants || []).filter(function (g) { return g.from === a.nick; });
+            var totalFg = grants.reduce(function (acc, g) { return acc + (Number(g.fg) || 0); }, 0);
+            var totalSpins = grants.reduce(function (acc, g) { return acc + (Number(g.spins) || 0); }, 0);
+            return '<div class="adm-mrow">' +
+              '<div class="adm-mrow__main">' +
+                U.avatar(a.initials || String(a.nick).slice(0, 2).toUpperCase(), a.tone || (a.role === 'Master' ? 'gold' : 'green'), { size: 38, photo: a.photo || null, cls: 'adm-mrow__avatar' }) +
+                '<div class="adm-mrow__info">' +
+                  '<div class="adm-mrow__line1">' + U.memberPrefixIcons(a, { size: 18 }) + '<span class="adm-mrow__nick adm-mrow__nick--static">' + esc(a.nick) + '</span>' + U.badge(a.role, roleTone(a.role)) + '</div>' +
+                  '<div class="adm-mrow__meta-line">' +
+                    admMeta('Carteira', '<strong class="gold-value">' + U.fmt(w.fg) + ' FG</strong> • ' + U.fmt(w.spins) + ' giros') +
+                    admMeta('Recarga', esc(U.timeAgo(w.at))) +
+                    admMeta('Distribuído', U.fmt(totalFg) + ' FG • ' + U.fmt(totalSpins) + ' giros') +
+                  '</div>' +
+                '</div>' +
+              '</div>' +
+              '<div class="adm-mrow__actions"><button class="btn btn--gold btn--sm" type="button" data-action="aux-wallet-add" data-nick="' + esc(a.nick) + '">' + icon('plus') + 'Saldo</button></div>' +
+            '</div>';
+          }).join('') + '</div>' +
           '<div class="notice" style="margin-top:12px">' + icon('shield-check') + '<span>Cada auxiliar recebe 100 FG + 100 giros e mais 100 de cada a cada 30 dias. Use <strong>Saldo</strong> para creditar a carteira dele. Todo envio aos membros recrutados aparece em <strong>Logs</strong>.</span></div>' +
         '</article>' +
         '<article class="card anim-in" style="--i:5">' +

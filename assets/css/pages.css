@@ -2948,3 +2948,42 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
   .modal { max-height: calc(100vh * var(--ui-inv) - 40px); }
   .modal--xl { max-height: calc(100vh * var(--ui-inv) - 24px); }
 }
+
+/* ==========================================================================
+   LISTAS COMPACTAS DOS PAINÉIS (ADM, MEMBRO E AUXILIAR) — PC E MOBILE
+   ========================================================================== */
+.adm-mrow-list { display: flex; flex-direction: column; min-width: 0; }
+.adm-mrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid rgba(37, 37, 37, .62); min-width: 0; }
+.adm-mrow:first-child { padding-top: 2px; }
+.adm-mrow:last-child { border-bottom: 0; padding-bottom: 0; }
+.adm-mrow[hidden] { display: none !important; }
+.adm-mrow__main { flex: 1 1 300px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.adm-mrow__avatar { flex: none; border: 1px solid rgba(240, 201, 74, .38); box-shadow: 0 3px 9px rgba(0, 0, 0, .38); }
+.adm-mrow__info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.adm-mrow__line1 { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; min-width: 0; }
+.adm-mrow__nick { background: none; border: 0; padding: 0; margin: 0; font-family: var(--f-alt); font-size: 13px; font-weight: 700; color: var(--c-white); cursor: pointer; text-align: left; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-mrow__nick:hover { color: var(--c-gold-light); text-decoration: underline; }
+.adm-mrow__nick--static { cursor: default; }
+.adm-mrow__nick--static:hover { color: var(--c-white); text-decoration: none; }
+.adm-mrow__meta-line { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; font-size: 10.5px; color: var(--c-gray); line-height: 1.35; min-width: 0; }
+.adm-mrow__meta { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.adm-mrow__meta b { font-family: var(--f-alt); font-size: 9px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #8F8F8F; }
+.adm-mrow__meta .fg-value { font-size: 12px; }
+.adm-mrow__dot { color: #555; font-size: 9px; }
+.adm-mrow__actions { flex: 0 1 auto; display: flex; justify-content: flex-end; align-items: center; max-width: 100%; }
+.adm-mrow__actions .adm-actions { flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.adm-mrow__actions .btn { height: 28px; padding: 0 8px; font-size: 10.5px; gap: 4px; border-radius: 7px; }
+.adm-mrow__actions .btn .ico { width: 12px; height: 12px; }
+@media (max-width: 760px) {
+  .adm-mrow { align-items: flex-start; padding: 10px 0; }
+  .adm-mrow__main { flex-basis: 100%; }
+  .adm-mrow__actions { width: 100%; justify-content: flex-start; }
+  .adm-mrow__actions .adm-actions { justify-content: flex-start; }
+  .adm-mrow__actions .btn { flex: 1 1 auto; justify-content: center; }
+}
+@media (max-width: 900px) {
+  .adm-nav { gap: 6px; }
+  .adm-nav .chip { padding: 6px 9px; font-size: 10.5px; }
+  .fold-card__summary { padding: 12px 14px; }
+  .fold-card__body { padding: 12px 14px 14px; }
+}

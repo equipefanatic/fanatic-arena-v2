@@ -10768,7 +10768,7 @@ function openPrintImageModal(id) {
       }, 320);
     } else if (t.dataset.tableSearch) {
       var q = String(t.value || '').trim().toLowerCase();
-      var rows = document.querySelectorAll('[data-table-scope="' + t.dataset.tableSearch + '"] tbody tr');
+      var rows = document.querySelectorAll('[data-table-scope="' + t.dataset.tableSearch + '"] tbody tr, [data-table-scope="' + t.dataset.tableSearch + '"] .adm-mrow');
       for (var i = 0; i < rows.length; i++) {
         rows[i].hidden = !!q && rows[i].innerText.toLowerCase().indexOf(q) === -1;
       }
@@ -11052,7 +11052,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '9.2', date: '30/12/2026 01:50' };
+  var SITE_BUILD = { version: '9.3', date: '30/12/2026 02:00' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
