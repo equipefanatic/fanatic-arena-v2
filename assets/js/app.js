@@ -626,6 +626,33 @@
     return out;
   }
 
+  function pbKeyFromLegacyPatente(code) {
+    var mm = /^pb-(\d+)$/i.exec(String(code || '').trim());
+    if (!mm) return '';
+    var rankName = (D.pbRanks || {})[Number(mm[1])];
+    if (!rankName) return '';
+    function nn(v) { try { return String(v == null ? '' : v).normalize('NFKC').trim().toLowerCase(); } catch (e) { return String(v == null ? '' : v).trim().toLowerCase(); } }
+    var target = nn(rankName);
+    var hit = (D.pbPatents || []).filter(function (p) { return p && nn(p.name) === target; })[0];
+    return hit ? hit.key : '';
+  }
+  function pbPatenteCodeForKey(key) {
+    var pat = U.pbPatentInfo(key);
+    if (!pat) return '';
+    function nn(v) { try { return String(v == null ? '' : v).normalize('NFKC').trim().toLowerCase(); } catch (e) { return String(v == null ? '' : v).trim().toLowerCase(); } }
+    var target = nn(pat.name);
+    var ranks = D.pbRanks || {};
+    var found = '';
+    Object.keys(ranks).forEach(function (num) {
+      if (!found && nn(ranks[num]) === target) found = 'pb-' + num;
+    });
+    return found;
+  }
+  function pbPatentFromLegacyPatente(code) {
+    var k = pbKeyFromLegacyPatente(code);
+    return k ? U.pbPatentInfo(k) : null;
+  }
+
   function applyAdminData() {
     if (!S) return;
     S.adminData = normalizeAdminData(S.adminData);
@@ -730,6 +757,10 @@
       m.spinsTotal = toInt(m.spinsTotal, b.spinsTotal, 0);
       m.bonusSpins = toInt(m.bonusSpins, b.bonusSpins, 0);
       m.patente = m.patente ? String(m.patente) : null;
+      if (!m.pbRank && m.patente) {
+        var legacyPb = pbKeyFromLegacyPatente(m.patente);
+        if (legacyPb) m.pbRank = legacyPb;
+      }
       m.photo = validPhoto(m.photo);
       if (!m.photo && S.remotePhotos) {
         m.photo = validPhoto(S.remotePhotos[effNick] || S.remotePhotos[b.nick]);
@@ -777,6 +808,10 @@
       dm.deaths = toInt(dm.deaths, 0, 0);
       dm.assists = toInt(dm.assists, 0, 0);
       dm.patente = dm.patente ? String(dm.patente) : null;
+      if (!dm.pbRank && dm.patente) {
+        var legacyPbDm = pbKeyFromLegacyPatente(dm.patente);
+        if (legacyPbDm) dm.pbRank = legacyPbDm;
+      }
       dm.photo = validPhoto(dm.photo);
       D.members.push(dm);
     });
@@ -8734,7 +8769,7 @@ function openPrintImageModal(id) {
       return '<option value="' + s + '"' + (m.status === s ? ' selected' : '') + '>' + s + '</option>';
     }).join('');
     var pbOvEdit = adminMemberOv(nick) || {};
-    var curPbRankEdit = String(pbOvEdit.pbRank || m.pbRank || '').trim().toLowerCase();
+    var curPbRankEdit = String(pbOvEdit.pbRank || m.pbRank || pbKeyFromLegacyPatente(m.patente) || '').trim().toLowerCase();
     var pbRankOpts = '<option value="">Sem patente exibida no ranking</option>' + (D.pbPatents || []).map(function (p) {
       if (!p || !p.key) return '';
       return '<option value="' + esc(p.key) + '"' + (String(p.key).toLowerCase() === curPbRankEdit ? ' selected' : '') + '>' + esc(p.name || p.key) + '</option>';
@@ -8759,8 +8794,7 @@ function openPrintImageModal(id) {
             adminField('Novo nick / ID (login)', '<input class="input" id="amNick" name="newNick" type="text" minlength="2" maxlength="32" value="' + esc(m.nick) + '" autocomplete="off" spellcheck="false" required>', { full: true, id: 'amNick' }) +
             adminField('Cargo', '<select class="select" id="amRole" name="role"' + (isSelf ? ' disabled' : '') + '>' + roleOpts + '</select>', { id: 'amRole' }) +
             adminField('Status da conta', '<select class="select" id="amStatus" name="status">' + statusOpts + '</select>', { id: 'amStatus' }) +
-            adminField('Patente PB', '<select class="select" id="amPatente" name="patente">' + patenteOptions(m.patente) + '</select>', { full: true, id: 'amPatente' }) +
-            adminField('Patente PB exibida no ranking (ícone ao lado do nick)', '<select class="select" id="amPbRank" name="pbRank">' + pbRankOpts + '</select>', { full: true, id: 'amPbRank' }) +
+            adminField('Patente PB (ícone exibido no ranking ao lado do nick)', '<select class="select" id="amPbRank" name="pbRank">' + pbRankOpts + '</select>', { full: true, id: 'amPbRank' }) +
             numField('Saldo FG', 'amFg', 'fg', m.fg, '0.01') +
             numField('Pontos', 'amPoints', 'points', m.points) +
             numField('Vitórias', 'amWins', 'wins', m.wins) +
@@ -8776,7 +8810,7 @@ function openPrintImageModal(id) {
           '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>' +
             (isSelf ? 'Esta é a sua conta logada: saldo FG e giros bônus alteram diretamente o seu saldo. O cargo do Master logado não pode ser alterado. ' : 'As alterações ficam salvas como ajustes do ADM para esta conta. ') +
             'Ao mudar o campo <strong>Novo nick / ID</strong>, o nick vira o novo login e todas as referências (histórico, prints, ranking, bônus, mascote, bingo e carteiras) passam para o novo nick; o antigo fica como alias. ' +
-            'A <strong>Patente PB exibida no ranking</strong> usa a mesma lista de <strong>Minha Patente PB</strong> (com as novas Tenente-Coronel e Coronel) e sincroniza o ícone do membro no site. ' +
+            'A <strong>Patente PB</strong> usa a mesma lista de <strong>Minha Patente PB</strong> (com as novas Tenente-Coronel e Coronel), sincroniza o ícone exibido antes do nick no ranking e atualiza o perfil do membro. ' +
             'Partidas (CFs) = vitórias + derrotas e resultados = giros realizados são recalculados automaticamente.' +
           '</span></div>' +
           adminFormFoot('Salvar conta', 'check') +
@@ -9352,13 +9386,18 @@ function openPrintImageModal(id) {
     if (['Membro', 'Auxiliar', 'Master', 'Banido'].indexOf(role) === -1) role = m.role;
     var status = String(fd.get('status') || m.status);
     if (['Aprovada', 'Pendente', 'Suspensa', 'Bloqueada'].indexOf(status) === -1) status = 'Aprovada';
-    var patenteRaw = String(fd.get('patente') || '').trim().toLowerCase();
-    var patente = patenteRaw || null;
     var hasPbRankField = fd.get('pbRank') != null;
     var pbRankRaw = String(fd.get('pbRank') || '').trim().toLowerCase();
     var validPbRank = '';
     if (hasPbRankField) {
       (D.pbPatents || []).forEach(function (p) { if (p && String(p.key || '').toLowerCase() === pbRankRaw) validPbRank = p.key; });
+    }
+    var patente = null;
+    if (hasPbRankField) {
+      patente = validPbRank ? (pbPatenteCodeForKey(validPbRank) || null) : null;
+    } else {
+      var patenteRaw = String(fd.get('patente') || '').trim().toLowerCase();
+      patente = patenteRaw || null;
     }
     var patch = {
       status: status, patente: patente,
@@ -10991,7 +11030,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '8.2', date: '30/12/2026 00:58' };
+  var SITE_BUILD = { version: '8.3', date: '30/12/2026 01:05' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
