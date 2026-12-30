@@ -3045,8 +3045,9 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
   radial-gradient(90% 80% at 100% 100%, rgba(213, 165, 38, .12), transparent 62%),
   radial-gradient(70% 60% at 0% 0%, rgba(32, 230, 0, .05), transparent 60%),
   linear-gradient(180deg, #0B0D0A 0%, #070907 100%); }
-.spz-body::before { content: ''; position: absolute; right: -46px; bottom: -46px; width: 330px; height: 300px; background: url(../img/premios/luz-premios.jpg) center 30% / cover no-repeat; opacity: .15; mix-blend-mode: screen; pointer-events: none; -webkit-mask-image: radial-gradient(closest-side, #000 15%, transparent 78%); mask-image: radial-gradient(closest-side, #000 15%, transparent 78%); }
+.spz-body::before { content: ''; position: absolute; right: -46px; bottom: -46px; width: 330px; height: 300px; background: url(../img/premios/luz-premios.jpg) center 30% / cover no-repeat; opacity: .18; mix-blend-mode: screen; pointer-events: none; -webkit-mask-image: radial-gradient(closest-side, #000 15%, transparent 78%); mask-image: radial-gradient(closest-side, #000 15%, transparent 78%); }
 .spz-body > * { position: relative; z-index: 1; }
+.spz-body .premium-tier--top4-10 { grid-column: 1 / -1; }
 .premium-tier--top1 { overflow: hidden; }
 .premium-tier--top1 > *:not(.premium-tier__art) { position: relative; z-index: 1; }
 .premium-tier--top1 .premium-tier__art { position: absolute; z-index: 0; right: 8px; bottom: 0; height: 100%; max-height: 118px; width: auto; opacity: .95; pointer-events: none; filter: drop-shadow(0 4px 12px rgba(0, 0, 0, .65)); }
@@ -3061,5 +3062,6 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
   .spz-hero__sub { max-width: 245px; font-size: 11px; }
   .spz-hero__emblem { width: 36px; height: 36px; top: 10px; right: 10px; opacity: .65; }
   .spz-body { padding: 12px 10px 12px; }
+  .spz-body .premium-tier--top4-10 { grid-column: auto; }
   .premium-tier--top1 .premium-tier__art { display: none; }
 }
