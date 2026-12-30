@@ -263,7 +263,7 @@
         return '<tr' + cls + '>' +
           '<td><span class="rank-pos-wrap"><span class="cell-rank' + rankCls + '">' + pos + '</span>' + moveHtml + '</span></td>' +
           '<td><div class="cell-user">' +
-            avatar(r.initials, r.tone, { size: 26, photo: r.photo || null }) +
+            avatar(r.initials, r.tone, { size: 38, photo: r.photo || null, cls: 'ranking-avatar' }) +
             '<div class="cell-user__meta">' + memberPrefixIcons(r, { size: 18, seal: true }) + '<button type="button" class="cell-user__name cell-user__namebtn' + memberNameClass(r) + '" data-action="open-member" data-nick="' + esc(r.nick) + '">' + esc(r.nick) + '</button>' + '<span class="cell-user__tag">' + esc(r.tag) + '</span></div>' +
             (r.pet ? petMarkup(r.pet, { size: 60, owner: r.nick, cls: 'cell-user__pet', roam: true }) : '') +
           '</div></td>' +
@@ -276,7 +276,7 @@
       return '<tr' + cls + '>' +
         '<td><span class="rank-pos-wrap"><span class="cell-rank' + rankCls + '">' + pos + '</span>' + moveHtml + '</span></td>' +
         '<td><div class="cell-user">' +
-          avatar(r.initials, r.tone, { size: compact ? 28 : 30, photo: r.photo || null }) +
+          avatar(r.initials, r.tone, { size: compact ? 34 : 38, photo: r.photo || null, cls: 'ranking-avatar' }) +
           '<div class="cell-user__meta">' + memberPrefixIcons(r, { size: 18, seal: true }) + '<button type="button" class="cell-user__name cell-user__namebtn' + memberNameClass(r) + '" data-action="open-member" data-nick="' + esc(r.nick) + '">' + esc(r.nick) + '</button>' + (compact ? '' : '<span class="cell-user__tag">' + esc(r.tag) + '</span>') + '</div>' +
           (r.pet ? petMarkup(r.pet, { size: compact ? 52 : 60, owner: r.nick, cls: 'cell-user__pet', roam: true }) : '') +
         '</div></td>' +

@@ -2123,7 +2123,7 @@
       var photo = mm && mm.photo ? mm.photo : '';
       return '<button class="side-top3__row" type="button" data-action="open-member" data-nick="' + esc(p.nick) + '">' +
         '<span class="side-top3__pos side-top3__pos--' + (i + 1) + '">' + (i + 1) + 'º</span>' +
-        U.avatar(String(p.nick).slice(0, 2).toUpperCase(), tone, { size: 34, photo: photo, ring: i === 0 ? 'gold' : null }) +
+        U.avatar(String(p.nick).slice(0, 2).toUpperCase(), tone, { size: 44, photo: photo, ring: i === 0 ? 'gold' : null, cls: 'side-top3__avatar' }) +
         '<span class="side-top3__body">' +
           '<span class="side-top3__nameline">' + (mm ? U.memberPrefixIcons(mm, { size: 16 }) : '') + '<span class="side-top3__nick">' + esc(p.nick) + '</span></span>' +
           '<span class="side-top3__sub">' + fmt(p.points) + ' pts • ' + p.wins + ' vitória' + (p.wins === 1 ? '' : 's') + '</span>' +
@@ -5608,7 +5608,8 @@
     holder.innerHTML = U.avatar(holder.dataset.initials || '?', holder.dataset.tone || 'gold', { size: 56, ring: 'gold', photo: validPhoto(photo) || null });
   }
 
-  /* Corta a imagem em quadrado central (256×256) e devolve data URL JPEG. */
+  /* Corta a imagem em quadrado central em alta qualidade (até 512×512, sem
+     ampliar fotos pequenas) e devolve data URL JPEG. */
   function processPhotoFile(file, cb) {
     if (!file || String(file.type || '').indexOf('image/') !== 0) {
       toast('Arquivo inválido', 'Envie uma imagem (PNG, JPG ou WEBP).', 'gold');
@@ -5625,19 +5626,26 @@
       var img = new Image();
       img.onerror = fail;
       img.onload = function () {
+        var srcW = Number(img.naturalWidth || img.width) || 0;
+        var srcH = Number(img.naturalHeight || img.height) || 0;
+        var side = Math.min(srcW, srcH);
+        var outSize = side > 0 ? Math.min(512, Math.round(side)) : 512;
         var canvas = document.createElement('canvas');
-        canvas.width = 256;
-        canvas.height = 256;
+        canvas.width = outSize;
+        canvas.height = outSize;
         var ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#101010';
-        ctx.fillRect(0, 0, 256, 256);
-        var side = Math.min(img.width || 0, img.height || 0);
-        if (side > 0) {
-          ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 256, 256);
-        } else {
-          ctx.drawImage(img, 0, 0, 256, 256);
+        if (ctx) {
+          ctx.imageSmoothingEnabled = true;
+          try { ctx.imageSmoothingQuality = 'high'; } catch (eSmooth) {}
+          ctx.fillStyle = '#101010';
+          ctx.fillRect(0, 0, outSize, outSize);
+          if (side > 0) {
+            ctx.drawImage(img, (srcW - side) / 2, (srcH - side) / 2, side, side, 0, 0, outSize, outSize);
+          } else {
+            ctx.drawImage(img, 0, 0, outSize, outSize);
+          }
         }
-        cb(canvas.toDataURL('image/jpeg', 0.85));
+        cb(canvas.toDataURL('image/jpeg', 0.93));
       };
       img.src = String(reader.result);
     };
@@ -11030,7 +11038,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '8.5', date: '30/12/2026 01:15' };
+  var SITE_BUILD = { version: '8.6', date: '30/12/2026 01:20' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

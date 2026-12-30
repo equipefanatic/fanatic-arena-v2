@@ -2880,3 +2880,16 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
 .mh-hero__name { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .mh-hero__name > span { min-width: 0; overflow-wrap: anywhere; }
 .mh-hero__name .pbp-ico { border-radius: 5px; flex: none; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); }
+
+/* ==========================================================================
+   FOTOS DE PERFIL — mais visíveis, nítidas e com moldura bonita
+   ========================================================================== */
+.avatar--photo { border-color: rgba(240, 201, 74, .38); background: #0f0f0f; }
+.avatar__img { image-rendering: auto; backface-visibility: hidden; }
+.side-top3__row { padding: 8px 9px; gap: 10px; }
+.side-top3__pos { width: 22px; height: 22px; font-size: 10px; }
+.side-top3__nick { font-size: 12.5px; }
+.side-top3__sub { font-size: 10px; }
+.side-top3__avatar:not(.avatar--ring) { box-shadow: 0 0 0 1px rgba(240, 201, 74, .28), 0 5px 12px rgba(0, 0, 0, .45); }
+.ranking-avatar { box-shadow: 0 0 0 1px rgba(240, 201, 74, .26), 0 4px 10px rgba(0, 0, 0, .4); }
+.ranking-avatar.avatar--photo { border-color: rgba(240, 201, 74, .42); }
