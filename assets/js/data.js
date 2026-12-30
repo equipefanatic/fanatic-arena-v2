@@ -562,7 +562,7 @@
     sitePromos: [
       { id: 'meta-pb' },
       { id: 'reet-fps' },
-      { id: 'ia-fanatic' }
+      { id: 'perfil-pb' }
     ],
     sitePromoLinks: {
       reet: 'https://reetfps.com/@fanatic',

@@ -2795,6 +2795,24 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
 .promo-ia__steps > div { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; line-height: 1.35; color: #D4DED4; }
 .promo-ia__steps b { width: 20px; height: 20px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(22, 201, 0, .14); border: 1px solid rgba(22, 201, 0, .45); color: #9CFF8A; font-family: var(--f-alt); font-size: 10.5px; margin-top: 1px; }
 
+/* Card 3 atualizado — patente PB + foto de perfil no ranking da temporada */
+.modal.modal--promo-perfil { border-color: rgba(22, 201, 0, .42); box-shadow: 0 30px 80px rgba(0, 0, 0, .72), 0 0 0 1px rgba(22, 201, 0, .22), 0 0 60px rgba(22, 201, 0, .09); }
+.promo-profile__hero { position: relative; overflow: hidden; border-radius: 14px; padding: 15px; border: 1px solid rgba(22, 201, 0, .34); background: radial-gradient(120% 120% at 100% 0%, rgba(213, 165, 38, .20), transparent 55%), radial-gradient(110% 110% at 0% 100%, rgba(22, 201, 0, .20), transparent 58%), linear-gradient(145deg, #0c150d 0%, #0a0e0a 60%, #080a08 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 12px 28px rgba(0, 0, 0, .35); }
+.promo-profile__tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; border: 1px solid rgba(213, 165, 38, .42); background: rgba(213, 165, 38, .10); color: #FFD84A; font-family: var(--f-alt); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.promo-profile__tag .ico { width: 12px; height: 12px; }
+.promo-profile__mock { display: flex; align-items: center; gap: 11px; margin-top: 12px; padding: 10px 11px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .10); background: rgba(8, 10, 8, .72); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); }
+.promo-profile__avatar { width: 48px; height: 48px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: linear-gradient(180deg, #FFE08A, #D5A526); border: 2px solid rgba(240, 203, 74, .65); color: #0b0c0b; box-shadow: 0 0 18px rgba(213, 165, 38, .28); }
+.promo-profile__avatar .ico { width: 24px; height: 24px; }
+.promo-profile__who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.promo-profile__nick { font-family: var(--f-display); font-size: 14.5px; font-weight: 700; line-height: 1.2; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.promo-profile__rank { display: inline-flex; align-items: center; gap: 6px; font-family: var(--f-alt); font-size: 11px; font-weight: 700; line-height: 1.2; color: #FFD84A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.promo-profile__rank img { width: 22px; height: 22px; flex: none; display: block; border-radius: 5px; object-fit: cover; box-shadow: 0 2px 6px rgba(0, 0, 0, .45); }
+.promo-profile__pos { flex: none; align-self: flex-start; padding: 4px 8px; border-radius: 8px; border: 1px solid rgba(22, 201, 0, .35); background: rgba(22, 201, 0, .10); color: #8CFF7A; font-family: var(--f-alt); font-size: 10px; font-weight: 700; letter-spacing: .06em; white-space: nowrap; }
+.promo-profile__steps { display: flex; flex-direction: column; gap: 8px; margin-top: 13px; }
+.promo-profile__steps > div { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; line-height: 1.35; color: #D4DED4; }
+.promo-profile__steps b { width: 20px; height: 20px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(22, 201, 0, .14); border: 1px solid rgba(22, 201, 0, .45); color: #9CFF8A; font-family: var(--f-alt); font-size: 10.5px; margin-top: 1px; }
+.promo-profile__steps strong { color: #fff; }
+
 @media (max-width: 480px) {
   .promo-reet__links { grid-template-columns: 1fr; }
   .promo-meta__rank { font-size: 14.5px; }
@@ -2802,4 +2820,8 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
   .promo-ia__scan { grid-template-columns: 52px minmax(0, 1fr); gap: 11px; }
   .promo-ia__scanicon { width: 52px; height: 52px; border-radius: 14px; }
   .promo-ia__scanicon .ico { width: 25px; height: 25px; }
+  .promo-profile__avatar { width: 42px; height: 42px; }
+  .promo-profile__avatar .ico { width: 21px; height: 21px; }
+  .promo-profile__nick { font-size: 13.5px; }
+  .promo-profile__pos { font-size: 9px; padding: 3px 6px; }
 }

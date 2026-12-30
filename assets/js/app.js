@@ -2409,7 +2409,7 @@
   function promoList() {
     var list = (D.sitePromos || []).filter(function (p) { return p && p.id; });
     if (list.length) return list;
-    return [{ id: 'meta-pb' }, { id: 'reet-fps' }, { id: 'ia-fanatic' }];
+    return [{ id: 'meta-pb' }, { id: 'reet-fps' }, { id: 'perfil-pb' }];
   }
 
   function promoLinks() {
@@ -2481,24 +2481,29 @@
     '</div>';
   }
 
-  function promoIaBody() {
-    return '<div class="promo promo--ia">' +
-      '<div class="promo-ia__hero">' +
-        '<span class="promo-ia__tag">' + icon('sparkles') + 'IA FANATIC</span>' +
-        '<div class="promo-ia__scan">' +
-          '<span class="promo-ia__scanicon">' + icon('scan') + '</span>' +
-          '<div class="promo-ia__steps">' +
-            '<div><b>1</b><span>Envie o print do placar final da partida</span></div>' +
-            '<div><b>2</b><span>A IA identifica os jogadores do clã e confere o resultado</span></div>' +
-            '<div><b>3</b><span>Pontos e FG entram automaticamente na conta dos premiados</span></div>' +
+  function promoProfileBody() {
+    return '<div class="promo promo--profile">' +
+      '<div class="promo-profile__hero">' +
+        '<span class="promo-profile__tag">' + icon('user') + 'Apareça no ranking da temporada</span>' +
+        '<div class="promo-profile__mock">' +
+          '<span class="promo-profile__avatar">' + icon('user') + '</span>' +
+          '<div class="promo-profile__who">' +
+            '<strong class="promo-profile__nick">Seu nick no ranking</strong>' +
+            '<span class="promo-profile__rank"><img src="assets/img/patentes/general-de-divisao.png" alt="" width="22" height="22" loading="lazy" decoding="async">General de Divisão</span>' +
           '</div>' +
+          '<span class="promo-profile__pos">TOP 10</span>' +
+        '</div>' +
+        '<div class="promo-profile__steps">' +
+          '<div><b>1</b><span>Escolha sua <strong>patente do PB</strong> em Minha Patente PB</span></div>' +
+          '<div><b>2</b><span>Coloque a <strong>foto de perfil</strong> que preferir na sua conta</span></div>' +
+          '<div><b>3</b><span>Apareça com <strong>patente e foto</strong> no ranking da temporada</span></div>' +
         '</div>' +
       '</div>' +
-      '<p class="promo__lead">Sem espera e sem complicação: a <strong>IA FANATIC</strong> lê o placar, valida a partida e libera os <strong>pontos e FG</strong> na hora. Acompanhe seus envios em <strong>Meus prints</strong> e no ranking da temporada.</p>' +
+      '<p class="promo__lead">Agora os membros podem <strong>escolher sua patente do PB</strong> no painel do membro e também <strong>colocar a foto de perfil</strong> que preferirem para aparecer no <strong>ranking da temporada</strong>.</p>' +
       '<ul class="promo__list">' +
-        '<li>Leitura automática do placar e dos nicks FANATIC</li>' +
-        '<li>Aprovação rápida direto pelo site</li>' +
-        '<li>Pontos, FG e estatísticas atualizados para todos os premiados</li>' +
+        '<li>A patente escolhida aparece ao lado do seu nick no ranking e no perfil</li>' +
+        '<li>Foto de perfil personalizada deixando o ranking com a sua identidade</li>' +
+        '<li>Tudo configurado em poucos cliques na <strong>Área do Membro</strong></li>' +
       '</ul>' +
     '</div>';
   }
@@ -2514,12 +2519,12 @@
         foot: '<button class="btn btn--secondary" type="button" data-action="close-modal">Fechar</button>' +
           '<a class="btn btn--reet" href="' + esc(links.reet) + '" target="_blank" rel="noopener" data-action="close-modal">' + icon('arrow-up-right') + 'Aproveitar 50% OFF</a>'
       };
-    } else if (id === 'ia-fanatic') {
+    } else if (id === 'perfil-pb' || id === 'ia-fanatic') {
       opts = {
-        title: 'IA FANATIC valida seu print', eyebrow: 'Novidade no site', icon: 'scan',
-        modalClass: 'modal--promo-ia', body: promoIaBody(),
+        title: 'Escolha sua patente PB e sua foto', eyebrow: 'Novidade no painel do membro', icon: 'user',
+        modalClass: 'modal--promo-perfil', body: promoProfileBody(),
         foot: '<button class="btn btn--secondary" type="button" data-action="close-modal">Agora não</button>' +
-          '<a class="btn btn--gold" href="#/temporada" data-action="close-modal">' + icon('upload') + 'Enviar meu print</a>'
+          '<a class="btn btn--gold" href="#/membro" data-action="close-modal">' + icon('user') + 'Personalizar meu perfil</a>'
       };
     } else {
       opts = {
@@ -10953,7 +10958,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '7.6', date: '29/12/2026 21:35' };
+  var SITE_BUILD = { version: '7.7', date: '29/12/2026 21:45' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
