@@ -2363,9 +2363,10 @@
     lastFocused = document.activeElement;
     var tone = opts.tone === 'gold' ? ' modal--gold' : '';
     var size = opts.size ? ' modal--' + opts.size : '';
+    var extra = opts.modalClass ? ' ' + opts.modalClass : '';
     document.getElementById('modalRoot').innerHTML =
       '<div class="modal-backdrop">' +
-        '<div class="modal' + tone + size + '" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1">' +
+        '<div class="modal' + tone + size + extra + '" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1">' +
           '<div class="modal__head">' +
             '<div class="modal__heading">' +
               (opts.icon ? '<span class="modal__icon">' + icon(opts.icon) + '</span>' : '') +
@@ -2395,6 +2396,177 @@
     if (lastFocused && document.contains(lastFocused)) lastFocused.focus({ preventScroll: true });
     lastFocused = null;
     pendingConfirm = null;
+  }
+
+  /* ==========================================================================
+     CARDS PROMOCIONAIS DE ABERTURA
+     Um card por sessão do navegador. Fechar/recarregar/navegar não reabre;
+     somente ao fechar o navegador e abrir de novo aparece o próximo da lista.
+     ========================================================================== */
+  var PROMO_SESSION_KEY = 'fanaticArenaV2.promoShown';
+  var PROMO_LAST_PREFIX = 'fanaticArenaV2.promoLast.';
+
+  function promoList() {
+    var list = (D.sitePromos || []).filter(function (p) { return p && p.id; });
+    if (list.length) return list;
+    return [{ id: 'meta-pb' }, { id: 'reet-fps' }, { id: 'ia-fanatic' }];
+  }
+
+  function promoLinks() {
+    var wa = '', dc = '';
+    (D.groups || []).forEach(function (g) {
+      if (!g) return;
+      if (/whats/i.test(g.name || '')) wa = g.href || wa;
+      if (/discord/i.test(g.name || '')) dc = g.href || dc;
+    });
+    var reet = '';
+    (D.partners || []).forEach(function (p) { if (p && /reet/i.test(p.name || '')) reet = p.href || reet; });
+    var cfg = D.sitePromoLinks || {};
+    return {
+      reet: cfg.reet || reet || 'https://reetfps.com/@fanatic',
+      whatsapp: cfg.whatsapp || wa || '#',
+      discord: cfg.discord || dc || '#'
+    };
+  }
+
+  function promoMetaBody() {
+    return '<div class="promo promo--meta">' +
+      '<div class="promo-meta__hero">' +
+        '<span class="promo-meta__badge">' + icon('sparkles') + 'Novidade no site</span>' +
+        '<div class="promo-meta__rankrow">' +
+          '<img class="promo-meta__img" src="assets/img/patentes/general-de-divisao.png" alt="General de Divisão" width="52" height="52" loading="lazy" decoding="async">' +
+          '<div class="promo-meta__rankinfo">' +
+            '<span class="promo-meta__label">Sua patente PB</span>' +
+            '<strong class="promo-meta__rank">General de Divisão</strong>' +
+            '<span class="promo-meta__next">Meta: General de Exército</span>' +
+          '</div>' +
+          '<span class="promo-meta__arrow">' + icon('arrow-right') + '</span>' +
+          '<img class="promo-meta__img promo-meta__img--goal" src="assets/img/patentes/general-de-exercito.png" alt="General de Exército" width="44" height="44" loading="lazy" decoding="async">' +
+        '</div>' +
+        '<div class="promo-meta__bar"><span style="width:28%"></span></div>' +
+        '<div class="promo-meta__xp"><span>EXP TOTAL</span><strong>11.894.274 <small>/ 16.680.520</small></strong></div>' +
+        '<div class="promo-meta__chips">' +
+          '<span><b>+300 mil</b> XP/dia</span>' +
+          '<span><b>16 dias</b> de previsão</span>' +
+          '<span><b>média</b> automática</span>' +
+        '</div>' +
+      '</div>' +
+      '<p class="promo__lead">Acompanhe seu <strong>XP diário</strong> e descubra quanto falta para a próxima patente. Registre o que você fez hoje e o site calcula sua <strong>média</strong>, a <strong>meta diária</strong> e a <strong>previsão de dias</strong> sozinho.</p>' +
+      '<ul class="promo__list">' +
+        '<li>Escolha sua patente em <strong>Minha Patente PB</strong></li>' +
+        '<li>Registre o XP do dia e veja a previsão mudar na hora</li>' +
+        '<li>Simule: 100 mil, 300 mil, 500 mil ou 1 milhão de XP por dia</li>' +
+      '</ul>' +
+    '</div>';
+  }
+
+  function promoReetBody() {
+    var links = promoLinks();
+    return '<div class="promo promo--reet">' +
+      '<div class="promo-reet__banner">' +
+        '<div class="promo-reet__top">' +
+          '<img class="promo-reet__logo" src="assets/img/logo-reet.png" alt="REET FPS" width="180" height="43" loading="lazy" decoding="async">' +
+          '<span class="promo-reet__off">50% OFF</span>' +
+        '</div>' +
+        '<div class="promo-reet__headline">Acesso <strong>REETFPS</strong> por 30 dias</div>' +
+        '<div class="promo-reet__pricerow"><span class="promo-reet__old">R$ 69,98</span><strong class="promo-reet__price">R$ 34,99</strong><span class="promo-reet__period">/ 30 dias</span></div>' +
+        '<div class="promo-reet__save">' + icon('percent') + ' 50% de desconto exclusivo para a comunidade FANATIC</div>' +
+        '<div class="promo-reet__links">' +
+          '<a class="promo-social promo-social--whatsapp" href="' + esc(links.whatsapp) + '" target="_blank" rel="noopener" data-action="close-modal">' + icon('whatsapp') + 'WhatsApp</a>' +
+          '<a class="promo-social promo-social--discord" href="' + esc(links.discord) + '" target="_blank" rel="noopener" data-action="close-modal">' + icon('discord') + 'Discord</a>' +
+          '<a class="promo-social promo-social--reet" href="' + esc(links.reet) + '" target="_blank" rel="noopener" data-action="close-modal">' + icon('arrow-up-right') + 'REET FPS</a>' +
+        '</div>' +
+      '</div>' +
+      '<p class="promo__lead">Parceiro oficial da FANATIC: garanta <strong>30 dias de acesso ao REETFPS</strong> por <strong>R$ 34,99</strong> (50% de desconto) e entre nos nossos grupos oficiais de <strong>WhatsApp</strong> e <strong>Discord</strong>.</p>' +
+    '</div>';
+  }
+
+  function promoIaBody() {
+    return '<div class="promo promo--ia">' +
+      '<div class="promo-ia__hero">' +
+        '<span class="promo-ia__tag">' + icon('sparkles') + 'IA FANATIC</span>' +
+        '<div class="promo-ia__scan">' +
+          '<span class="promo-ia__scanicon">' + icon('scan') + '</span>' +
+          '<div class="promo-ia__steps">' +
+            '<div><b>1</b><span>Envie o print do placar final da partida</span></div>' +
+            '<div><b>2</b><span>A IA identifica os jogadores do clã e confere o resultado</span></div>' +
+            '<div><b>3</b><span>Pontos e FG entram automaticamente na conta dos premiados</span></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<p class="promo__lead">Sem espera e sem complicação: a <strong>IA FANATIC</strong> lê o placar, valida a partida e libera os <strong>pontos e FG</strong> na hora. Acompanhe seus envios em <strong>Meus prints</strong> e no ranking da temporada.</p>' +
+      '<ul class="promo__list">' +
+        '<li>Leitura automática do placar e dos nicks FANATIC</li>' +
+        '<li>Aprovação rápida direto pelo site</li>' +
+        '<li>Pontos, FG e estatísticas atualizados para todos os premiados</li>' +
+      '</ul>' +
+    '</div>';
+  }
+
+  function openSitePromo(promo) {
+    var id = promo && promo.id;
+    var links = promoLinks();
+    var opts = null;
+    if (id === 'reet-fps') {
+      opts = {
+        title: 'REET FPS com 50% OFF', eyebrow: 'Parceria FANATIC', icon: 'sparkles',
+        modalClass: 'modal--promo-reet', body: promoReetBody(),
+        foot: '<button class="btn btn--secondary" type="button" data-action="close-modal">Fechar</button>' +
+          '<a class="btn btn--reet" href="' + esc(links.reet) + '" target="_blank" rel="noopener" data-action="close-modal">' + icon('arrow-up-right') + 'Aproveitar 50% OFF</a>'
+      };
+    } else if (id === 'ia-fanatic') {
+      opts = {
+        title: 'IA FANATIC valida seu print', eyebrow: 'Novidade no site', icon: 'scan',
+        modalClass: 'modal--promo-ia', body: promoIaBody(),
+        foot: '<button class="btn btn--secondary" type="button" data-action="close-modal">Agora não</button>' +
+          '<a class="btn btn--gold" href="#/temporada" data-action="close-modal">' + icon('upload') + 'Enviar meu print</a>'
+      };
+    } else {
+      opts = {
+        title: 'Nova Meta de Patente PB', eyebrow: 'Novidade no site', icon: 'target', tone: 'gold',
+        modalClass: 'modal--promo-meta', body: promoMetaBody(),
+        foot: '<button class="btn btn--secondary" type="button" data-action="close-modal">Agora não</button>' +
+          '<a class="btn btn--gold" href="#/membro" data-action="close-modal">' + icon('target') + 'Ver minha meta de XP</a>'
+      };
+    }
+    openModal(opts);
+  }
+
+  function promoSessionShown() {
+    try { return sessionStorage.getItem(PROMO_SESSION_KEY) === '1'; } catch (e) { return false; }
+  }
+  function promoLastKey() {
+    return PROMO_LAST_PREFIX + (isLoggedIn() ? accountKey(SELF_NICK) : 'visitante');
+  }
+  function maybeOpenSitePromo() {
+    if (promoSessionShown()) return true;
+    var root = document.getElementById('modalRoot');
+    if (root && root.innerHTML.trim()) return false;
+    var view = document.getElementById('view');
+    if (!view || !view.innerHTML.trim() || /Carregando\.\.\./.test(view.textContent || '')) return false;
+    var list = promoList();
+    if (!list.length) return true;
+    var lastId = '';
+    try { lastId = localStorage.getItem(promoLastKey()) || ''; } catch (e) {}
+    var lastIdx = -1;
+    for (var i = 0; i < list.length; i++) if (list[i].id === lastId) lastIdx = i;
+    var nextIdx = list.length > 1 ? (lastIdx + 1) % list.length : 0;
+    var picked = list[nextIdx];
+    try { sessionStorage.setItem(PROMO_SESSION_KEY, '1'); } catch (e2) {}
+    try { localStorage.setItem(promoLastKey(), picked.id); } catch (e3) {}
+    openSitePromo(picked);
+    return true;
+  }
+  function scheduleSitePromo() {
+    if (promoSessionShown()) return;
+    var tries = 0;
+    function attempt() {
+      if (promoSessionShown()) return;
+      if (maybeOpenSitePromo()) return;
+      tries++;
+      if (tries <= 30) setTimeout(attempt, 1200);
+    }
+    setTimeout(attempt, 1600);
   }
 
   function confirmModal(opts) {
@@ -10781,7 +10953,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '7.4', date: '29/12/2026 16:55' };
+  var SITE_BUILD = { version: '7.5', date: '29/12/2026 21:20' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
@@ -11022,6 +11194,7 @@ function openPrintImageModal(id) {
         if (!document.hidden) pollSharedSite();
       });
     }
+    scheduleSitePromo();
   }
 
   function safeInit() {

@@ -555,6 +555,21 @@
        Cada item reflete os dados ao vivo e é atualizado a cada refresh. */
     notifications: [],
 
+    /* ---------- Cards promocionais de abertura (um por sessão do navegador) ----------
+       A ordem é a sequência de rotação: cada vez que o navegador é fechado e
+       aberto de novo, o próximo card da lista aparece (nunca o mesmo em seguida).
+       Para adicionar/remover, edite a lista e o conteúdo em app.js. */
+    sitePromos: [
+      { id: 'meta-pb' },
+      { id: 'reet-fps' },
+      { id: 'ia-fanatic' }
+    ],
+    sitePromoLinks: {
+      reet: 'https://reetfps.com/@fanatic',
+      whatsapp: 'https://chat.whatsapp.com/2PQMAzBpH3B98FjBNle3ji',
+      discord: 'https://discord.gg/Cf9A3XmaC6'
+    },
+
     /* ---------- Eventos da Arena (sidebar direita) ---------- */
     events: [
       { title: 'Sorteio Relâmpago 5.000 FG', text: 'Bilhete por 10 FG • Encerra em breve', badge: 'Ativo', img: 'assets/img/art-04.jpg', route: '#/sorteios' }
