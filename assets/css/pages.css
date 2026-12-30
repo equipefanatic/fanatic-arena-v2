@@ -2906,6 +2906,20 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
 .team-member__name { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .team-member__nick { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .team-member__name .pbp-ico, .team-member__name .ban-tag { flex: none; }
+/* Cards recolhíveis (Meus envios de print / Partidas aprovadas) */
+.fold-card { padding: 0; overflow: hidden; }
+.fold-card__details { display: block; }
+.fold-card__summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 14px 16px; user-select: none; transition: background-color .18s ease; }
+.fold-card__summary::-webkit-details-marker { display: none; }
+.fold-card__summary:hover { background: rgba(213, 165, 38, .04); }
+.fold-card__title { margin: 0; }
+.fold-card__meta { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.fold-card__chev { flex: none; width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid var(--c-border); background: rgba(255, 255, 255, .03); color: var(--c-gold-light); transition: transform .2s ease, border-color .18s ease, background-color .18s ease; }
+.fold-card__chev .ico { width: 14px; height: 14px; }
+.fold-card__summary:hover .fold-card__chev { border-color: var(--c-gold-border); background: rgba(213, 165, 38, .08); }
+.fold-card__details[open] .fold-card__chev { transform: rotate(180deg); }
+.fold-card__body { padding: 13px 16px 16px; border-top: 1px solid var(--c-border-dark); }
+.fold-card__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-bottom: 10px; }
 .team-topic { display: flex; align-items: center; gap: 8px; margin: 7px 2px 0; color: var(--c-gold-light); font-family: var(--f-alt); font-size: 8.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
 .team-topic::before, .team-topic::after { content: ''; height: 1px; flex: 1; background: linear-gradient(90deg, transparent, rgba(213, 165, 38, .4)); }
 .team-topic::after { transform: scaleX(-1); }

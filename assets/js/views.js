@@ -2640,24 +2640,34 @@
     var myPoints = 0;
     approvedMine.forEach(function (m) { (m.awards || []).forEach(function (w) { if (D.canonicalNick(w.nick) === selfCanon) myPoints += w.pts || 0; }); });
 
-    var prints = '<article class="card anim-in" style="--i:6">' +
-      '<div class="card__head" style="flex-wrap:wrap">' +
-        '<h2 class="card__title">' + icon('scan') + '<span>Meus envios de print</span></h2>' +
-        '<div class="adm-head-actions">' +
-          (claimable.length ? '<button class="btn btn--gold btn--sm" type="button" data-action="claim-all-match-fg">' + icon('coins') + 'Resgatar tudo (+' + U.fmt(claimTotal) + ' FG)</button>' : '') +
-          '<button class="btn btn--secondary btn--sm" type="button" data-action="open-print-upload">' + icon('upload') + 'Enviar print</button>' +
+    var prints = '<article class="card fold-card anim-in" style="--i:6">' +
+      '<details class="fold-card__details">' +
+        '<summary class="fold-card__summary">' +
+          '<span class="card__title fold-card__title">' + icon('scan') + '<span>Meus envios de print</span></span>' +
+          '<span class="fold-card__meta">' +
+            U.badge(mineAll.length + ' envio' + (mineAll.length === 1 ? '' : 's'), 'muted') +
+            U.badge(approvedMine.length + ' aprovada' + (approvedMine.length === 1 ? '' : 's'), approvedMine.length ? 'gold' : 'muted', 'check-circle') +
+            (claimable.length ? U.badge('FG a resgatar', 'gold', 'coins') : '') +
+            '<span class="fold-card__chev">' + icon('chevron-down') + '</span>' +
+          '</span>' +
+        '</summary>' +
+        '<div class="fold-card__body">' +
+          '<div class="fold-card__actions">' +
+            (claimable.length ? '<button class="btn btn--gold btn--sm" type="button" data-action="claim-all-match-fg">' + icon('coins') + 'Resgatar tudo (+' + U.fmt(claimTotal) + ' FG)</button>' : '') +
+            '<button class="btn btn--secondary btn--sm" type="button" data-action="open-print-upload">' + icon('upload') + 'Enviar print</button>' +
+          '</div>' +
+          '<div class="stat-tiles" style="margin-bottom:10px">' +
+            U.statTile('image', U.fmt(mineAll.length), 'Prints enviados') +
+            U.statTile('check-circle', U.fmt(approvedMine.length), 'Aprovadas', { gold: true }) +
+            U.statTile('star', U.fmt(myPoints), 'Pontos ganhos', { gold: true }) +
+            U.statTile('coins', U.fmt(fgReceived), 'FG recebido', { gold: true }) +
+          '</div>' +
+          (myPrints.length
+            ? '<div class="print-list">' + myPrints.map(function (m) { return printRowHtml(m, false); }).join('') + '</div>'
+            : '<div class="empty">' + icon('image') + '<strong>Nenhum print enviado ainda</strong><span>Envie o print do placar final da partida para pontuar na temporada.</span><button class="btn btn--primary btn--sm" style="margin-top:8px" type="button" data-action="open-print-upload">' + icon('upload') + 'Enviar meu primeiro print</button></div>') +
+          '<div class="notice" style="margin-top:12px">' + icon('cpu') + '<span><strong>IA FANATIC ativa:</strong> ela lê o placar de cima para baixo, identifica os nicks FANATIC, o mapa, o resultado e as estatísticas e <strong>aprova ou recusa sozinha</strong> quando confirma resultado, membros do clã e ordem/colocação. O que ficar ilegível vira <strong>null</strong> e vai para conferência do ADM — nada é inventado. O FG aprovado fica disponível para resgate dentro do prazo.</span></div>' +
         '</div>' +
-      '</div>' +
-      '<div class="stat-tiles" style="margin-bottom:10px">' +
-        U.statTile('image', U.fmt(mineAll.length), 'Prints enviados') +
-        U.statTile('check-circle', U.fmt(approvedMine.length), 'Aprovadas', { gold: true }) +
-        U.statTile('star', U.fmt(myPoints), 'Pontos ganhos', { gold: true }) +
-        U.statTile('coins', U.fmt(fgReceived), 'FG recebido', { gold: true }) +
-      '</div>' +
-      (myPrints.length
-        ? '<div class="print-list">' + myPrints.map(function (m, i) { return printRowHtml(m, false, { open: i === 0 }); }).join('') + '</div>'
-        : '<div class="empty">' + icon('image') + '<strong>Nenhum print enviado ainda</strong><span>Envie o print do placar final da partida para pontuar na temporada.</span><button class="btn btn--primary btn--sm" style="margin-top:8px" type="button" data-action="open-print-upload">' + icon('upload') + 'Enviar meu primeiro print</button></div>') +
-      '<div class="notice" style="margin-top:12px">' + icon('cpu') + '<span><strong>IA FANATIC ativa:</strong> ela lê o placar de cima para baixo, identifica os nicks FANATIC, o mapa, o resultado e as estatísticas e <strong>aprova ou recusa sozinha</strong> quando confirma resultado, membros do clã e ordem/colocação. O que ficar ilegível vira <strong>null</strong> e vai para conferência do ADM — nada é inventado. O FG aprovado fica disponível para resgate dentro do prazo.</span></div>' +
+      '</details>' +
     '</article>';
 
     return head + profile + stats + pbGoalCard(S) + pbPatentCard(S) + prints + '<div class="grid grid--2">' + ledger + items + '</div>' + achBadges + myPrizes;
@@ -2777,12 +2787,23 @@
     var approvedPrints = (S.matchPrints || []).filter(function (m) { return m && m.status === 'approved'; })
       .slice().sort(function (a, b) { return (b.approvedAt || b.at || 0) - (a.approvedAt || a.at || 0); });
     var recentApproved = approvedPrints.slice(0, 10);
-    var approvedPrintsCard = '<article class="card anim-in" style="--i:6">' +
-      cardHead('Partidas aprovadas (corrigir)', 'check-circle', { right: U.badge(approvedPrints.length + ' aprovada' + (approvedPrints.length === 1 ? '' : 's'), approvedPrints.length ? 'gold' : 'muted', 'check-circle') }) +
-      (recentApproved.length
-        ? '<div class="print-list">' + recentApproved.map(function (m) { return printRowHtml(m, true, { aux: true }); }).join('') + '</div>'
-        : '<div class="empty">' + icon('scan') + '<strong>Nenhuma partida aprovada ainda</strong><span>Quando uma partida for aprovada (pelo site ou manualmente), ela aparece aqui para você conferir e corrigir se precisar.</span></div>') +
-      '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Use <strong>Corrigir</strong> para reabrir uma partida já aprovada (automática ou manualmente), ajustar a colocação dos membros, trocar quem entrou/saiu ou mudar o resultado. Os pontos são recalculados e migram de quem saiu para quem entrou; o saldo de FG nunca fica negativo.</span></div>' +
+    var approvedPrintsCard = '<article class="card fold-card anim-in" style="--i:6">' +
+      '<details class="fold-card__details">' +
+        '<summary class="fold-card__summary">' +
+          '<span class="card__title fold-card__title">' + icon('check-circle') + '<span>Partidas aprovadas (corrigir)</span></span>' +
+          '<span class="fold-card__meta">' +
+            U.badge(approvedPrints.length + ' aprovada' + (approvedPrints.length === 1 ? '' : 's'), approvedPrints.length ? 'gold' : 'muted', 'check-circle') +
+            (recentApproved.length ? U.badge('Últimas ' + recentApproved.length, 'muted') : '') +
+            '<span class="fold-card__chev">' + icon('chevron-down') + '</span>' +
+          '</span>' +
+        '</summary>' +
+        '<div class="fold-card__body">' +
+          (recentApproved.length
+            ? '<div class="print-list">' + recentApproved.map(function (m) { return printRowHtml(m, true, { aux: true }); }).join('') + '</div>'
+            : '<div class="empty">' + icon('scan') + '<strong>Nenhuma partida aprovada ainda</strong><span>Quando uma partida for aprovada (pelo site ou manualmente), ela aparece aqui para você conferir e corrigir se precisar.</span></div>') +
+          '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>Use <strong>Corrigir</strong> para reabrir uma partida já aprovada (automática ou manualmente), ajustar a colocação dos membros, trocar quem entrou/saiu ou mudar o resultado. Os pontos são recalculados e migram de quem saiu para quem entrou; o saldo de FG nunca fica negativo.</span></div>' +
+        '</div>' +
+      '</details>' +
     '</article>';
 
     return head + stats + printsCard +
