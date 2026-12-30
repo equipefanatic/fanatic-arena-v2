@@ -2854,3 +2854,26 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
 .clan-card__stats span { font-family: var(--f-alt); font-size: 8.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--c-gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .clan-card__stats strong { font-family: var(--f-alt); font-size: 10.5px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .clan-card__stats > div:first-child strong { color: var(--c-gold-light); }
+.clan-card__rankico { padding: 0; overflow: hidden; background: #000; border-color: rgba(213, 165, 38, .5); }
+.clan-card__rankico img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.clan-card__pb { flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 3px; border-radius: 9px; border: 1px solid rgba(213, 165, 38, .34); background: rgba(8, 8, 8, .72); box-shadow: 0 4px 12px rgba(0, 0, 0, .38); }
+.clan-card__pb .pbp-ico { display: block; border-radius: 6px; }
+
+/* ==========================================================================
+   PATENTE PB ANTES DO NICK (somente ícone, sem nome)
+   ========================================================================== */
+.pbp-ico { display: inline-block; flex: none; object-fit: cover; border-radius: 4px; vertical-align: middle; }
+.cell-user__meta { column-gap: 5px; }
+.cell-user__pb { margin-left: 0; margin-right: 0; }
+.cell-user__pb .pbp-ico { display: block; }
+.podium__name { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.podium__name > span { min-width: 0; }
+.podium__name .pbp-ico { border-radius: 4px; box-shadow: 0 2px 6px rgba(0, 0, 0, .45); }
+.podium__name .fntc-seal { vertical-align: 0; }
+.hl-tile__value { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.hl-tile__valtext { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hl-tile__value .pbp-ico { border-radius: 4px; box-shadow: 0 2px 6px rgba(0, 0, 0, .45); }
+.profile-card__name .pbp-ico { border-radius: 5px; flex: none; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); }
+.mh-hero__name { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.mh-hero__name > span { min-width: 0; overflow-wrap: anywhere; }
+.mh-hero__name .pbp-ico { border-radius: 5px; flex: none; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); }

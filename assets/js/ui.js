@@ -167,8 +167,7 @@
           avatar(p.initials, p.tone || 'green', { size: size, ring: 'gold', photo: p.photo || null }) +
         '</div>' +
         (p.pet ? petMarkup(p.pet, { size: 84, owner: p.nick, cls: 'podium__pet' }) : '') +
-        '<div class="podium__name" title="' + esc(p.nick) + '">' + esc(p.nick) + (p.pbRank ? '' : fntcSeal(p)) + '</div>' +
-        (p.pbRank ? '<div class="podium__pb">' + pbPatentBadge(p.pbRank, { size: 20, name: true }) + '</div>' : '') +
+        '<div class="podium__name" title="' + esc(p.nick) + '">' + (p.pbRank ? pbPatentIcon(p.pbRank, { size: 18 }) : fntcSeal(p)) + '<span>' + esc(p.nick) + '</span></div>' +
         '<div class="podium__pts">' + fmt(p.points) + ' pts</div>' +
         '<div class="podium__base"><span class="podium__rank">' + p.rank + '</span>' + (function(){ var mv=(window.FANATIC_DATA&&window.FANATIC_DATA.rankMove&&window.FANATIC_DATA.rankMove[p.nick])||'same'; var mi=mv==='up'?'<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3M3.5 5.5 6 3l2.5 2.5"/></svg>':(mv==='down'?'<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v6M3.5 6.5 6 9l2.5-2.5"/></svg>':'<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h6"/></svg>'); var ml=mv==='up'?'Subiu':(mv==='down'?'Desceu':'Mesma posição'); return '<span class="rank-move rank-move--'+mv+'" title="'+ml+'" aria-label="'+ml+'">'+mi+'</span>'; })() + '<span class="podium__place">' + places[p.rank] + '</span></div>' +
       '</button>';
@@ -211,6 +210,14 @@
       (showName ? '<span class="pbp-badge__name">' + esc(p.name) + '</span>' : '') +
     '</span>';
   }
+  /* Ícone da patente PB sozinho (sem nome) para exibir antes do nick do membro. */
+  function pbPatentIcon(key, opts) {
+    opts = opts || {};
+    var p = pbPatentInfo(key);
+    if (!p) return '';
+    var size = Number(opts.size) > 0 ? Number(opts.size) : 18;
+    return '<img class="pbp-ico' + (opts.cls ? ' ' + opts.cls : '') + '" src="' + esc(p.img) + '" alt="" title="Patente PB: ' + esc(p.name) + '" width="' + size + '" height="' + size + '" style="width:' + size + 'px;height:' + size + 'px" loading="lazy" decoding="async">';
+  }
   function isMeNick(nick) {
     var u = window.FANATIC_DATA && window.FANATIC_DATA.user;
     return !!(u && u.nick && u.nick === nick);
@@ -239,7 +246,7 @@
           '<td><span class="rank-pos-wrap"><span class="cell-rank' + rankCls + '">' + pos + '</span>' + moveHtml + '</span></td>' +
           '<td><div class="cell-user">' +
             avatar(r.initials, r.tone, { size: 26, photo: r.photo || null }) +
-            '<div class="cell-user__meta"><button type="button" class="cell-user__name cell-user__namebtn' + memberNameClass(r) + '" data-action="open-member" data-nick="' + esc(r.nick) + '">' + esc(r.nick) + '</button>' + (r.pbRank ? '<span class="cell-user__pb">' + pbPatentBadge(r.pbRank, { size: 18, name: true }) + '</span>' : fntcSeal(r)) + '<span class="cell-user__tag">' + esc(r.tag) + '</span></div>' +
+            '<div class="cell-user__meta">' + (r.pbRank ? '<span class="cell-user__pb">' + pbPatentIcon(r.pbRank, { size: 18 }) + '</span>' : fntcSeal(r)) + '<button type="button" class="cell-user__name cell-user__namebtn' + memberNameClass(r) + '" data-action="open-member" data-nick="' + esc(r.nick) + '">' + esc(r.nick) + '</button>' + '<span class="cell-user__tag">' + esc(r.tag) + '</span></div>' +
             (r.pet ? petMarkup(r.pet, { size: 60, owner: r.nick, cls: 'cell-user__pet', roam: true }) : '') +
           '</div></td>' +
           '<td class="t-right"><strong class="gold-value">' + fmt(r.points) + '</strong></td>' +
@@ -252,7 +259,7 @@
         '<td><span class="rank-pos-wrap"><span class="cell-rank' + rankCls + '">' + pos + '</span>' + moveHtml + '</span></td>' +
         '<td><div class="cell-user">' +
           avatar(r.initials, r.tone, { size: compact ? 28 : 30, photo: r.photo || null }) +
-          '<div class="cell-user__meta"><button type="button" class="cell-user__name cell-user__namebtn' + memberNameClass(r) + '" data-action="open-member" data-nick="' + esc(r.nick) + '">' + esc(r.nick) + '</button>' + (r.pbRank ? '<span class="cell-user__pb">' + pbPatentBadge(r.pbRank, { size: 18, name: true }) + '</span>' : fntcSeal(r)) + (compact ? '' : '<span class="cell-user__tag">' + esc(r.tag) + '</span>') + '</div>' +
+          '<div class="cell-user__meta">' + (r.pbRank ? '<span class="cell-user__pb">' + pbPatentIcon(r.pbRank, { size: 18 }) + '</span>' : fntcSeal(r)) + '<button type="button" class="cell-user__name cell-user__namebtn' + memberNameClass(r) + '" data-action="open-member" data-nick="' + esc(r.nick) + '">' + esc(r.nick) + '</button>' + (compact ? '' : '<span class="cell-user__tag">' + esc(r.tag) + '</span>') + '</div>' +
           (r.pet ? petMarkup(r.pet, { size: compact ? 52 : 60, owner: r.nick, cls: 'cell-user__pet', roam: true }) : '') +
         '</div></td>' +
         (compact ? '' : '<td class="t-right hide-sm">' + fmt(r.matches) + '</td><td class="t-right hide-xs">' + fmt(r.wins) + '</td>') +
@@ -397,6 +404,7 @@
     patenteName: patenteName,
     patenteFull: patenteFull,
     pbPatentInfo: pbPatentInfo,
-    pbPatentBadge: pbPatentBadge
+    pbPatentBadge: pbPatentBadge,
+    pbPatentIcon: pbPatentIcon
   };
 })();

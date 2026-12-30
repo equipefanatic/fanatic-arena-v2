@@ -2044,6 +2044,7 @@
 
     var clanName = String(clanState.name || D.clan.name || 'eQuipeeFANATIC');
     var clanRankName = String(clanState.rankName || D.clan.rankName || 'BlackOps Battalion');
+    var myClanPb = U.pbPatentInfo(S.pbRank || (D.user && D.user.pbRank) || '');
     var goalCard =
       '<section class="card clan-card" aria-label="Meta do clã">' +
         '<div class="clan-card__top">' +
@@ -2051,8 +2052,9 @@
           '<div class="clan-card__id">' +
             '<span class="clan-card__eyebrow">' + icon('crown') + 'Meta do Clã</span>' +
             '<strong class="clan-card__name">' + esc(clanName) + '</strong>' +
-            '<span class="clan-card__rank"><span class="clan-card__rankico">' + icon('crown') + '</span><span class="clan-card__rankname">' + esc(clanRankName) + '</span></span>' +
+            '<span class="clan-card__rank"><span class="clan-card__rankico"><img src="assets/img/clan-blackops.png" alt="" width="18" height="18" loading="lazy" decoding="async"></span><span class="clan-card__rankname">' + esc(clanRankName) + '</span></span>' +
           '</div>' +
+          (myClanPb ? '<span class="clan-card__pb" title="Sua patente PB: ' + esc(myClanPb.name) + '">' + U.pbPatentIcon(myClanPb.key, { size: 28 }) + '</span>' : '') +
         '</div>' +
         '<div class="clan-card__xprow">' +
           '<div class="clan-card__pct"><strong>' + Math.round(clanLv.pct) + '%</strong><span>' + (clanLv.next != null ? 'até o nível ' + (clanLv.level + 1) : 'nível máximo') + '</span></div>' +
@@ -2088,7 +2090,7 @@
         '<span class="side-top3__pos side-top3__pos--' + (i + 1) + '">' + (i + 1) + 'º</span>' +
         U.avatar(String(p.nick).slice(0, 2).toUpperCase(), tone, { size: 34, photo: photo, ring: i === 0 ? 'gold' : null }) +
         '<span class="side-top3__body">' +
-          '<span class="side-top3__nameline"><span class="side-top3__nick">' + esc(p.nick) + '</span>' + (mm && mm.pbRank ? U.pbPatentBadge(mm.pbRank, { size: 15, name: true, cls: 'pbp-badge--tight' }) : '') + '</span>' +
+          '<span class="side-top3__nameline">' + (mm && mm.pbRank ? U.pbPatentIcon(mm.pbRank, { size: 16 }) : '') + '<span class="side-top3__nick">' + esc(p.nick) + '</span></span>' +
           '<span class="side-top3__sub">' + fmt(p.points) + ' pts • ' + p.wins + ' vitória' + (p.wins === 1 ? '' : 's') + '</span>' +
         '</span>' + icon('chevron-right') +
       '</button>';
@@ -8151,8 +8153,7 @@ function openPrintImageModal(id) {
         U.avatar(initials, tone, { size: 62, ring: 'gold', photo: photo }) +
         (pet ? U.petMarkup(pet, { size: 110, owner: nick, cls: 'mh-hero__pet' }) : '') +
         '<div class="mh-hero__meta">' +
-          '<div class="mh-hero__name">' + esc(nick) + '</div>' +
-          (member && member.pbRank ? '<div class="mh-hero__pb">' + U.pbPatentBadge(member.pbRank, { size: 20, name: true }) + '</div>' : '') +
+          '<div class="mh-hero__name">' + (member && member.pbRank ? U.pbPatentIcon(member.pbRank, { size: 24 }) : '') + '<span>' + esc(nick) + '</span></div>' +
           '<div class="mh-hero__sub">' + esc(role) + ' • #' + esc(String(rank)) + ' no ranking</div>' +
         '</div>' +
         memberReactionHtml(nick) +
@@ -8732,6 +8733,12 @@ function openPrintImageModal(id) {
     var statusOpts = statuses.map(function (s) {
       return '<option value="' + s + '"' + (m.status === s ? ' selected' : '') + '>' + s + '</option>';
     }).join('');
+    var pbOvEdit = adminMemberOv(nick) || {};
+    var curPbRankEdit = String(pbOvEdit.pbRank || m.pbRank || '').trim().toLowerCase();
+    var pbRankOpts = '<option value="">Sem patente exibida no ranking</option>' + (D.pbPatents || []).map(function (p) {
+      if (!p || !p.key) return '';
+      return '<option value="' + esc(p.key) + '"' + (String(p.key).toLowerCase() === curPbRankEdit ? ' selected' : '') + '>' + esc(p.name || p.key) + '</option>';
+    }).join('');
     function numField(label, id, name, value, step) {
       return adminField(label, '<input class="input" id="' + id + '" name="' + name + '" type="number" min="0" step="' + (step || '1') + '" inputmode="decimal" value="' + esc(String(value)) + '" required>', { id: id });
     }
@@ -8753,6 +8760,7 @@ function openPrintImageModal(id) {
             adminField('Cargo', '<select class="select" id="amRole" name="role"' + (isSelf ? ' disabled' : '') + '>' + roleOpts + '</select>', { id: 'amRole' }) +
             adminField('Status da conta', '<select class="select" id="amStatus" name="status">' + statusOpts + '</select>', { id: 'amStatus' }) +
             adminField('Patente PB', '<select class="select" id="amPatente" name="patente">' + patenteOptions(m.patente) + '</select>', { full: true, id: 'amPatente' }) +
+            adminField('Patente PB exibida no ranking (ícone ao lado do nick)', '<select class="select" id="amPbRank" name="pbRank">' + pbRankOpts + '</select>', { full: true, id: 'amPbRank' }) +
             numField('Saldo FG', 'amFg', 'fg', m.fg, '0.01') +
             numField('Pontos', 'amPoints', 'points', m.points) +
             numField('Vitórias', 'amWins', 'wins', m.wins) +
@@ -8768,6 +8776,7 @@ function openPrintImageModal(id) {
           '<div class="notice" style="margin-top:12px">' + icon('info') + '<span>' +
             (isSelf ? 'Esta é a sua conta logada: saldo FG e giros bônus alteram diretamente o seu saldo. O cargo do Master logado não pode ser alterado. ' : 'As alterações ficam salvas como ajustes do ADM para esta conta. ') +
             'Ao mudar o campo <strong>Novo nick / ID</strong>, o nick vira o novo login e todas as referências (histórico, prints, ranking, bônus, mascote, bingo e carteiras) passam para o novo nick; o antigo fica como alias. ' +
+            'A <strong>Patente PB exibida no ranking</strong> usa a mesma lista de <strong>Minha Patente PB</strong> (com as novas Tenente-Coronel e Coronel) e sincroniza o ícone do membro no site. ' +
             'Partidas (CFs) = vitórias + derrotas e resultados = giros realizados são recalculados automaticamente.' +
           '</span></div>' +
           adminFormFoot('Salvar conta', 'check') +
@@ -9345,6 +9354,12 @@ function openPrintImageModal(id) {
     if (['Aprovada', 'Pendente', 'Suspensa', 'Bloqueada'].indexOf(status) === -1) status = 'Aprovada';
     var patenteRaw = String(fd.get('patente') || '').trim().toLowerCase();
     var patente = patenteRaw || null;
+    var hasPbRankField = fd.get('pbRank') != null;
+    var pbRankRaw = String(fd.get('pbRank') || '').trim().toLowerCase();
+    var validPbRank = '';
+    if (hasPbRankField) {
+      (D.pbPatents || []).forEach(function (p) { if (p && String(p.key || '').toLowerCase() === pbRankRaw) validPbRank = p.key; });
+    }
     var patch = {
       status: status, patente: patente,
       points: numVal('points', 0, true), wins: numVal('wins', 0, true), losses: numVal('losses', 0, true),
@@ -9352,6 +9367,7 @@ function openPrintImageModal(id) {
       spinsTotal: numVal('spinsTotal', 0, true),
       photo: validPhoto(fd.get('photo'))
     };
+    if (hasPbRankField) { patch.pbRank = validPbRank || ''; patch.pbRankAt = Date.now(); }
     var fg = numVal('fg', 0, false);
     var bonusSpins = numVal('bonusSpins', 0, true);
     var newPass = String(fd.get('newPassword') || '');
@@ -9397,6 +9413,7 @@ function openPrintImageModal(id) {
       if (targetIsSelf) {
         S.fg = fg;
         S.bonusSpins = bonusSpins;
+        if (hasPbRankField) S.pbRank = validPbRank || '';
         if (S.profile) {
           if (patch.photo) S.profile.photo = patch.photo;
           else delete S.profile.photo;
@@ -9408,6 +9425,7 @@ function openPrintImageModal(id) {
       } else {
         A.members[targetNick] = Object.assign({}, A.members[targetNick] || {}, patch, { role: role, fg: fg, bonusSpins: bonusSpins });
       }
+      if (hasPbRankField && !validPbRank) delete A.members[targetNick].pbRank;
       Object.keys(A.members).forEach(function (k) {
         if (k !== targetNick && nickKeyOf(k) === oldKey) delete A.members[k];
       });
@@ -10973,7 +10991,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '8.0', date: '30/12/2026 00:55' };
+  var SITE_BUILD = { version: '8.2', date: '30/12/2026 00:58' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

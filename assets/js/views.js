@@ -51,6 +51,17 @@
     var m = D.members.filter(function (x) { return x.nick === nick; })[0];
     return m && m.photo ? m.photo : null;
   }
+  function memberByNick(nick) {
+    if (!nick) return null;
+    var canon = D.canonicalNick ? D.canonicalNick(nick) : nick;
+    return (D.members || []).filter(function (x) {
+      return x && (x.nick === nick || (D.canonicalNick && D.canonicalNick(x.nick) === canon));
+    })[0] || null;
+  }
+  function memberPbRank(nick) {
+    var m = memberByNick(nick);
+    return m && m.pbRank ? m.pbRank : '';
+  }
   // Master e Auxiliar podem corrigir partidas já aprovadas (manual ou pelo site).
   function canCorrectPrints() {
     var u = D.user || {};
@@ -506,10 +517,12 @@
     function tile(kind, iconName, label, value, sub, attrs, tone, cta) {
       var tl = tone || 'neon';
       var badgeIcon = kind === 'map' ? iconName : (tl === 'gold' ? 'crown' : (iconName === 'swords' ? 'swords' : 'flame'));
+      var pbKey = kind === 'person' ? memberPbRank(value) : '';
+      var valueInner = (pbKey ? U.pbPatentIcon(pbKey, { size: 18 }) : '') + '<span class="hl-tile__valtext">' + esc(value) + '</span>';
       var inner = '<span class="hl-tile__aura" aria-hidden="true"></span>' +
         '<span class="hl-tile__kicker">' + icon(iconName) + '<span>' + esc(label) + '</span></span>' +
         (kind === 'map' ? mediaMap(value, badgeIcon) : mediaPerson(value, badgeIcon)) +
-        '<span class="hl-tile__body"><strong class="hl-tile__value">' + esc(value) + '</strong>' + (sub ? '<span class="hl-tile__sub">' + esc(sub) + '</span>' : '') + '</span>' +
+        '<span class="hl-tile__body"><strong class="hl-tile__value">' + valueInner + '</strong>' + (sub ? '<span class="hl-tile__sub">' + esc(sub) + '</span>' : '') + '</span>' +
         (attrs ? '<span class="hl-tile__cta"><span>' + esc(cta || 'Ver detalhes') + '</span>' + icon('chevron-right') + '</span>' : '');
       var cls = 'hl-tile hl-tile--' + tl + ' hl-tile--' + (kind === 'map' ? 'map' : 'person') + (attrs ? '' : ' hl-tile--empty');
       return attrs
@@ -2464,8 +2477,7 @@
       '<section class="card profile-card anim-in" style="--i:1">' +
         U.avatar(u.initials, 'gold', { size: 82, cls: 'avatar--ring', photo: u.photo || null }) +
         '<div class="profile-card__info">' +
-          '<div class="profile-card__name">' + esc(u.nick) + U.badge(u.plan, 'gold', 'crown') + U.badge('Verificado', 'online', 'badge-check') + '</div>' +
-          (selPbProfile ? '<div class="profile-card__pb">' + U.pbPatentBadge(selPbProfile.key, { size: 20, name: true }) + '</div>' : '') +
+          '<div class="profile-card__name">' + (selPbProfile ? U.pbPatentIcon(selPbProfile.key, { size: 24 }) : '') + '<span class="profile-card__nick">' + esc(u.nick) + '</span>' + U.badge(u.plan, 'gold', 'crown') + U.badge('Verificado', 'online', 'badge-check') + '</div>' +
           '<div class="profile-card__tag">' + esc(u.tag) + ' • ' + esc(u.team) + ' • Membro desde ' + esc(u.since) + (u.patente ? ' • Patente ' + esc(U.patenteFull(u.patente)) : '') + '</div>' +
           '<div class="profile-card__level">' + U.progressBlock('Aproveitamento em partidas', winRate, winRateTxt + ' • ' + U.fmt(u.wins) + 'V / ' + U.fmt(u.losses) + 'D') + '</div>' +
         '</div>' +
