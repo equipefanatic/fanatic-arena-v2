@@ -89,6 +89,14 @@
        a sua no painel do membro e ela aparece junto do nick no ranking do site.
        Mais patentes podem ser adicionadas depois nesta lista. */
     pbPatents: [
+      { key: 'tenente-coronel-1', name: 'Tenente-Coronel 1', img: 'assets/img/patentes/tenente-coronel-1.png', stars: 0 },
+      { key: 'tenente-coronel-2', name: 'Tenente-Coronel 2', img: 'assets/img/patentes/tenente-coronel-2.png', stars: 0 },
+      { key: 'tenente-coronel-3', name: 'Tenente-Coronel 3', img: 'assets/img/patentes/tenente-coronel-3.png', stars: 0 },
+      { key: 'tenente-coronel-4', name: 'Tenente-Coronel 4', img: 'assets/img/patentes/tenente-coronel-4.png', stars: 0 },
+      { key: 'tenente-coronel-5', name: 'Tenente-Coronel 5', img: 'assets/img/patentes/tenente-coronel-5.png', stars: 0 },
+      { key: 'coronel-1', name: 'Coronel 1', img: 'assets/img/patentes/coronel-1.png', stars: 0 },
+      { key: 'coronel-2', name: 'Coronel 2', img: 'assets/img/patentes/coronel-2.png', stars: 0 },
+      { key: 'coronel-3', name: 'Coronel 3', img: 'assets/img/patentes/coronel-3.png', stars: 0 },
       { key: 'coronel-4', name: 'Coronel 4', img: 'assets/img/patentes/coronel-4.png', stars: 0 },
       { key: 'coronel-5', name: 'Coronel 5', img: 'assets/img/patentes/coronel-5.png', stars: 0 },
       { key: 'general-de-brigada', name: 'General de Brigada', img: 'assets/img/patentes/general-de-brigada.png', stars: 1 },
