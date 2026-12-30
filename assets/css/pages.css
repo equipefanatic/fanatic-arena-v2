@@ -1805,7 +1805,7 @@ button.bingo-card__cell:hover:not(.is-marked) { border-color: rgba(240, 201, 75,
 .print-zoom.is-zooming .print-zoom__hint { opacity:0; }
 
 /* Conferência de print - layout organizado (lado a lado no PC) */
-.modal--xl { width: min(1240px, 96vw); }
+.modal--xl { width: min(1240px, 96%); }
 .print-review-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(360px, .95fr);
@@ -2901,3 +2901,26 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
 .team-topic::after { transform: scaleX(-1); }
 .team-member__role--member { color: #DCDCDC; opacity: .88; }
 .team-member--member { border-color: rgba(213, 165, 38, .25); background: rgba(213, 165, 38, .04); }
+
+/* ==========================================================================
+   MONITORES GRANDES / ALTA RESOLUÇÃO — aumenta o site inteiro proporcionalmente
+   para textos, fotos e ícones de patente ficarem maiores e mais nítidos.
+   ========================================================================== */
+@media (min-width: 1500px) and (min-height: 700px) {
+  :root { --ui-zoom: 1.08; --ui-inv: 0.925926; }
+}
+@media (min-width: 1700px) and (min-height: 760px) {
+  :root { --ui-zoom: 1.16; --ui-inv: 0.862069; }
+}
+@media (min-width: 1850px) and (min-height: 800px) {
+  :root { --ui-zoom: 1.20; --ui-inv: 0.833333; }
+}
+@media (min-width: 2280px) and (min-height: 1000px) {
+  :root { --ui-zoom: 1.28; --ui-inv: 0.78125; }
+}
+@media (min-width: 1500px) and (min-height: 700px) {
+  body { zoom: var(--ui-zoom); }
+  .sidebar-left, .sidebar-right { max-height: calc(100vh * var(--ui-inv) - var(--header-h) - 34px); }
+  .modal { max-height: calc(100vh * var(--ui-inv) - 40px); }
+  .modal--xl { max-height: calc(100vh * var(--ui-inv) - 24px); }
+}
