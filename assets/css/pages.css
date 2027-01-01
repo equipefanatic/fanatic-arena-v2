@@ -3075,3 +3075,7 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
 .event-card--promo .event-card__meta { padding-right: 40px; }
 .event-card--promo .event-card__title { font-size: 12.5px; }
 .event-card--promo .event-card__text { font-size: 10.5px; }
+
+/* Meta de Patente PB: "Falta para a meta" em destaque (valor em XP) */
+.pb-side-goal__stats > div.pb-side-goal__stat--wide { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; }
+.pb-side-goal__stats > div.pb-side-goal__stat--wide strong { font-size: 14px; color: var(--c-gold-light); overflow: visible; }

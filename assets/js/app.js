@@ -6268,28 +6268,31 @@
     var todayEntry = entries.filter(function (e) { return e.date === todayKey; })[0];
     var todayXp = todayEntry ? (Number(todayEntry.xp) || 0) : 0;
     var meNick = (D.user && D.user.nick) || SELF_NICK || 'Membro';
-    var stat1Label = 'Falta', stat1Val = fmt(remaining) + ' XP';
-    var stat2Label = '', stat2Val = '';
+    var statItems = [];
     var footLine = '';
     if (remaining <= 0) {
-      stat1Label = 'Meta'; stat1Val = 'Concluída';
-      stat2Label = 'Alcançado'; stat2Val = fmt(targetXp) + ' XP';
+      statItems.push({ label: 'Meta', val: 'Concluída', wide: true });
+      statItems.push({ label: 'Alcançado', val: fmt(targetXp) + ' XP' });
       footLine = 'Edite a meta para mirar a próxima patente.';
-    } else if (mode === 'days' && daysGoal > 0) {
-      stat1Label = daysLeft > 0 ? 'Meta diária' : 'Falta';
-      stat1Val = daysLeft > 0 ? fmt(needPerDay) + ' XP/dia' : fmt(remaining) + ' XP';
-      stat2Label = 'Previsão'; stat2Val = estDays + ' dia' + (estDays === 1 ? '' : 's');
-      footLine = (hasActualPace ? 'Sua média: ' + fmt(avgRounded) + ' XP/dia em ' + loggedDays + ' dia' + (loggedDays === 1 ? '' : 's') + ' • ' : '') +
-        (daysLeft > 0 ? ('restam ' + daysLeft + ' dia' + (daysLeft === 1 ? '' : 's') + ' no plano.') : 'prazo encerrado.');
-    } else if (mode === 'perDay' && perDayGoal > 0) {
-      stat1Label = 'Meta diária'; stat1Val = fmt(dynamicGoal) + ' XP/dia';
-      stat2Label = 'Previsão'; stat2Val = estDays + ' dia' + (estDays === 1 ? '' : 's');
-      footLine = hasActualPace
-        ? ('Sua média: ' + fmt(avgRounded) + ' XP/dia em ' + loggedDays + ' dia' + (loggedDays === 1 ? '' : 's') + ' • conclusão ' + finTxt + '.')
-        : ('Sem registros ainda: ritmo inicial de ' + fmt(perDayGoal) + ' XP/dia • conclusão ' + finTxt + '.');
     } else {
-      stat2Label = 'Hoje'; stat2Val = todayXp > 0 ? '+' + fmt(todayXp) + ' XP' : '—';
-      footLine = 'Registre o XP do dia para o cronograma acompanhar seu ritmo.';
+      statItems.push({ label: 'Falta para a meta', val: fmt(remaining) + ' XP', wide: true });
+      if (mode === 'days' && daysGoal > 0) {
+        if (daysLeft > 0) statItems.push({ label: 'Meta diária', val: fmt(needPerDay) + ' XP/dia' });
+        else statItems.push({ label: 'Prazo', val: 'Encerrado' });
+        statItems.push({ label: 'Previsão', val: estDays + ' dia' + (estDays === 1 ? '' : 's') });
+        footLine = (hasActualPace ? 'Sua média: ' + fmt(avgRounded) + ' XP/dia em ' + loggedDays + ' dia' + (loggedDays === 1 ? '' : 's') + ' • ' : '') +
+          (daysLeft > 0 ? ('restam ' + daysLeft + ' dia' + (daysLeft === 1 ? '' : 's') + ' no plano.') : 'prazo encerrado.');
+      } else if (mode === 'perDay' && perDayGoal > 0) {
+        statItems.push({ label: 'Meta diária', val: fmt(dynamicGoal) + ' XP/dia' });
+        statItems.push({ label: 'Previsão', val: estDays + ' dia' + (estDays === 1 ? '' : 's') });
+        footLine = hasActualPace
+          ? ('Sua média: ' + fmt(avgRounded) + ' XP/dia em ' + loggedDays + ' dia' + (loggedDays === 1 ? '' : 's') + ' • conclusão ' + finTxt + '.')
+          : ('Sem registros ainda: ritmo inicial de ' + fmt(perDayGoal) + ' XP/dia • conclusão ' + finTxt + '.');
+      } else {
+        statItems.push({ label: 'Hoje', val: todayXp > 0 ? '+' + fmt(todayXp) + ' XP' : '—' });
+        statItems.push({ label: 'Registrado', val: fmt(sumEntries) + ' XP' });
+        footLine = 'Registre o XP do dia para o cronograma acompanhar seu ritmo.';
+      }
     }
     return '<section class="card pb-side-goal" aria-label="Meta de Patente PB">' +
       '<div class="card__head pb-side-goal__head">' +
@@ -6313,8 +6316,9 @@
         '<span class="pb-side-goal__xpnum"><strong>' + fmt(currentXp) + '</strong> <small>/ ' + fmt(targetXp) + '</small> <em>(' + Math.round(pct) + '%)</em></span>' +
       '</div>' +
       '<div class="pb-side-goal__stats">' +
-        '<div><span>' + esc(stat1Label) + '</span><strong>' + esc(stat1Val) + '</strong></div>' +
-        (stat2Label ? '<div><span>' + esc(stat2Label) + '</span><strong>' + esc(stat2Val) + '</strong></div>' : '') +
+        statItems.map(function (st) {
+          return '<div' + (st.wide ? ' class="pb-side-goal__stat--wide"' : '') + '><span>' + esc(st.label) + '</span><strong>' + esc(st.val) + '</strong></div>';
+        }).join('') +
       '</div>' +
       '<p class="pb-side-goal__hint">' + esc(footLine) + '</p>' +
       '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="pbgoal-log">' + icon('plus') + 'Registrar XP de hoje</button>' +
@@ -11215,7 +11219,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '9.8', date: '30/12/2026 02:10' };
+  var SITE_BUILD = { version: '9.9', date: '01/01/2027 05:20' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
