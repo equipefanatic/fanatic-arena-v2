@@ -2175,7 +2175,7 @@
           '<div><span>Faltam</span><strong>' + esc(clanMissingShow) + '</strong></div>' +
           '<div><span>Ranking</span><strong>' + (clanState.rank ? 'TOP ' + clanState.rank : '—') + '</strong></div>' +
         '</div>' +
-        (pbClan ? '<div class="clan-card__sync">' + icon('check-circle') + '<span>Dados oficiais do Point Blank' + (pbClan.members ? ' • ' + pbClan.members + (pbClan.maxMembers ? '/' + pbClan.maxMembers : '') + ' membros' : '') + (pbSyncState.at ? ' • ' + U.timeAgo(pbSyncState.at) : '') + '</span></div>' : '') +
+        (pbClan ? '<div class="clan-card__sync" title="Atualização automática diária às 04:30 (horário de Brasília)">' + icon('check-circle') + '<span>Dados oficiais do Point Blank' + (pbClan.members ? ' • ' + pbClan.members + (pbClan.maxMembers ? '/' + pbClan.maxMembers : '') + ' membros' : '') + (pbSyncState.at ? ' • Atualizado ' + U.timeAgo(pbSyncState.at) : '') + ' • diária 04:30</span></div>' : '') +
       '</section>';
 
     var scoringCard = (route === 'temporada' && H.temporadaScoringCard) ? H.temporadaScoringCard(S) : '';
@@ -6777,37 +6777,8 @@
       }).catch(function () { try { applyAdminData(); refresh(); } catch (e) {} });
   }
 
-  /* Sincronização automática com o site oficial do Point Blank BR.
-     Roda em lotes no servidor (clã + patente/XP dos membros) e é acionada
-     sozinha enquanto houver alguém logado no site. */
-  var pbAutoSyncBusy = false;
-  var pbAutoSyncLastTry = 0;
-  function maybePbAutoSync() {
-    if (pbAutoSyncBusy || !isLoggedIn()) return;
-    var now = Date.now();
-    if (now - pbAutoSyncLastTry < 75000) return;
-    var ps = (S.pbSync && typeof S.pbSync === 'object' && !Array.isArray(S.pbSync)) ? S.pbSync : null;
-    if (ps && ps.at && now - Number(ps.at) < 70000) return;
-    if (ps && ps.lockAt && now - Number(ps.lockAt) < 30000) { pbAutoSyncLastTry = now - 55000; return; }
-    pbAutoSyncBusy = true;
-    pbAutoSyncLastTry = now;
-    fetch('/api/site', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'pb-sync' })
-    }).then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (out) {
-        pbAutoSyncBusy = false;
-        if (out && out.ok && !out.skipped) {
-          try { pollSharedSite(); } catch (ePoll) { /* segue */ }
-        }
-      }).catch(function () { pbAutoSyncBusy = false; });
-  }
-
   function pollSharedSite() {
     if (!apiEnabled()) return;
-    try { maybePbAutoSync(); } catch (eSync) { /* segue */ }
     fetch('/api/site?meta=1&_=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (meta) {
@@ -11303,7 +11274,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '10.2', date: '02/01/2027 16:25' };
+  var SITE_BUILD = { version: '10.3', date: '02/01/2027 16:50' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

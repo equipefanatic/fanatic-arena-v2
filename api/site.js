@@ -9,7 +9,7 @@ const aiApprove = require('../server/lib/ai-approve');
 /* Versão publicada do site (manter igual ao SITE_BUILD.version de assets/js/app.js).
    Vai em todas as respostas de sincronização para o auto-update dos clientes:
    quem estiver com uma versão mais antiga aberta recarrega sozinho. */
-const APP_BUILD = '10.2';
+const APP_BUILD = '10.3';
 
 /* Estado compartilhado do site: leitura pública e escrita só do Master. */
 function canManage(acc) {
@@ -601,17 +601,18 @@ function mergePromoSold(serverMap, incomingMap) {
    SINCRONIZAÇÃO OFICIAL POINT BLANK BR (pointblank-latam.zepetto.com)
    Lê os dados públicos do clã e o ranking individual (patente + XP) para
    manter atualizados o card Meta do Clã e a patente/XP oficiais dos membros.
-   Roda em lotes pequenos (para caber no tempo da função serverless) e é
-   acionada automaticamente pelo site de tempos em tempos.
+   Roda uma vez por dia (cron da Vercel às 04:30 de Brasília / 07:30 UTC).
    ========================================================================== */
 const PB_BASE = 'https://pointblank-latam.zepetto.com';
 const PB_CLAN_ENV = 'c0g2TkxCOWZqMStTUDhHQWVCT3E1dnpTNnhsaHhIS1hsTlFwaFk3QVhJNFJMdld6NmkxSWJkUjFaOFdkendnbA%3D%3D';
 const PB_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
-const PB_SYNC_BATCH = 10;
+const PB_SYNC_MAX_MEMBERS = 90;
+const PB_SYNC_CONCURRENCY = 5;
 const PB_SYNC_COOLDOWN_MS = 60000;
 const PB_SYNC_LOCK_MS = 30000;
-const PB_SYNC_TIMEOUT_MS = 2800;
-const PB_SYNC_BUDGET_MS = 4500;
+const PB_SYNC_TIMEOUT_MS = 4500;
+const PB_SYNC_BUDGET_MS = 8000;
+const PB_SYNC_DAILY_MIN_GAP_MS = 20 * 60 * 60 * 1000;
 
 function pbNorm(s) {
   return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -651,9 +652,9 @@ PB_PATENT_NAMES.forEach(function (name, i) {
   PB_KEY_TO_LEGACY_CODE[key] = PB_PATENT_CODES[i] || '';
 });
 
-async function pbFetchText(url, extraHeaders) {
+async function pbFetchText(url, extraHeaders, timeoutMs) {
   const ctl = new AbortController();
-  const tid = setTimeout(function () { try { ctl.abort(); } catch (e) { /* segue */ } }, PB_SYNC_TIMEOUT_MS);
+  const tid = setTimeout(function () { try { ctl.abort(); } catch (e) { /* segue */ } }, Math.max(1000, Number(timeoutMs) || PB_SYNC_TIMEOUT_MS));
   try {
     const headers = Object.assign({
       'User-Agent': PB_USER_AGENT,
@@ -726,29 +727,34 @@ function pbParsePlayerRank(html, targetNick) {
   return null;
 }
 
-async function pbFetchClanInfo() {
+async function pbFetchClanInfo(timeoutMs) {
   const text = await pbFetchText(PB_BASE + '/br/clan/detail?div=2&env=' + PB_CLAN_ENV, {
     'X-Requested-With': 'XMLHttpRequest',
     'Referer': PB_BASE + '/br/clan/myclan'
-  });
+  }, timeoutMs);
   if (!text) return null;
   try { return pbParseClanInfo(JSON.parse(text)); } catch (e) { return null; }
 }
-async function pbFetchClanMemberSet() {
-  const html = await pbFetchText(PB_BASE + '/br/clan/myclan?env=' + PB_CLAN_ENV, { 'Referer': PB_BASE + '/br/' });
+async function pbFetchClanMemberSet(timeoutMs) {
+  const html = await pbFetchText(PB_BASE + '/br/clan/myclan?env=' + PB_CLAN_ENV, { 'Referer': PB_BASE + '/br/' }, timeoutMs);
   if (!html) return null;
   return pbParseClanMembers(html);
 }
-async function pbFetchPlayerRank(nick) {
-  const html = await pbFetchText(PB_BASE + '/br/ranking/individual/list?keyword=' + encodeURIComponent(nick), { 'Referer': PB_BASE + '/br/ranking/individual/list' });
+async function pbFetchPlayerRank(nick, timeoutMs) {
+  const html = await pbFetchText(PB_BASE + '/br/ranking/individual/list?keyword=' + encodeURIComponent(nick), { 'Referer': PB_BASE + '/br/ranking/individual/list' }, timeoutMs);
   if (!html) return null;
   return pbParsePlayerRank(html, nick);
 }
 
-async function pbSyncFetchBatch(siteData, now) {
+async function pbSyncFetchBatch(siteData, now, opts) {
+  opts = opts || {};
+  const timeoutMs = Math.max(1000, Number(opts.timeoutMs) || PB_SYNC_TIMEOUT_MS);
+  const budgetMs = Math.max(1000, Number(opts.budgetMs) || PB_SYNC_BUDGET_MS);
+  const concurrency = Math.max(1, Number(opts.concurrency) || PB_SYNC_CONCURRENCY);
+  const maxMembers = Math.max(1, Number(opts.maxMembers) || PB_SYNC_MAX_MEMBERS);
   const startedAt = Date.now();
   const admMembers = (siteData && siteData.adminData && siteData.adminData.members && typeof siteData.adminData.members === 'object') ? siteData.adminData.members : {};
-  const fetchedClan = await Promise.all([pbFetchClanInfo(), pbFetchClanMemberSet()]);
+  const fetchedClan = await Promise.all([pbFetchClanInfo(timeoutMs), pbFetchClanMemberSet(timeoutMs)]);
   const clanInfo = fetchedClan[0] || null;
   const clanSet = fetchedClan[1] || null;
   const results = [];
@@ -767,18 +773,109 @@ async function pbSyncFetchBatch(siteData, now) {
     });
     candidates.sort(function (a, b) { return (a.prevAt || 0) - (b.prevAt || 0); });
     candidatesTotal = candidates.length;
-    const batch = candidates.slice(0, PB_SYNC_BATCH);
-    for (let i = 0; i < batch.length; i += 3) {
-      if (Date.now() - startedAt > PB_SYNC_BUDGET_MS) break;
-      const wave = batch.slice(i, i + 3);
+    const batch = candidates.slice(0, maxMembers);
+    for (let i = 0; i < batch.length; i += concurrency) {
+      if (Date.now() - startedAt > budgetMs) break;
+      const wave = batch.slice(i, i + concurrency);
       const waveRes = await Promise.all(wave.map(async function (cand) {
-        const row = await pbFetchPlayerRank(cand.nick);
+        const row = await pbFetchPlayerRank(cand.nick, timeoutMs);
         return Object.assign({ key: cand.key, nick: cand.nick, found: false }, row || {});
       }));
       waveRes.forEach(function (r) { results.push(r); });
     }
   }
   return { clanInfo: clanInfo, clanMembersOk: !!clanSet, results: results, candidatesTotal: candidatesTotal };
+}
+
+/* Executa a sincronização oficial (clã + patente/XP dos membros) e grava no
+   estado compartilhado. Usada pelo cron diário e pela ação manual pb-sync. */
+async function performPbSync(sql, opts) {
+  opts = opts || {};
+  const nowSync = Date.now();
+  const rowSync = (await sql`select data from site_state where id = 1 limit 1`)[0];
+  const siteSync = (rowSync && rowSync.data && typeof rowSync.data === 'object') ? rowSync.data : {};
+  const prevSync = (siteSync.pbSync && typeof siteSync.pbSync === 'object' && !Array.isArray(siteSync.pbSync)) ? siteSync.pbSync : {};
+  const lockAt = Number(prevSync.lockAt) || 0;
+  const lastAt = Number(prevSync.at) || 0;
+  if (nowSync - lockAt < PB_SYNC_LOCK_MS) return { ok: true, skipped: true, reason: 'lock', pbSync: prevSync };
+  if (opts.daily && !opts.force && lastAt && (nowSync - lastAt) < PB_SYNC_DAILY_MIN_GAP_MS) {
+    return { ok: true, skipped: true, reason: 'daily', pbSync: prevSync };
+  }
+  if (!opts.daily && !opts.ignoreCooldown && nowSync - lastAt < PB_SYNC_COOLDOWN_MS) {
+    return { ok: true, skipped: true, reason: 'cooldown', pbSync: prevSync };
+  }
+  const locked = Object.assign({}, prevSync, { lockAt: nowSync });
+  await sql`update site_state set data = jsonb_set(data, '{pbSync}', ${JSON.stringify(locked)}::jsonb, true) where id = 1`;
+  let fetchedSync;
+  try {
+    fetchedSync = await pbSyncFetchBatch(siteSync, nowSync, {
+      maxMembers: PB_SYNC_MAX_MEMBERS,
+      concurrency: PB_SYNC_CONCURRENCY,
+      budgetMs: PB_SYNC_BUDGET_MS,
+      timeoutMs: PB_SYNC_TIMEOUT_MS
+    });
+  } catch (eSync) {
+    fetchedSync = { clanInfo: null, clanMembersOk: false, results: [], candidatesTotal: 0 };
+  }
+  // Relê o estado atual e aplica em cima (não sobrescreve alterações concorrentes).
+  const rowSyncF = (await sql`select data from site_state where id = 1 limit 1`)[0];
+  let dataSyncF = (rowSyncF && rowSyncF.data && typeof rowSyncF.data === 'object') ? JSON.parse(JSON.stringify(rowSyncF.data)) : {};
+  if (!dataSyncF.pbSync || typeof dataSyncF.pbSync !== 'object' || Array.isArray(dataSyncF.pbSync)) dataSyncF.pbSync = {};
+  const ps = dataSyncF.pbSync;
+  const appliedAt = Date.now();
+  if (fetchedSync.clanInfo) {
+    const ci = fetchedSync.clanInfo;
+    ps.clanAt = appliedAt;
+    ps.clan = Object.assign({}, ci, { at: appliedAt, source: 'Point Blank BR oficial' });
+    const clanNow = (dataSyncF.clan && typeof dataSyncF.clan === 'object' && !Array.isArray(dataSyncF.clan)) ? Object.assign({}, dataSyncF.clan) : {};
+    clanNow.name = ci.name || clanNow.name || 'eQuipeeFANATIC';
+    if (ci.rankName) clanNow.rankName = ci.rankName;
+    if (ci.xp > 0) clanNow.xp = ci.xp;
+    clanNow.pb = { grade: ci.grade, title: ci.title, scale: ci.scale, expPer: ci.expPer, nextExp: ci.nextExp, members: ci.members, maxMembers: ci.maxMembers, leader: ci.leader, at: appliedAt };
+    dataSyncF.clan = clanNow;
+  }
+  if (!dataSyncF.adminData || typeof dataSyncF.adminData !== 'object' || Array.isArray(dataSyncF.adminData)) dataSyncF.adminData = {};
+  if (!dataSyncF.adminData.members || typeof dataSyncF.adminData.members !== 'object' || Array.isArray(dataSyncF.adminData.members)) dataSyncF.adminData.members = {};
+  const admSync = dataSyncF.adminData.members;
+  const byNormSync = {};
+  Object.keys(admSync).forEach(function (k) {
+    const mm = admSync[k];
+    if (mm && typeof mm === 'object') byNormSync[pbNorm(mm.nick || k)] = k;
+  });
+  ps.members = (ps.members && typeof ps.members === 'object' && !Array.isArray(ps.members)) ? ps.members : {};
+  (fetchedSync.results || []).forEach(function (r) {
+    const mk = byNormSync[pbNorm(r.nick)] || r.key;
+    const mm = admSync[mk];
+    if (!mm || typeof mm !== 'object') return;
+    mm.pbSyncedAt = appliedAt;
+    if (r.found) {
+      if (r.xp > 0) { mm.pbXp = r.xp; mm.pbXpAt = appliedAt; }
+      if (r.rankName) mm.pbOfficialRank = r.rankName;
+      if (r.rankKey) {
+        mm.pbRank = r.rankKey;
+        mm.pbRankAt = appliedAt;
+        mm.patente = PB_KEY_TO_LEGACY_CODE[r.rankKey] || null;
+      }
+      ps.members[mk] = { nick: r.nick, rankName: r.rankName || '', rankKey: r.rankKey || '', xp: r.xp || 0, at: appliedAt, inClan: true, found: true };
+    } else {
+      mm.pbSyncMissAt = appliedAt;
+      ps.members[mk] = Object.assign({}, ps.members[mk] || { nick: r.nick }, { nick: r.nick, at: appliedAt, found: false });
+    }
+  });
+  const psKeys = Object.keys(ps.members);
+  if (psKeys.length > 120) psKeys.slice(0, psKeys.length - 120).forEach(function (k) { delete ps.members[k]; });
+  ps.at = appliedAt;
+  ps.lockAt = 0;
+  ps.lastCount = (fetchedSync.results || []).length;
+  ps.lastOk = (fetchedSync.results || []).filter(function (r) { return r && r.found; }).length;
+  ps.candidatesTotal = fetchedSync.candidatesTotal || 0;
+  ps.mode = opts.daily ? 'daily' : 'manual';
+  ps.schedule = 'Diária • 04:30 (horário de Brasília)';
+  ps.source = 'https://pointblank-latam.zepetto.com/br/clan/myclan';
+  const savedSync = (await sql`
+    update site_state set data = ${JSON.stringify(dataSyncF)}::jsonb, updated_at = now() where id = 1
+    returning updated_at`)[0];
+  return { ok: true, pbSync: ps, updatedAt: savedSync ? savedSync.updated_at : null };
 }
 
 /* Reações do histórico do jogador: 4 emojis por jogador, separados por votante.
@@ -1891,6 +1988,15 @@ module.exports = async function handler(req, res) {
     await runLegacyRename();
     await runPaarkMerge();
     if (req.method === 'GET') {
+      // Cron diário da Vercel (04:30 de Brasília / 07:30 UTC): sincroniza os
+      // dados oficiais do clã e dos membros. A Vercel envia o header x-vercel-cron.
+      const isVercelCron = !!(req.headers && (req.headers['x-vercel-cron'] || /vercel-cron/i.test(String(req.headers['user-agent'] || ''))));
+      if (isVercelCron) {
+        let cronOut = { ok: true, skipped: true };
+        try { cronOut = await performPbSync(sql, { daily: true }); }
+        catch (eCron) { cronOut = { ok: false, skipped: true }; }
+        return send(res, 200, { ok: true, cron: true, skipped: !!cronOut.skipped, pbSync: cronOut.pbSync || null, updatedAt: cronOut.updatedAt || null });
+      }
       if (/[?&]printImage=/.test(req.url || '')) {
         await ensurePrintImagesTable();
         const m = /[?&]printImage=([^&]*)/.exec(req.url || '');
@@ -1999,78 +2105,7 @@ module.exports = async function handler(req, res) {
       // atualiza dados do clã e patente/XP dos membros em pequenos lotes.
       // Qualquer membro logado pode acionar; o servidor limita a frequência.
       if (action === 'pb-sync') {
-        const nowSync = Date.now();
-        const rowSync = (await sql`select data from site_state where id = 1 limit 1`)[0];
-        const siteSync = (rowSync && rowSync.data && typeof rowSync.data === 'object') ? rowSync.data : {};
-        const prevSync = (siteSync.pbSync && typeof siteSync.pbSync === 'object' && !Array.isArray(siteSync.pbSync)) ? siteSync.pbSync : {};
-        const lockAt = Number(prevSync.lockAt) || 0;
-        const lastAt = Number(prevSync.at) || 0;
-        if (nowSync - lockAt < PB_SYNC_LOCK_MS || nowSync - lastAt < PB_SYNC_COOLDOWN_MS) {
-          return send(res, 200, { ok: true, skipped: true, pbSync: prevSync });
-        }
-        // Reserva a execução (evita duas sincronizações simultâneas).
-        const locked = Object.assign({}, prevSync, { lockAt: nowSync });
-        await sql`update site_state set data = jsonb_set(data, '{pbSync}', ${JSON.stringify(locked)}::jsonb, true) where id = 1`;
-        let fetchedSync;
-        try { fetchedSync = await pbSyncFetchBatch(siteSync, nowSync); }
-        catch (eSync) { fetchedSync = { clanInfo: null, clanMembersOk: false, results: [], candidatesTotal: 0 }; }
-        // Relê o estado atual e aplica em cima (não sobrescreve alterações concorrentes).
-        const rowSyncF = (await sql`select data from site_state where id = 1 limit 1`)[0];
-        let dataSyncF = (rowSyncF && rowSyncF.data && typeof rowSyncF.data === 'object') ? JSON.parse(JSON.stringify(rowSyncF.data)) : {};
-        if (!dataSyncF.pbSync || typeof dataSyncF.pbSync !== 'object' || Array.isArray(dataSyncF.pbSync)) dataSyncF.pbSync = {};
-        const ps = dataSyncF.pbSync;
-        const appliedAt = Date.now();
-        if (fetchedSync.clanInfo) {
-          const ci = fetchedSync.clanInfo;
-          ps.clanAt = appliedAt;
-          ps.clan = Object.assign({}, ci, { at: appliedAt, source: 'Point Blank BR oficial' });
-          const clanNow = (dataSyncF.clan && typeof dataSyncF.clan === 'object' && !Array.isArray(dataSyncF.clan)) ? Object.assign({}, dataSyncF.clan) : {};
-          clanNow.name = ci.name || clanNow.name || 'eQuipeeFANATIC';
-          if (ci.rankName) clanNow.rankName = ci.rankName;
-          if (ci.xp > 0) clanNow.xp = ci.xp;
-          clanNow.pb = { grade: ci.grade, title: ci.title, scale: ci.scale, expPer: ci.expPer, nextExp: ci.nextExp, members: ci.members, maxMembers: ci.maxMembers, leader: ci.leader, at: appliedAt };
-          dataSyncF.clan = clanNow;
-        }
-        if (!dataSyncF.adminData || typeof dataSyncF.adminData !== 'object' || Array.isArray(dataSyncF.adminData)) dataSyncF.adminData = {};
-        if (!dataSyncF.adminData.members || typeof dataSyncF.adminData.members !== 'object' || Array.isArray(dataSyncF.adminData.members)) dataSyncF.adminData.members = {};
-        const admSync = dataSyncF.adminData.members;
-        const byNormSync = {};
-        Object.keys(admSync).forEach(function (k) {
-          const mm = admSync[k];
-          if (mm && typeof mm === 'object') byNormSync[pbNorm(mm.nick || k)] = k;
-        });
-        ps.members = (ps.members && typeof ps.members === 'object' && !Array.isArray(ps.members)) ? ps.members : {};
-        (fetchedSync.results || []).forEach(function (r) {
-          const mk = byNormSync[pbNorm(r.nick)] || r.key;
-          const mm = admSync[mk];
-          if (!mm || typeof mm !== 'object') return;
-          mm.pbSyncedAt = appliedAt;
-          if (r.found) {
-            if (r.xp > 0) { mm.pbXp = r.xp; mm.pbXpAt = appliedAt; }
-            if (r.rankName) mm.pbOfficialRank = r.rankName;
-            if (r.rankKey) {
-              mm.pbRank = r.rankKey;
-              mm.pbRankAt = appliedAt;
-              mm.patente = PB_KEY_TO_LEGACY_CODE[r.rankKey] || null;
-            }
-            ps.members[mk] = { nick: r.nick, rankName: r.rankName || '', rankKey: r.rankKey || '', xp: r.xp || 0, at: appliedAt, inClan: true, found: true };
-          } else {
-            mm.pbSyncMissAt = appliedAt;
-            ps.members[mk] = Object.assign({}, ps.members[mk] || { nick: r.nick }, { nick: r.nick, at: appliedAt, found: false });
-          }
-        });
-        const psKeys = Object.keys(ps.members);
-        if (psKeys.length > 120) psKeys.slice(0, psKeys.length - 120).forEach(function (k) { delete ps.members[k]; });
-        ps.at = appliedAt;
-        ps.lockAt = 0;
-        ps.lastCount = (fetchedSync.results || []).length;
-        ps.lastOk = (fetchedSync.results || []).filter(function (r) { return r && r.found; }).length;
-        ps.candidatesTotal = fetchedSync.candidatesTotal || 0;
-        ps.source = 'https://pointblank-latam.zepetto.com/br/clan/myclan';
-        const savedSync = (await sql`
-          update site_state set data = ${JSON.stringify(dataSyncF)}::jsonb, updated_at = now() where id = 1
-          returning updated_at`)[0];
-        return send(res, 200, { ok: true, pbSync: ps, updatedAt: savedSync ? savedSync.updated_at : null });
+        return send(res, 200, await performPbSync(sql, { daily: false }));
       }
 
       // Sincroniza o arquivo de treino da IA FANATIC com o estado atual (Master).
