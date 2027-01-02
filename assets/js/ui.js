@@ -457,6 +457,100 @@
     return pad(h) + 'h ' + pad(m) + 'm ' + pad(s) + 's';
   }
 
+  /* ==========================================================================
+     META AUTOMÁTICA DE PATENTE PB
+     Calcula, para qualquer membro do clã (mesmo sem conta no site), a patente
+     atual e a próxima patente usando o XP oficial sincronizado e a escada de
+     XP das patentes (FANATIC_DATA.pbRankLadder).
+     ========================================================================== */
+  function pbNormRankName(s) {
+    return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function pbSlugRankName(s) {
+    return pbNormRankName(s).replace(/\s+/g, '-');
+  }
+  function pbCatalogByName(D, name) {
+    var n = pbNormRankName(name);
+    if (!n) return null;
+    var list = D.pbPatents || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && pbNormRankName(list[i].name) === n) return list[i];
+    }
+    return null;
+  }
+  function pbMemberOverrideFor(S, nick) {
+    var D = window.FANATIC_DATA || {};
+    var canon = D.canonicalNick ? D.canonicalNick(nick) : nick;
+    var nk = String(nick || '').trim().toLowerCase();
+    var A = (S && S.adminData && S.adminData.members) || {};
+    var key = Object.keys(A).filter(function (k) {
+      var mn = A[k] && A[k].nick ? A[k].nick : k;
+      var c = D.canonicalNick ? D.canonicalNick(mn) : mn;
+      return mn === nick || c === canon || String(mn).toLowerCase() === nk;
+    })[0];
+    return key ? A[key] : null;
+  }
+  function pbAutoGoal(S, nick) {
+    var D = window.FANATIC_DATA || {};
+    var useNick = nick || (S && S.session && S.session.nick) || (D.user && D.user.nick) || '';
+    if (!useNick) return null;
+    var ov = pbMemberOverrideFor(S, useNick);
+    if (!ov || ov.pbClanLeft === true) return null;
+    var officialXp = Math.max(0, Math.round(Number(ov.pbXp) || 0));
+    if (!(officialXp > 0)) return null;
+    var ladder = Array.isArray(D.pbRankLadder) ? D.pbRankLadder : [];
+    if (!ladder.length) return null;
+    var officialRankName = String(ov.pbOfficialRank || '').trim();
+    if (!officialRankName && ov.pbRank) {
+      var curCatName = pbPatentInfo(ov.pbRank);
+      if (curCatName) officialRankName = curCatName.name;
+    }
+    var idx = -1;
+    var targetNorm = pbNormRankName(officialRankName);
+    for (var i = 0; i < ladder.length; i++) {
+      if (ladder[i] && pbNormRankName(ladder[i].name) === targetNorm) { idx = i; break; }
+    }
+    if (idx < 0 && ov.pbRank) {
+      var curCatFb = pbPatentInfo(ov.pbRank);
+      if (curCatFb) {
+        var tn2 = pbNormRankName(curCatFb.name);
+        for (var j = 0; j < ladder.length; j++) {
+          if (ladder[j] && pbNormRankName(ladder[j].name) === tn2) { idx = j; break; }
+        }
+      }
+    }
+    if (idx < 0) return null;
+    var curRank = ladder[idx];
+    var curPat = (ov.pbRank && pbPatentInfo(ov.pbRank)) || pbCatalogByName(D, curRank.name);
+    var nextIdx = idx + 1;
+    while (nextIdx < ladder.length && Number(ladder[nextIdx].xp) <= officialXp) nextIdx++;
+    var nextRank = ladder[nextIdx] || null;
+    var targetRankName = nextRank ? nextRank.name : curRank.name;
+    var targetXp = nextRank ? Math.max(1, Math.round(Number(nextRank.xp) || 0)) : Math.max(1, officialXp);
+    var startXp = Math.min(officialXp, Math.max(0, Math.round(Number(curRank.xp) || 0)));
+    var nextPat = nextRank ? pbCatalogByName(D, nextRank.name) : curPat;
+    var now = Date.now();
+    return {
+      auto: true,
+      fromKey: curPat ? curPat.key : ('ladder:' + pbSlugRankName(curRank.name)),
+      fromLabel: curRank.name,
+      fromStars: curPat ? (Number(curPat.stars) || 0) : 0,
+      toKey: nextPat ? nextPat.key : ('ladder:' + pbSlugRankName(targetRankName)),
+      toLabel: targetRankName,
+      toStars: nextPat ? (Number(nextPat.stars) || 0) : 0,
+      baseXp: startXp,
+      targetXp: targetXp,
+      mode: 'days',
+      daysGoal: 30,
+      perDayGoal: 0,
+      startAt: now,
+      entries: [],
+      createdAt: now,
+      updatedAt: now,
+      maxed: !nextRank
+    };
+  }
+
   window.UI = {
     esc: esc,
     fmt: fmt,
@@ -488,6 +582,8 @@
     banTag: banTag,
     memberPrefixIcons: memberPrefixIcons,
     productPromo: productPromo,
-    promoLeftText: promoLeftText
+    promoLeftText: promoLeftText,
+    pbAutoGoal: pbAutoGoal,
+    pbNormRankName: pbNormRankName
   };
 })();

@@ -2223,6 +2223,10 @@
   }
   function pbGoalCurrentPatent(S, plan) {
     var list = D.pbPatents || [];
+    if (plan && plan.auto && plan.fromKey) {
+      var autoFromPat = pbGoalPatentByKey(plan.fromKey);
+      if (autoFromPat) return autoFromPat;
+    }
     var selKey = String((S && S.pbRank) || (D.user && D.user.pbRank) || '').trim().toLowerCase();
     var pat = pbGoalPatentByKey(selKey);
     if (pat) return pat;
@@ -2234,8 +2238,14 @@
   }
   function pbGoalTargetPatent(plan, fromPat) {
     var list = D.pbPatents || [];
+    if (plan && String(plan.toKey || '').indexOf('ladder:') === 0) {
+      return { key: plan.toKey, name: plan.toLabel || 'Próxima patente', img: '', stars: Number(plan.toStars) || 0, synthetic: true };
+    }
     var pat = plan ? pbPatentForGoalRank(plan.toStars, plan.toLabel, plan.toKey) : null;
     if (pat) return pat;
+    if (plan && plan.toLabel && Number(plan.toStars) === 0) {
+      return { key: plan.toKey || ('ladder:' + String(plan.toLabel)), name: plan.toLabel, img: '', stars: 0, synthetic: true };
+    }
     var idx = -1;
     if (fromPat) {
       for (var i = 0; i < list.length; i++) if (list[i] && String(list[i].key) === String(fromPat.key)) { idx = i; break; }
@@ -2243,17 +2253,26 @@
     if (list.length) return list[idx >= 0 ? Math.min(list.length - 1, idx + 1) : list.length - 1] || null;
     return null;
   }
-  function pbPatentOptionsHtml(list, selectedKey) {
+  function pbPatentOptionsHtml(list, selectedKey, selectedLabel) {
     var out = '';
+    var found = false;
     (list || []).forEach(function (p) {
       if (!p || !p.key) return;
+      if (String(p.key) === String(selectedKey)) found = true;
       out += '<option value="' + esc(p.key) + '"' + (String(p.key) === String(selectedKey) ? ' selected' : '') + '>' + esc(p.name || p.key) + '</option>';
     });
+    if (!found && selectedKey && String(selectedKey).indexOf('ladder:') === 0) {
+      out = '<option value="' + esc(selectedKey) + '" selected>' + esc(selectedLabel || String(selectedKey).replace(/^ladder:/, '')) + '</option>' + out;
+    }
     return out;
   }
   function pbRankBadge(stars, extraCls, label, key) {
     var n = Math.max(1, Math.min(5, parseInt(stars, 10) || 1));
     var pat = pbPatentForGoalRank(n, label, key);
+    if (!pat && key && String(key).indexOf('ladder:') === 0 && label) {
+      pat = { key: key, name: label, img: '', stars: 0, synthetic: true };
+    }
+    if (pat && !pat.img) return '';
     if (pat) {
       return '<img class="pb-rank pb-rank--img' + (extraCls ? ' ' + extraCls : '') + '" src="' + esc(pat.img) + '" alt="' + esc(pat.name) + '" title="' + esc(pat.name) + '" width="86" height="86" loading="lazy" decoding="async">';
     }
@@ -2301,7 +2320,10 @@
   }
 
   function pbGoalCard(S) {
-    var plan = (S.pbGoal && typeof S.pbGoal === 'object' && !S.pbGoal.cleared) ? S.pbGoal : null;
+    var selfNickGoal = (S.session && S.session.nick) || (D.user && D.user.nick) || '';
+    var customPlan = (S.pbGoal && typeof S.pbGoal === 'object' && !S.pbGoal.cleared && S.pbGoal.manual === true && Number(S.pbGoal.targetXp) > 0) ? S.pbGoal : null;
+    var autoPlanGoal = !customPlan && U.pbAutoGoal ? U.pbAutoGoal(S, selfNickGoal) : null;
+    var plan = customPlan || autoPlanGoal || ((S.pbGoal && typeof S.pbGoal === 'object' && !S.pbGoal.cleared && Number(S.pbGoal.targetXp) > 0) ? S.pbGoal : null);
     var todayKey = pbVDateKey(Date.now());
     var meNick = (D.user && D.user.nick) || (S.session && S.session.nick) || 'Membro';
     var modeField = function (fieldMode, label, inputId, name, placeholder, value, hidden) {
@@ -2318,7 +2340,9 @@
       var toKey = toPat ? String(toPat.key || '') : '';
       var entries = p && Array.isArray(p.entries) ? p.entries : [];
       var sumEntries = entries.reduce(function (s, e) { return s + (Number(e.xp) || 0); }, 0);
-      var currentXp = p ? (Math.max(0, Number(p.baseXp) || 0) + sumEntries) : 0;
+      var currentXp = p ? (p.auto
+        ? (pbOfficialXpV(S, selfNickGoal) || Math.max(0, Number(p.baseXp) || 0))
+        : (Math.max(0, Number(p.baseXp) || 0) + sumEntries)) : 0;
       var mode = p && p.mode === 'perDay' && Number(p.perDayGoal) > 0 ? 'perDay' : 'days';
       if (p && mode === 'days' && !(Number(p.daysGoal) > 0) && Number(p.perDayGoal) > 0) mode = 'perDay';
       var daysVal = p && Number(p.daysGoal) > 0 ? String(p.daysGoal) : '';
@@ -2329,7 +2353,7 @@
             '<div class="pb-goal__setup-field">' +
               '<span class="field__label">Patente atual</span>' +
               '<div class="pb-goal__pickrow pb-goal__patentpick">' +
-                (curPat ? '<img class="pb-goal__patentimg" data-pb-patent-img="from" src="' + esc(curPat.img) + '" alt="" width="42" height="42" loading="lazy" decoding="async">' : '') +
+                ((curPat && curPat.img) ? '<img class="pb-goal__patentimg" data-pb-patent-img="from" src="' + esc(curPat.img) + '" alt="" width="42" height="42" loading="lazy" decoding="async">' : '') +
                 '<select class="select" id="pbFromKey" name="fromKey" data-pb-patent-select="from" aria-label="Patente atual"' + (patents.length ? '' : ' disabled') + '>' + pbPatentOptionsHtml(patents, curKey) + '</select>' +
               '</div>' +
               '<span class="pb-goal__fieldhint">Sincronizada com Minha Patente PB</span>' +
@@ -2337,8 +2361,8 @@
             '<div class="pb-goal__setup-field">' +
               '<span class="field__label">Patente meta</span>' +
               '<div class="pb-goal__pickrow pb-goal__patentpick">' +
-                (toPat ? '<img class="pb-goal__patentimg" data-pb-patent-img="to" src="' + esc(toPat.img) + '" alt="" width="42" height="42" loading="lazy" decoding="async">' : '') +
-                '<select class="select" id="pbToKey" name="toKey" data-pb-patent-select="to" aria-label="Patente meta"' + (patents.length ? '' : ' disabled') + '>' + pbPatentOptionsHtml(patents, toKey) + '</select>' +
+                ((toPat && toPat.img) ? '<img class="pb-goal__patentimg" data-pb-patent-img="to" src="' + esc(toPat.img) + '" alt="" width="42" height="42" loading="lazy" decoding="async">' : '') +
+                '<select class="select" id="pbToKey" name="toKey" data-pb-patent-select="to" aria-label="Patente meta"' + (patents.length ? '' : ' disabled') + '>' + pbPatentOptionsHtml(patents, toKey, toPat ? toPat.name : '') + '</select>' +
               '</div>' +
               '<span class="pb-goal__fieldhint">Escolha livremente a patente que quer alcançar</span>' +
             '</div>' +
@@ -2474,8 +2498,23 @@
     }
     metrics.push({ ico: 'calendar', label: 'Previsão', val: remaining <= 0 ? 'Meta batida' : (estDays + ' dia' + (estDays === 1 ? '' : 's')), gold: true });
     metrics.push({ ico: 'coins', label: 'Registrado', val: U.fmt(sumEntries) + ' XP' });
+    if (plan.auto) {
+      metrics = [
+        { ico: 'target', label: 'Falta para ' + toName, val: U.fmt(remaining) + ' XP', gold: remaining <= 0 },
+        { ico: 'shield', label: 'Patente atual', val: fromName },
+        { ico: 'star', label: 'Próxima patente', val: toName, gold: true },
+        { ico: 'coins', label: 'XP oficial', val: U.fmt(officialPbXp) + ' XP' }
+      ];
+      status = remaining <= 0
+        ? { label: 'Patente máxima', tone: 'online', icon: 'check-circle' }
+        : { label: 'Meta automática', tone: 'online', icon: 'target' };
+      info = [
+        'Meta automática sincronizada com o Point Blank oficial: <strong>' + esc(fromName) + '</strong> → <strong>' + esc(toName) + '</strong>',
+        'XP oficial: <strong>' + U.fmt(officialPbXp) + ' XP</strong> • faltam <strong>' + U.fmt(remaining) + ' XP</strong> para a próxima patente'
+      ];
+    }
     var scenarios = [];
-    if (remaining > 0) {
+    if (remaining > 0 && !plan.auto) {
       if (hasActualPace) {
         scenarios.push('<span class="pb-goal__scenario pb-goal__scenario--mine"><strong>Seu ritmo (' + U.fmt(avgRounded) + ')</strong><em>' + estDays + ' dia' + (estDays === 1 ? '' : 's') + '</em></span>');
       }
@@ -2534,22 +2573,25 @@
       metricsHtml +
       '<p class="pb-goal__plan">' + info.join(' • ') + '</p>' +
       scenariosHtml +
-      '<p class="pb-goal__hint">Previsão automática: a <strong>média diária</strong> é calculada pelo XP que você registra e define a <strong>meta diária</strong> e a <strong>previsão de dias</strong> (ex.: 300 mil/dia = mais dias; 1 milhão/dia = menos dias). No modo Prazo, a meta diária é o que falta dividido pelos dias restantes; no modo XP por dia, o ritmo acompanha sua média automaticamente.</p>' +
-      '<div class="pb-goal__log">' +
-        '<div class="pb-goal__log-head">' +
-          '<h3>' + icon('calendar') + 'Registrar XP diário</h3>' +
-          '<span>' + (todayXp > 0 ? 'Hoje: <strong>+' + U.fmt(todayXp) + ' XP</strong>' : 'Hoje ainda não registrado') + '</span>' +
-        '</div>' +
-        '<form class="pb-goal__log-form" data-admin-form="pblog" novalidate>' +
-          '<div class="field"><label class="field__label" for="pbLogDate">Dia</label><input class="input" id="pbLogDate" name="xpDate" type="date" value="' + esc(todayKey) + '" max="' + esc(todayKey) + '"></div>' +
-          '<div class="field"><label class="field__label" for="pbLogXp">XP ganho no dia</label><input class="input" id="pbLogXp" name="xpAmount" type="text" inputmode="numeric" data-xp-format maxlength="17" placeholder="Ex.: 800.000" autocomplete="off" required></div>' +
-          '<button class="btn btn--gold" type="submit">' + icon('plus') + 'Registrar XP</button>' +
-        '</form>' +
-        listHtml +
-      '</div>' +
+      (plan.auto
+        ? '<p class="pb-goal__hint">Meta automática: a patente atual, o XP oficial e a próxima patente vêm do Point Blank oficial e são atualizados todos os dias na sincronização das 04:30. Para escolher outra meta ou registrar XP manualmente, clique em <strong>Personalizar meta</strong>.</p>' +
+          '<div class="notice notice--gold" style="margin-top:12px">' + icon('check-circle') + '<span><strong>Meta automática ativa:</strong> seu XP e sua patente são sincronizados do Point Blank oficial. Não precisa registrar XP manualmente — o progresso atualiza sozinho.</span></div>'
+        : '<p class="pb-goal__hint">Previsão automática: a <strong>média diária</strong> é calculada pelo XP que você registra e define a <strong>meta diária</strong> e a <strong>previsão de dias</strong> (ex.: 300 mil/dia = mais dias; 1 milhão/dia = menos dias). No modo Prazo, a meta diária é o que falta dividido pelos dias restantes; no modo XP por dia, o ritmo acompanha sua média automaticamente.</p>' +
+          '<div class="pb-goal__log">' +
+            '<div class="pb-goal__log-head">' +
+              '<h3>' + icon('calendar') + 'Registrar XP diário</h3>' +
+              '<span>' + (todayXp > 0 ? 'Hoje: <strong>+' + U.fmt(todayXp) + ' XP</strong>' : 'Hoje ainda não registrado') + '</span>' +
+            '</div>' +
+            '<form class="pb-goal__log-form" data-admin-form="pblog" novalidate>' +
+              '<div class="field"><label class="field__label" for="pbLogDate">Dia</label><input class="input" id="pbLogDate" name="xpDate" type="date" value="' + esc(todayKey) + '" max="' + esc(todayKey) + '"></div>' +
+              '<div class="field"><label class="field__label" for="pbLogXp">XP ganho no dia</label><input class="input" id="pbLogXp" name="xpAmount" type="text" inputmode="numeric" data-xp-format maxlength="17" placeholder="Ex.: 800.000" autocomplete="off" required></div>' +
+              '<button class="btn btn--gold" type="submit">' + icon('plus') + 'Registrar XP</button>' +
+            '</form>' +
+            listHtml +
+          '</div>') +
       '<div class="pb-goal__foot">' +
-        '<button class="btn btn--secondary btn--sm" type="button" data-action="pbgoal-edit">' + icon('settings') + 'Editar meta</button>' +
-        '<button class="btn btn--ghost btn--sm" type="button" data-action="pbgoal-clear">' + icon('trash') + 'Limpar meta</button>' +
+        '<button class="btn btn--secondary btn--sm" type="button" data-action="pbgoal-edit">' + icon('settings') + (plan.auto ? 'Personalizar meta' : 'Editar meta') + '</button>' +
+        (plan.auto ? '' : '<button class="btn btn--ghost btn--sm" type="button" data-action="pbgoal-clear">' + icon('trash') + 'Limpar meta</button>') +
       '</div>' +
     '</article>';
   }

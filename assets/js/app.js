@@ -5901,7 +5901,9 @@
   function pbGoalEditFormHtml(plan) {
     var entries = (plan && Array.isArray(plan.entries)) ? plan.entries : [];
     var sumEntries = entries.reduce(function (s, e) { return s + (Number(e.xp) || 0); }, 0);
-    var currentXp = plan ? (Math.max(0, Number(plan.baseXp) || 0) + sumEntries) : 0;
+    var currentXp = plan ? (plan.auto
+      ? (pbOfficialXpFor((S.session && S.session.nick) || SELF_NICK || '') || Math.max(0, Number(plan.baseXp) || 0))
+      : (Math.max(0, Number(plan.baseXp) || 0) + sumEntries)) : 0;
     var patents = D.pbPatents || [];
     var currentPat = pbCurrentGoalPatent(plan);
     var targetPat = pbTargetGoalPatent(plan, currentPat);
@@ -5919,8 +5921,8 @@
     function pbPatentFieldHtml(label, side, selectId, name, selectedKey, selectedPat) {
       return adminField(label,
         '<div class="pb-goal__pickrow pb-goal__patentpick">' +
-          (selectedPat ? '<img class="pb-goal__patentimg" data-pb-patent-img="' + side + '" src="' + esc(selectedPat.img) + '" alt="" width="42" height="42" loading="lazy" decoding="async">' : '') +
-          '<select class="select" id="' + selectId + '" name="' + name + '" data-pb-patent-select="' + side + '" aria-label="' + esc(label) + '"' + (patents.length ? '' : ' disabled') + '>' + pbPatentOptionsHtml(patents, selectedKey) + '</select>' +
+          ((selectedPat && selectedPat.img) ? '<img class="pb-goal__patentimg" data-pb-patent-img="' + side + '" src="' + esc(selectedPat.img) + '" alt="" width="42" height="42" loading="lazy" decoding="async">' : '') +
+          '<select class="select" id="' + selectId + '" name="' + name + '" data-pb-patent-select="' + side + '" aria-label="' + esc(label) + '"' + (patents.length ? '' : ' disabled') + '>' + pbPatentOptionsHtml(patents, selectedKey, selectedPat ? selectedPat.name : '') + '</select>' +
         '</div>' +
         '<span class="pb-goal__fieldhint">' + (side === 'from' ? 'Sincronizada com Minha Patente PB' : 'Escolha livremente a patente que quer alcançar') + '</span>',
         { full: true, id: selectId });
@@ -5946,6 +5948,11 @@
 
   function getPbGoalPlan() {
     var p = S.pbGoal;
+    // Meta personalizada (salva manualmente pelo membro) tem prioridade.
+    if (p && typeof p === 'object' && !p.cleared && p.manual === true && Number(p.targetXp) > 0) return p;
+    // Meta automática: patente atual e próxima patente conforme o XP oficial do PB.
+    var autoPlan = (U.pbAutoGoal ? U.pbAutoGoal(S, (S.session && S.session.nick) || SELF_NICK || '') : null);
+    if (autoPlan) return autoPlan;
     return (p && typeof p === 'object' && !p.cleared && Number(p.targetXp) > 0) ? p : null;
   }
 
@@ -5968,8 +5975,15 @@
     var toLabel = String(fd.get('toLabel') || '').trim().slice(0, 24);
     var fromStars = parseInt(fd.get('fromStars'), 10);
     var toStars = parseInt(fd.get('toStars'), 10);
+    var toSelEl = form.querySelector('[name="toKey"]');
+    if (!toLabel && toSelEl && toSelEl.options && toSelEl.selectedIndex >= 0 && toSelEl.options[toSelEl.selectedIndex]) {
+      toLabel = String(toSelEl.options[toSelEl.selectedIndex].textContent || '').trim().slice(0, 24);
+    }
     var fromPat = pbPatentForGoalRank(fromStars, fromLabel, fromKey) || (!fromKey && !fromLabel ? pbCurrentGoalPatent(null) : null);
     var toPat = pbPatentForGoalRank(toStars, toLabel, toKey);
+    if (!toPat && toKey.indexOf('ladder:') === 0 && toLabel) {
+      toPat = { key: toKey, name: toLabel, stars: 0, img: '' };
+    }
     if (!fromPat) { toast('Selecione a patente atual', 'Escolha a sua patente atual na lista (sincronizada com Minha Patente PB).', 'gold'); return; }
     if (!toPat) { toast('Selecione a patente meta', 'Escolha a patente que você quer alcançar na lista.', 'gold'); return; }
     var fromPatKey = String(fromPat.key || '').trim().toLowerCase();
@@ -6016,6 +6030,8 @@
       mode: mode, daysGoal: daysGoal, perDayGoal: perDayGoal,
       startAt: prev && prev.startAt ? Number(prev.startAt) : now,
       entries: entries,
+      manual: true,
+      auto: false,
       createdAt: prev && prev.createdAt ? prev.createdAt : now,
       updatedAt: now
     };
@@ -6199,6 +6215,10 @@
   }
   function pbCurrentGoalPatent(plan) {
     var list = D.pbPatents || [];
+    if (plan && plan.auto && plan.fromKey) {
+      var autoFromPat = pbGoalPatentByKey(plan.fromKey);
+      if (autoFromPat) return autoFromPat;
+    }
     var selKey = String((S && S.pbRank) || (D.user && D.user.pbRank) || '').trim().toLowerCase();
     var pat = pbGoalPatentByKey(selKey);
     if (pat) return pat;
@@ -6210,8 +6230,14 @@
   }
   function pbTargetGoalPatent(plan, fromPat) {
     var list = D.pbPatents || [];
+    if (plan && String(plan.toKey || '').indexOf('ladder:') === 0) {
+      return { key: plan.toKey, name: plan.toLabel || 'Próxima patente', img: '', stars: Number(plan.toStars) || 0, synthetic: true };
+    }
     var pat = plan ? pbPatentForGoalRank(plan.toStars, plan.toLabel, plan.toKey) : null;
     if (pat) return pat;
+    if (plan && plan.toLabel && Number(plan.toStars) === 0) {
+      return { key: plan.toKey || ('ladder:' + String(plan.toLabel)), name: plan.toLabel, img: '', stars: 0, synthetic: true };
+    }
     var idx = -1;
     if (fromPat) {
       for (var i = 0; i < list.length; i++) if (list[i] && String(list[i].key) === String(fromPat.key)) { idx = i; break; }
@@ -6219,12 +6245,17 @@
     if (list.length) return list[idx >= 0 ? Math.min(list.length - 1, idx + 1) : list.length - 1] || null;
     return null;
   }
-  function pbPatentOptionsHtml(list, selectedKey) {
+  function pbPatentOptionsHtml(list, selectedKey, selectedLabel) {
     var out = '';
+    var found = false;
     (list || []).forEach(function (p) {
       if (!p || !p.key) return;
+      if (String(p.key) === String(selectedKey)) found = true;
       out += '<option value="' + esc(p.key) + '"' + (String(p.key) === String(selectedKey) ? ' selected' : '') + '>' + esc(p.name || p.key) + '</option>';
     });
+    if (!found && selectedKey && String(selectedKey).indexOf('ladder:') === 0) {
+      out = '<option value="' + esc(selectedKey) + '" selected>' + esc(selectedLabel || String(selectedKey).replace(/^ladder:/, '')) + '</option>' + out;
+    }
     return out;
   }
 
@@ -6293,10 +6324,10 @@
     var fromName = fromPat ? String(fromPat.name || '') : pbRankLabelFor(plan && plan.fromLabel, 1);
     var toName = toPat ? String(toPat.name || '') : pbRankLabelFor(plan && plan.toLabel, 4);
     var fromStarsFallback = (Number(plan.fromStars) >= 1 && Number(plan.fromStars) <= 5) ? Number(plan.fromStars) : 1;
-    var fromImgHtml = fromPat
+    var fromImgHtml = (fromPat && fromPat.img)
       ? '<img class="pb-side-goal__rankimg" src="' + esc(fromPat.img) + '" alt="' + esc(fromPat.name) + '" width="46" height="46" loading="lazy" decoding="async">'
       : '<span class="pb-side-goal__stars">' + new Array(fromStarsFallback + 1).join('★') + '</span>';
-    var toImgHtml = toPat ? '<img class="pb-side-goal__rankimg pb-side-goal__rankimg--sm" src="' + esc(toPat.img) + '" alt="' + esc(toPat.name) + '" width="26" height="26" loading="lazy" decoding="async">' : '';
+    var toImgHtml = (toPat && toPat.img) ? '<img class="pb-side-goal__rankimg pb-side-goal__rankimg--sm" src="' + esc(toPat.img) + '" alt="' + esc(toPat.name) + '" width="26" height="26" loading="lazy" decoding="async">' : '';
     var status = { label: 'Comece hoje', tone: 'muted', icon: 'flag' };
     var mainLabel = 'Falta', mainVal = fmt(remaining) + ' XP', subLine = '', hintLine = '';
     var plannedPerDay = 0, daysLeft = 0, needPerDay = 0, daysNeed = 0, dynamicGoal = 0;
@@ -6377,6 +6408,21 @@
         footLine = 'Registre o XP do dia para o cronograma acompanhar seu ritmo.';
       }
     }
+    if (plan.auto) {
+      statItems = [];
+      if (remaining <= 0) {
+        status = { label: 'Patente máxima', tone: 'online', icon: 'check-circle' };
+        statItems.push({ label: 'Patente atual', val: fromName, wide: true });
+        statItems.push({ label: 'Próxima patente', val: 'Máxima' });
+        footLine = 'Você atingiu a patente máxima do Point Blank.';
+      } else {
+        status = { label: 'Meta automática', tone: 'online', icon: 'target' };
+        statItems.push({ label: 'Falta para ' + toName, val: fmt(remaining) + ' XP', wide: true });
+        statItems.push({ label: 'Patente atual', val: fromName });
+        statItems.push({ label: 'Próxima patente', val: toName });
+        footLine = 'Meta automática: patente e XP sincronizados do Point Blank oficial.';
+      }
+    }
     return '<section class="card pb-side-goal" aria-label="Meta de Patente PB">' +
       '<div class="card__head pb-side-goal__head">' +
         '<h2 class="card__title">' + icon('target') + '<span>Meta de Patente PB</span></h2>' +
@@ -6388,8 +6434,8 @@
           '<strong class="pb-side-goal__nick">' + esc(meNick) + '</strong>' +
           '<span class="pb-side-goal__rank">' + esc(fromName) + '</span>' +
           '<span class="pb-side-goal__goal">' +
-            (toPat ? '<img src="' + esc(toPat.img) + '" alt="" width="18" height="18" loading="lazy" decoding="async">' : '') +
-            '<span>Meta: ' + esc(toName) + '</span>' +
+            ((toPat && toPat.img) ? '<img src="' + esc(toPat.img) + '" alt="" width="18" height="18" loading="lazy" decoding="async">' : '') +
+            '<span>' + (plan.auto ? 'Próxima patente: ' : 'Meta: ') + esc(toName) + '</span>' +
           '</span>' +
         '</div>' +
       '</div>' +
@@ -6405,9 +6451,9 @@
       '</div>' +
       '<p class="pb-side-goal__hint">' + esc(footLine) + '</p>' +
       (officialPbXp > 0 ? '<span class="pb-side-goal__sync">' + icon('check-circle') + ' XP sincronizado do Point Blank oficial</span>' : '') +
-      '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="pbgoal-log">' + icon('plus') + 'Registrar XP de hoje</button>' +
+      (plan.auto ? '' : '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="pbgoal-log">' + icon('plus') + 'Registrar XP de hoje</button>') +
       '<div class="pb-side-goal__actions">' +
-        '<button class="btn btn--ghost btn--sm" type="button" data-action="pbgoal-edit">' + icon('settings') + 'Editar meta</button>' +
+        '<button class="btn btn--ghost btn--sm" type="button" data-action="pbgoal-edit">' + icon('settings') + (plan.auto ? 'Personalizar meta' : 'Editar meta') + '</button>' +
         '<a class="btn btn--secondary btn--sm" href="#/membro">' + icon('file-text') + 'Ver cronograma</a>' +
       '</div>' +
     '</section>';
@@ -10686,15 +10732,16 @@ function openPrintImageModal(id) {
       case 'set-pb-patent': setPbPatent(el.dataset.key || ''); return 'keep';
       case 'pbgoal-clear':
         if (!requireLogin('limpar sua meta de patente')) return;
+        var pbAutoAfterClear = U.pbAutoGoal ? U.pbAutoGoal(S, (S.session && S.session.nick) || SELF_NICK || '') : null;
         confirmModal({
           tone: 'gold', icon: 'trash', eyebrow: 'Objetivo de Patente PB', title: 'Limpar meta de XP?', confirmLabel: 'Limpar meta',
-          body: '<p>O cronograma e os registros diários de XP serão apagados da sua conta.</p>',
+          body: '<p>O cronograma e os registros diários de XP personalizados serão apagados da sua conta.</p>' + (pbAutoAfterClear ? '<p class="txt-sm muted">Sua <strong>meta automática do Point Blank</strong> (próxima patente) voltará a valer.</p>' : ''),
           onConfirm: function () {
             // Marca como limpa com timestamp para vencer snapshots antigos de outros aparelhos.
             S.pbGoal = { cleared: true, updatedAt: Date.now() };
             save();
             refresh();
-            toast('Meta removida', 'Você pode montar um novo cronograma quando quiser.', 'muted');
+            toast(pbAutoAfterClear ? 'Meta automática ativada' : 'Meta removida', pbAutoAfterClear ? 'A patente atual e a próxima patente voltaram a ser sincronizadas do Point Blank.' : 'Você pode montar um novo cronograma quando quiser.', 'muted');
           }
         });
         return;
@@ -11308,7 +11355,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '10.7', date: '02/01/2027 18:30' };
+  var SITE_BUILD = { version: '10.8', date: '02/01/2027 19:00' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

@@ -9,7 +9,7 @@ const aiApprove = require('../server/lib/ai-approve');
 /* Versão publicada do site (manter igual ao SITE_BUILD.version de assets/js/app.js).
    Vai em todas as respostas de sincronização para o auto-update dos clientes:
    quem estiver com uma versão mais antiga aberta recarrega sozinho. */
-const APP_BUILD = '10.7';
+const APP_BUILD = '10.8';
 
 /* Estado compartilhado do site: leitura pública e escrita só do Master. */
 function canManage(acc) {
@@ -711,16 +711,17 @@ function pbParseClanInfo(json) {
 function pbParseClanMembers(html) {
   const out = {};
   if (!html) return out;
-  const re = /<a[^>]*data-nick="([^"]+)"[^>]*class="user"[^>]*>[\s\S]*?rank_0*(\d+)\.png[\s\S]*?<\/a>/g;
+  const re = /data-env="([^"]+)"[^>]*data-nick="([^"]+)"[^>]*class="user"[^>]*>[\s\S]*?rank_0*(\d+)\.png[\s\S]*?<\/a>/g;
   let m;
   while ((m = re.exec(html))) {
-    const nick = pbDecodeEntities(m[1]).replace(/\s+/g, ' ').trim();
+    const env = pbDecodeEntities(m[1]).replace(/\s+/g, '');
+    const nick = pbDecodeEntities(m[2]).replace(/\s+/g, ' ').trim();
     if (!nick || nick.length < 2 || nick.length > 40) continue;
-    const iconNum = Number(m[2]) || 0;
+    const iconNum = Number(m[3]) || 0;
     const rankName = PB_ICON_RANK_NAMES[iconNum] || '';
     const rankKey = rankName ? (PB_RANK_NAME_TO_KEY[pbRankNorm(rankName)] || '') : '';
     const k = pbNorm(canonicalDisplayNick(nick));
-    if (!out[k]) out[k] = { nick: nick, iconNum: iconNum, rankName: rankName, rankKey: rankKey };
+    if (!out[k]) out[k] = { nick: nick, env: env, iconNum: iconNum, rankName: rankName, rankKey: rankKey };
   }
   return out;
 }
@@ -801,10 +802,37 @@ async function pbFetchClanMemberSet(timeoutMs) {
   if (!html) return null;
   return pbParseClanMembers(html);
 }
-async function pbFetchPlayerRank(nick, timeoutMs) {
+async function pbFetchPlayerDetail(env, timeoutMs) {
+  if (!env) return null;
+  const text = await pbFetchText(PB_BASE + '/br/clan/detail?div=1&env=' + env, {
+    'X-Requested-With': 'XMLHttpRequest',
+    'Referer': PB_BASE + '/br/clan/myclan'
+  }, timeoutMs);
+  if (!text) return null;
+  try {
+    const j = JSON.parse(text);
+    if (!j || typeof j !== 'object') return null;
+    const xp = pbNum(j.Exp);
+    if (!(xp > 0)) return null;
+    return { xp: xp, clanName: String(j.ClanName || '').trim() };
+  } catch (e) { return null; }
+}
+async function pbFetchPlayerRank(nick, env, timeoutMs) {
   const html = await pbFetchText(PB_BASE + '/br/ranking/individual/list?keyword=' + encodeURIComponent(nick), { 'Referer': PB_BASE + '/br/ranking/individual/list' }, timeoutMs);
-  if (!html) return null;
-  return pbParsePlayerRank(html, nick);
+  let row = html ? pbParsePlayerRank(html, nick) : null;
+  if (row && row.xp > 0) return row;
+  // Quem não aparece na busca do ranking: usa o detalhe oficial do jogador (tem o EXP total).
+  const det = await pbFetchPlayerDetail(env, timeoutMs);
+  if (det && det.xp > 0) {
+    return {
+      nick: nick,
+      rankName: (row && row.rankName) || '',
+      rankKey: '',
+      xp: det.xp,
+      found: true
+    };
+  }
+  return row;
 }
 
 async function pbSyncFetchBatch(siteData, now, opts) {
@@ -835,7 +863,7 @@ async function pbSyncFetchBatch(siteData, now, opts) {
     const candidates = Object.keys(clanSet).map(function (k) {
       const c = clanSet[k];
       return {
-        key: '', nick: c.nick, prevAt: Number(prevByNorm[k]) || 0,
+        key: '', nick: c.nick, env: c.env || '', prevAt: Number(prevByNorm[k]) || 0,
         iconRankKey: c.rankKey || '', iconRankName: c.rankName || ''
       };
     });
@@ -846,7 +874,7 @@ async function pbSyncFetchBatch(siteData, now, opts) {
       if (Date.now() - startedAt > budgetMs) break;
       const wave = batch.slice(i, i + concurrency);
       const waveRes = await Promise.all(wave.map(async function (cand) {
-        const row = await pbFetchPlayerRank(cand.nick, timeoutMs);
+        const row = await pbFetchPlayerRank(cand.nick, cand.env, timeoutMs);
         return Object.assign({
           key: cand.key, nick: cand.nick, found: false,
           iconRankKey: cand.iconRankKey || '', iconRankName: cand.iconRankName || ''
