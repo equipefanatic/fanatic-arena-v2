@@ -793,6 +793,8 @@
       if (!p.member) return false;
       var mm = p.member;
       // Contas banidas/bloqueadas/suspensas não entram no ranking.
+      // Membros que saíram do clã não entram no ranking da temporada.
+      if (mm.pbClanLeft === true) return false;
       return !(mm.role === 'Banido' || mm.status === 'Bloqueada' || mm.status === 'Suspensa');
     }).map(function (p) {
       return Object.assign({}, p.member, { playerId: p.id, hasAccount: true, playerOrigin: p.origin });

@@ -1024,7 +1024,7 @@
         '</article>' +
       '</div>';
 
-    /* ---------- Ranking com filtro de período ---------- */
+    /* ---------- Ranking com filtros de período, ordenação e vínculo com o clã ---------- */
     var period = S.rankingPeriod || 'season';
     var periodChips = [
       { id: 'season', label: 'Temporada' }, { id: 'today', label: 'Hoje' },
@@ -1033,29 +1033,64 @@
       return '<button class="chip' + (period === c.id ? ' is-active' : '') + '" type="button" data-action="ranking-period" data-period="' + c.id + '" aria-pressed="' + (period === c.id) + '">' + c.label + '</button>';
     }).join('');
 
+    var memberFilter = (S.rankingMemberFilter === 'new' || S.rankingMemberFilter === 'left') ? S.rankingMemberFilter : 'all';
+    var notBannedMember = function (m) {
+      return !!(m && !(m.role === 'Banido' || m.status === 'Bloqueada' || m.status === 'Suspensa'));
+    };
+    var isNewClanMember = function (m) {
+      if (!m || m.pbClanLeft === true || m.pbNewMember !== true) return false;
+      var joined = Number(m.pbClanJoinedAt) || 0;
+      return !joined || (Date.now() - joined) < 30 * 86400000;
+    };
+    var countNewMembers = (D.ranking || []).filter(isNewClanMember).length;
+    var countLeftMembers = (D.members || []).filter(function (m) { return m && m.pbClanLeft === true && notBannedMember(m); }).length;
+    var memberChips = [
+      { id: 'all', label: 'Todos' },
+      { id: 'new', label: 'Membros novos' + (countNewMembers ? ' (' + countNewMembers + ')' : '') },
+      { id: 'left', label: 'Saíram do clã' + (countLeftMembers ? ' (' + countLeftMembers + ')' : '') }
+    ].map(function (c) {
+      return '<button class="chip' + (memberFilter === c.id ? ' is-active' : '') + '" type="button" data-action="ranking-member-filter" data-filter="' + c.id + '" aria-pressed="' + (memberFilter === c.id) + '">' + c.label + '</button>';
+    }).join('');
+
     var rankingList;
     var periodNote = '';
+    var memberNote = '';
     if (period === 'season') {
-      rankingList = D.ranking.slice().sort(function (a, b) { return b[key] - a[key]; }).map(function (r, i) {
+      var baseList;
+      if (memberFilter === 'left') {
+        baseList = (D.members || []).filter(function (m) { return m && m.pbClanLeft === true && notBannedMember(m); });
+      } else {
+        baseList = (D.ranking || []).filter(function (m) { return memberFilter !== 'new' || isNewClanMember(m); });
+      }
+      rankingList = baseList.slice().sort(function (a, b) {
+        return ((b[key] || 0) - (a[key] || 0)) || ((b.wins || 0) - (a.wins || 0)) || ((b.kills || 0) - (a.kills || 0)) || String(a.nick).localeCompare(String(b.nick), 'pt-BR');
+      }).map(function (r, i) {
         return Object.assign({}, r, { rank: i + 1 });
       });
+      if (memberFilter === 'left') memberNote = '<div class="notice" style="margin-top:10px">' + icon('info') + '<span>Mostrando <strong>membros que saíram do clã</strong>. Eles saíram do ranking da temporada e não pontuam mais.</span></div>';
+      else if (memberFilter === 'new') memberNote = '<div class="notice" style="margin-top:10px">' + icon('info') + '<span>Mostrando apenas os <strong>membros novos</strong> que entraram no clã nos últimos 30 dias.</span></div>';
     } else {
-      var now = Date.now();
-      var from = period === 'today' ? new Date().setHours(0, 0, 0, 0)
-        : period === 'week' ? now - 7 * 86400000 : now - 30 * 86400000;
-      var agg = periodStats(S, from, now + 60000);
-      rankingList = D.members.filter(function (m) {
-        return m && !(m.role === 'Banido' || m.status === 'Bloqueada' || m.status === 'Suspensa');
+      var nowR = Date.now();
+      var fromR = period === 'today' ? new Date().setHours(0, 0, 0, 0)
+        : period === 'week' ? nowR - 7 * 86400000 : nowR - 30 * 86400000;
+      var aggR = periodStats(S, fromR, nowR + 60000);
+      rankingList = (D.members || []).filter(function (m) {
+        if (!notBannedMember(m)) return false;
+        if (memberFilter === 'left') return m.pbClanLeft === true;
+        if (m.pbClanLeft === true) return false;
+        return memberFilter !== 'new' || isNewClanMember(m);
       }).map(function (m) {
-        var o = agg[m.nick];
+        var o = aggR[m.nick];
         if (!o) return null;
         return Object.assign({}, m, o, { rank: 0 });
-      }).filter(Boolean).sort(function (a, b) { return b[key] - a[key]; }).map(function (r, i) {
+      }).filter(Boolean).sort(function (a, b) {
+        return ((b[key] || 0) - (a[key] || 0)) || ((b.wins || 0) - (a.wins || 0)) || ((b.kills || 0) - (a.kills || 0)) || String(a.nick).localeCompare(String(b.nick), 'pt-BR');
+      }).map(function (r, i) {
         return Object.assign({}, r, { rank: i + 1 });
       });
-      periodNote = rankingList.length
-        ? '<div class="notice" style="margin-top:10px">' + icon('info') + '<span>Período calculado a partir das <strong>partidas aprovadas pelo sistema de prints</strong> deste navegador.</span></div>'
-        : '<div class="empty" style="margin-top:10px">' + icon('gamepad') + '<strong>Nenhuma partida aprovada neste período</strong><span>Envie o print de uma partida para pontuar e aparecer aqui.</span></div>';
+      if (rankingList.length) periodNote = '<div class="notice" style="margin-top:10px">' + icon('info') + '<span>Período calculado a partir das <strong>partidas aprovadas pelo sistema de prints</strong> deste navegador.</span></div>';
+      if (memberFilter === 'left') memberNote = '<div class="notice" style="margin-top:10px">' + icon('info') + '<span>Mostrando <strong>membros que saíram do clã</strong>.</span></div>';
+      else if (memberFilter === 'new') memberNote = '<div class="notice" style="margin-top:10px">' + icon('info') + '<span>Mostrando apenas os <strong>membros novos</strong> que entraram no clã nos últimos 30 dias.</span></div>';
     }
 
     var rankingFull = !!S.rankingFull;
@@ -1067,6 +1102,14 @@
           '</button>' +
         '</div>'
       : '';
+    var rankingEmpty = '';
+    if (!rankingList.length) {
+      var emptyTitleR = memberFilter === 'left' ? 'Nenhum membro saiu do clã' : (memberFilter === 'new' ? 'Nenhum membro novo no clã' : (period === 'season' ? 'Ranking vazio' : 'Nenhuma partida aprovada neste período'));
+      var emptySubR = memberFilter === 'left' ? 'Quando um membro sair do clã oficial, ele aparece aqui.'
+        : (memberFilter === 'new' ? 'Quando um novo membro entrar no clã, ele aparece aqui por 30 dias.'
+          : (period === 'season' ? 'Os membros do clã aparecem aqui.' : 'Envie o print de uma partida para pontuar e aparecer aqui.'));
+      rankingEmpty = '<div class="empty" style="margin-top:10px">' + icon(memberFilter === 'left' ? 'log-out' : (memberFilter === 'new' ? 'user' : 'medal')) + '<strong>' + emptyTitleR + '</strong><span>' + emptySubR + '</span></div>';
+    }
 
     var ranking =
       '<article class="card anim-in" style="--i:5">' +
@@ -1082,10 +1125,13 @@
           }).join('') + '</div>' +
           '<input class="input ranking-search" type="search" data-table-search="seasonRanking" placeholder="Buscar membro..." aria-label="Buscar membro no ranking">' +
         '</div>' +
+        '<div class="chips ranking-members" role="group" aria-label="Filtrar membros do ranking">' + memberChips + '</div>' +
         '<div data-table-scope="seasonRanking">' +
         (rankingShown.length ? U.rankingTable(rankingShown, { season: true }) : '') +
+        rankingEmpty +
         '</div>' +
         rankingMore +
+        memberNote +
         periodNote +
       '</article>';
 
@@ -3032,6 +3078,7 @@
               '<button class="adm-mrow__nick" type="button" data-action="view-user" data-nick="' + esc(u.nick) + '" title="Ver detalhes de ' + esc(u.nick) + '">' + esc(u.nick) + '</button>' +
               U.badge(u.role || 'Membro', roleTone(u.role)) +
               statusHtml +
+              (u.pbClanLeft ? U.badge('Saiu do clã', 'muted', 'log-out') : (u.pbNewMember ? U.badge('Novo no clã', 'online', 'plus') : '')) +
             '</div>' +
             (meta.length ? '<div class="adm-mrow__meta-line">' + meta.join('<span class="adm-mrow__dot">•</span>') + '</div>' : '') +
           '</div>' +

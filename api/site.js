@@ -9,7 +9,7 @@ const aiApprove = require('../server/lib/ai-approve');
 /* Versão publicada do site (manter igual ao SITE_BUILD.version de assets/js/app.js).
    Vai em todas as respostas de sincronização para o auto-update dos clientes:
    quem estiver com uma versão mais antiga aberta recarrega sozinho. */
-const APP_BUILD = '10.6';
+const APP_BUILD = '10.7';
 
 /* Estado compartilhado do site: leitura pública e escrita só do Master. */
 function canManage(acc) {
@@ -828,6 +828,7 @@ async function pbSyncFetchBatch(siteData, now, opts) {
   const clanInfo = fetchedClan[0] || null;
   const clanSet = fetchedClan[1] || null;
   const clanRank = fetchedClan[2] || null;
+  const clanNorms = clanSet ? Object.keys(clanSet) : [];
   const results = [];
   let candidatesTotal = 0;
   if (clanSet) {
@@ -854,7 +855,7 @@ async function pbSyncFetchBatch(siteData, now, opts) {
       waveRes.forEach(function (r) { results.push(r); });
     }
   }
-  return { clanInfo: clanInfo, clanRank: clanRank, clanMembersOk: !!clanSet, results: results, candidatesTotal: candidatesTotal };
+  return { clanInfo: clanInfo, clanRank: clanRank, clanMembersOk: !!clanSet, clanNorms: clanNorms, results: results, candidatesTotal: candidatesTotal };
 }
 
 /* Executa a sincronização oficial (clã + patente/XP dos membros) e grava no
@@ -933,6 +934,46 @@ async function performPbSync(sql, opts) {
     if (mm && typeof mm === 'object') byNormSync[pbNorm(canonicalDisplayNick(mm.nick || k))] = k;
   });
   ps.members = (ps.members && typeof ps.members === 'object' && !Array.isArray(ps.members)) ? ps.members : {};
+  /* Membros que saíram do clã: marca como "saiu" para sair do ranking da
+     temporada; se voltarem depois, são reativados como membros novos. */
+  const officialNormSet = {};
+  (fetchedSync.clanNorms || []).forEach(function (k) { officialNormSet[k] = true; });
+  const officialListOk = !!(fetchedSync.clanMembersOk && Object.keys(officialNormSet).length > 0);
+  if (officialListOk) {
+    Object.keys(admSync).forEach(function (k) {
+      const mm = admSync[k];
+      if (!mm || typeof mm !== 'object' || mm._deleted) return;
+      const nk = pbNorm(canonicalDisplayNick(mm.nick || k));
+      if (!nk) return;
+      if (officialNormSet[nk]) {
+        if (mm.pbClanLeft) {
+          delete mm.pbClanLeft;
+          delete mm.pbClanLeftAt;
+          mm.pbClanMember = true;
+          mm.pbClanJoinedAt = appliedAt;
+          mm.pbNewMember = true;
+          mm.pbSyncedAt = appliedAt;
+        } else {
+          mm.pbClanMember = true;
+          if (!mm.pbClanJoinedAt) mm.pbClanJoinedAt = Number(mm.pbSyncedAt) || appliedAt;
+          // Membros importados do clã oficial que ainda não têm conta no site
+          // entram no filtro "Membros novos" (por 30 dias).
+          if (!mm.pbNewMember && String(mm.status || '') === 'Sem conta' && !mm.createdAt) {
+            mm.pbNewMember = true;
+            mm.pbClanJoinedAt = appliedAt;
+          }
+        }
+      } else {
+        if (mm.pbClanMember || !mm.pbClanLeft) {
+          mm.pbClanMember = false;
+          mm.pbClanLeft = true;
+          mm.pbClanLeftAt = appliedAt;
+          delete mm.pbNewMember;
+          ps.members[k] = Object.assign({}, ps.members[k] || { nick: mm.nick || k }, { nick: mm.nick || k, inClan: false, left: true, at: appliedAt });
+        }
+      }
+    });
+  }
   (fetchedSync.results || []).forEach(function (r) {
     const nk = pbNorm(canonicalDisplayNick(r.nick));
     let mk = byNormSync[nk];
@@ -945,13 +986,17 @@ async function performPbSync(sql, opts) {
         suffix++;
         newKey = (canonicalDisplayNick(r.nick) || r.nick) + '_pb' + (suffix > 1 ? suffix : '');
       }
-      admSync[newKey] = { nick: r.nick, role: 'Membro', status: 'Sem conta', points: 0, wins: 0, losses: 0, kills: 0, deaths: 0, assists: 0, pbClanMember: true };
+      admSync[newKey] = {
+        nick: r.nick, role: 'Membro', status: 'Sem conta', points: 0, wins: 0, losses: 0, kills: 0, deaths: 0, assists: 0,
+        pbClanMember: true, pbClanJoinedAt: appliedAt, pbNewMember: true
+      };
       byNormSync[nk] = newKey;
       mk = newKey;
     }
     const mm = admSync[mk];
     if (!mm || typeof mm !== 'object') return;
     mm.pbClanMember = true;
+    if (!mm.pbClanJoinedAt) mm.pbClanJoinedAt = appliedAt;
     mm.pbSyncedAt = appliedAt;
     const useRankKey = (r.found && r.rankKey) ? r.rankKey : (r.iconRankKey || '');
     const useRankName = (r.found && r.rankName) ? r.rankName : (r.iconRankName || '');

@@ -3086,3 +3086,6 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
 .clan-card__next { display: flex; align-items: flex-start; gap: 5px; margin-top: 8px; font-size: 10.5px; line-height: 1.4; color: #E4D9B4; }
 .clan-card__next .ico { width: 12px; height: 12px; flex: none; color: var(--c-gold-light); margin-top: 1px; }
 .clan-card__next strong { color: var(--c-gold-light); font-weight: 700; }
+.ranking-members { margin: 0 0 10px; }
+.cell-user__tag--left { color: #FF8A80 !important; }
+.cell-user__tag--new { color: #7CE86A !important; }

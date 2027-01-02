@@ -787,8 +787,9 @@
       var statusInit = (alreadyHasAccount || hasSiteAccount) ? 'Aprovada' : 'Sem conta';
       var crestMember = !!ovm._crestMember;
       var pbClanMember = !!ovm.pbClanMember;
+      var pbClanLeft = !!ovm.pbClanLeft;
       var canon = directoryOnlyNick(disp) || directoryOnlyNick(k) ||
-        ((alreadyHasAccount || hasSiteAccount) ? disp : ((crestMember || pbClanMember) ? String(ovm.nick || disp || k).trim() : null));
+        ((alreadyHasAccount || hasSiteAccount) ? disp : ((crestMember || pbClanMember || pbClanLeft) ? String(ovm.nick || disp || k).trim() : null));
       if (!canon) return;
       addedMemberKeys[nk] = true;
       addedMemberKeys[dnk] = true;
@@ -802,6 +803,7 @@
       if (nickKeyOf(canon) === 'neghajufntc') dm.role = 'Master';
       if (crestMember) dm._crestMember = true;
       if (pbClanMember) dm.pbClanMember = true;
+      if (pbClanLeft) dm.pbClanLeft = true;
       dm.fg = 0; dm.bonusSpins = 0; dm.spinsTotal = 0; dm.results = 0;
       dm.points = toInt(dm.points, 0, 0);
       dm.wins = toInt(dm.wins, 0, 0);
@@ -10741,6 +10743,11 @@ function openPrintImageModal(id) {
         S.rankingFull = false;
         save(); refresh();
         return;
+      case 'ranking-member-filter':
+        S.rankingMemberFilter = el.dataset.filter || 'all';
+        S.rankingFull = false;
+        save(); refresh();
+        return;
       case 'open-map': openMapModal(el.dataset.map); return;
       case 'open-member': openMemberHistory(el.dataset.nick); return;
       case 'view-print-image': openPrintImageModal(el.dataset.id); return;
@@ -11301,7 +11308,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '10.6', date: '02/01/2027 18:00' };
+  var SITE_BUILD = { version: '10.7', date: '02/01/2027 18:30' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
