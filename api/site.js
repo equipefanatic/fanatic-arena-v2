@@ -9,7 +9,7 @@ const aiApprove = require('../server/lib/ai-approve');
 /* Versão publicada do site (manter igual ao SITE_BUILD.version de assets/js/app.js).
    Vai em todas as respostas de sincronização para o auto-update dos clientes:
    quem estiver com uma versão mais antiga aberta recarrega sozinho. */
-const APP_BUILD = '10.1';
+const APP_BUILD = '10.2';
 
 /* Estado compartilhado do site: leitura pública e escrita só do Master. */
 function canManage(acc) {
@@ -616,6 +616,9 @@ const PB_SYNC_BUDGET_MS = 4500;
 function pbNorm(s) {
   return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
+function pbRankNorm(s) {
+  return pbNorm(s).replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
+}
 function pbDecodeEntities(s) {
   return String(s == null ? '' : s)
     .replace(/&nbsp;/g, ' ')
@@ -643,8 +646,8 @@ const PB_PATENT_CODES = [
 const PB_RANK_NAME_TO_KEY = {};
 const PB_KEY_TO_LEGACY_CODE = {};
 PB_PATENT_NAMES.forEach(function (name, i) {
-  const key = pbNorm(name).replace(/\s+/g, '-');
-  PB_RANK_NAME_TO_KEY[pbNorm(name)] = key;
+  const key = pbRankNorm(name).replace(/\s+/g, '-');
+  PB_RANK_NAME_TO_KEY[pbRankNorm(name)] = key;
   PB_KEY_TO_LEGACY_CODE[key] = PB_PATENT_CODES[i] || '';
 });
 
@@ -718,7 +721,7 @@ function pbParsePlayerRank(html, targetNick) {
     const rankName = rankM ? pbDecodeEntities(rankM[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim() : '';
     const xp = expM ? pbNum(expM[1]) : 0;
     if (!rankName && !xp) continue;
-    return { nick: nick, rankName: rankName, rankKey: PB_RANK_NAME_TO_KEY[pbNorm(rankName)] || '', xp: xp, found: true };
+    return { nick: nick, rankName: rankName, rankKey: PB_RANK_NAME_TO_KEY[pbRankNorm(rankName)] || '', xp: xp, found: true };
   }
   return null;
 }
