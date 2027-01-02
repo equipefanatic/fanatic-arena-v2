@@ -9,7 +9,7 @@ const aiApprove = require('../server/lib/ai-approve');
 /* Versão publicada do site (manter igual ao SITE_BUILD.version de assets/js/app.js).
    Vai em todas as respostas de sincronização para o auto-update dos clientes:
    quem estiver com uma versão mais antiga aberta recarrega sozinho. */
-const APP_BUILD = '10.3';
+const APP_BUILD = '10.4';
 
 /* Estado compartilhado do site: leitura pública e escrita só do Master. */
 function canManage(acc) {
@@ -612,7 +612,7 @@ const PB_SYNC_COOLDOWN_MS = 60000;
 const PB_SYNC_LOCK_MS = 30000;
 const PB_SYNC_TIMEOUT_MS = 4500;
 const PB_SYNC_BUDGET_MS = 8000;
-const PB_SYNC_DAILY_MIN_GAP_MS = 20 * 60 * 60 * 1000;
+const PB_SYNC_DAILY_MIN_GAP_MS = 6 * 60 * 60 * 1000;
 
 function pbNorm(s) {
   return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
