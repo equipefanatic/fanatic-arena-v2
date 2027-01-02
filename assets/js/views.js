@@ -2503,14 +2503,16 @@
         { ico: 'target', label: 'Falta para ' + toName, val: U.fmt(remaining) + ' XP', gold: remaining <= 0 },
         { ico: 'shield', label: 'Patente atual', val: fromName },
         { ico: 'star', label: 'Próxima patente', val: toName, gold: true },
-        { ico: 'coins', label: 'XP oficial', val: U.fmt(officialPbXp) + ' XP' }
+        { ico: 'coins', label: plan.xpEstimated ? 'XP mínimo da patente' : 'XP oficial', val: U.fmt(plan.xpEstimated ? currentXp : officialPbXp) + ' XP' }
       ];
       status = remaining <= 0
         ? { label: 'Patente máxima', tone: 'online', icon: 'check-circle' }
         : { label: 'Meta automática', tone: 'online', icon: 'target' };
       info = [
         'Meta automática sincronizada com o Point Blank oficial: <strong>' + esc(fromName) + '</strong> → <strong>' + esc(toName) + '</strong>',
-        'XP oficial: <strong>' + U.fmt(officialPbXp) + ' XP</strong> • faltam <strong>' + U.fmt(remaining) + ' XP</strong> para a próxima patente'
+        plan.xpEstimated
+          ? 'XP público indisponível no PB (personagem inativo) • usando o XP mínimo da patente atual: <strong>' + U.fmt(currentXp) + ' XP</strong> • faltam <strong>' + U.fmt(remaining) + ' XP</strong> para a próxima patente'
+          : 'XP oficial: <strong>' + U.fmt(officialPbXp) + ' XP</strong> • faltam <strong>' + U.fmt(remaining) + ' XP</strong> para a próxima patente'
       ];
     }
     var scenarios = [];

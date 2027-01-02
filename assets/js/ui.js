@@ -497,7 +497,7 @@
     var ov = pbMemberOverrideFor(S, useNick);
     if (!ov || ov.pbClanLeft === true) return null;
     var officialXp = Math.max(0, Math.round(Number(ov.pbXp) || 0));
-    if (!(officialXp > 0)) return null;
+    var xpEstimated = !(officialXp > 0);
     var ladder = Array.isArray(D.pbRankLadder) ? D.pbRankLadder : [];
     if (!ladder.length) return null;
     var officialRankName = String(ov.pbOfficialRank || '').trim();
@@ -522,16 +522,19 @@
     if (idx < 0) return null;
     var curRank = ladder[idx];
     var curPat = (ov.pbRank && pbPatentInfo(ov.pbRank)) || pbCatalogByName(D, curRank.name);
+    // Sem XP público (personagem inativo no PB): usa o XP mínimo da patente atual como base.
+    var effectiveXp = xpEstimated ? Math.max(0, Math.round(Number(curRank.xp) || 0)) : officialXp;
     var nextIdx = idx + 1;
-    while (nextIdx < ladder.length && Number(ladder[nextIdx].xp) <= officialXp) nextIdx++;
+    while (nextIdx < ladder.length && Number(ladder[nextIdx].xp) <= effectiveXp) nextIdx++;
     var nextRank = ladder[nextIdx] || null;
     var targetRankName = nextRank ? nextRank.name : curRank.name;
-    var targetXp = nextRank ? Math.max(1, Math.round(Number(nextRank.xp) || 0)) : Math.max(1, officialXp);
-    var startXp = Math.min(officialXp, Math.max(0, Math.round(Number(curRank.xp) || 0)));
+    var targetXp = nextRank ? Math.max(1, Math.round(Number(nextRank.xp) || 0)) : Math.max(1, effectiveXp);
+    var startXp = Math.min(effectiveXp, Math.max(0, Math.round(Number(curRank.xp) || 0)));
     var nextPat = nextRank ? pbCatalogByName(D, nextRank.name) : curPat;
     var now = Date.now();
     return {
       auto: true,
+      xpEstimated: xpEstimated,
       fromKey: curPat ? curPat.key : ('ladder:' + pbSlugRankName(curRank.name)),
       fromLabel: curRank.name,
       fromStars: curPat ? (Number(curPat.stars) || 0) : 0,

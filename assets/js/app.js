@@ -6420,7 +6420,9 @@
         statItems.push({ label: 'Falta para ' + toName, val: fmt(remaining) + ' XP', wide: true });
         statItems.push({ label: 'Patente atual', val: fromName });
         statItems.push({ label: 'Próxima patente', val: toName });
-        footLine = 'Meta automática: patente e XP sincronizados do Point Blank oficial.';
+        footLine = plan.xpEstimated
+          ? 'Meta automática: personagem sem XP público no PB — usando o XP mínimo da patente atual.'
+          : 'Meta automática: patente e XP sincronizados do Point Blank oficial.';
       }
     }
     return '<section class="card pb-side-goal" aria-label="Meta de Patente PB">' +
@@ -6450,7 +6452,7 @@
         }).join('') +
       '</div>' +
       '<p class="pb-side-goal__hint">' + esc(footLine) + '</p>' +
-      (officialPbXp > 0 ? '<span class="pb-side-goal__sync">' + icon('check-circle') + ' XP sincronizado do Point Blank oficial</span>' : '') +
+      ((officialPbXp > 0 || plan.auto) ? '<span class="pb-side-goal__sync">' + icon('check-circle') + (plan.xpEstimated ? ' Patente sincronizada do Point Blank oficial' : ' XP sincronizado do Point Blank oficial') + '</span>' : '') +
       (plan.auto ? '' : '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="pbgoal-log">' + icon('plus') + 'Registrar XP de hoje</button>') +
       '<div class="pb-side-goal__actions">' +
         '<button class="btn btn--ghost btn--sm" type="button" data-action="pbgoal-edit">' + icon('settings') + (plan.auto ? 'Personalizar meta' : 'Editar meta') + '</button>' +
@@ -11355,7 +11357,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '10.8', date: '02/01/2027 19:00' };
+  var SITE_BUILD = { version: '10.9', date: '02/01/2027 19:20' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
