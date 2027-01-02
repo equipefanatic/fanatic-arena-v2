@@ -786,8 +786,9 @@
       var hasSiteAccount = !!(S.accountNicks && (S.accountNicks[nk] || S.accountNicks[dnk]));
       var statusInit = (alreadyHasAccount || hasSiteAccount) ? 'Aprovada' : 'Sem conta';
       var crestMember = !!ovm._crestMember;
+      var pbClanMember = !!ovm.pbClanMember;
       var canon = directoryOnlyNick(disp) || directoryOnlyNick(k) ||
-        ((alreadyHasAccount || hasSiteAccount) ? disp : (crestMember ? String(ovm.nick || disp || k).trim() : null));
+        ((alreadyHasAccount || hasSiteAccount) ? disp : ((crestMember || pbClanMember) ? String(ovm.nick || disp || k).trim() : null));
       if (!canon) return;
       addedMemberKeys[nk] = true;
       addedMemberKeys[dnk] = true;
@@ -800,6 +801,7 @@
       if (dm.status === 'Sem conta' && (alreadyHasAccount || hasSiteAccount)) dm.status = 'Aprovada';
       if (nickKeyOf(canon) === 'neghajufntc') dm.role = 'Master';
       if (crestMember) dm._crestMember = true;
+      if (pbClanMember) dm.pbClanMember = true;
       dm.fg = 0; dm.bonusSpins = 0; dm.spinsTotal = 0; dm.results = 0;
       dm.points = toInt(dm.points, 0, 0);
       dm.wins = toInt(dm.wins, 0, 0);
@@ -2062,6 +2064,30 @@
         ? 'Máximo'
         : (pbNextExp > Number(clanState.xp) ? fmt(pbNextExp - Number(clanState.xp)) + ' XP' : '—');
     }
+    /* Ranking oficial de clãs: % para ultrapassar o clã imediatamente acima. */
+    var pbClanRank = (pbClan && Number(pbClan.rankPosition) > 0) ? Math.round(Number(pbClan.rankPosition)) : 0;
+    var pbNextClan = (pbClan && pbClan.above && typeof pbClan.above === 'object' && Number(pbClan.above.xp) > 0) ? pbClan.above : null;
+    var clanRankShow = pbClanRank > 0 ? 'TOP ' + pbClanRank : (clanState.rank ? 'TOP ' + clanState.rank : '—');
+    var clanNextLineHtml = '';
+    if (pbNextClan && (!pbClanRank || pbClanRank > 1)) {
+      var ourClanXp = Math.max(0, Number(clanState.xp) || 0);
+      var targetClanXp = Math.max(0, Number(pbNextClan.xp) || 0);
+      var rawOvertake = targetClanXp > 0 ? Math.max(0, Math.min(100, (ourClanXp / targetClanXp) * 100)) : 100;
+      var missOvertake = Math.max(0, 100 - rawOvertake);
+      clanPctShow = ourClanXp < targetClanXp ? Math.min(99.9, rawOvertake) : 100;
+      clanNextTxt = ourClanXp < targetClanXp ? 'para ultrapassar o TOP ' + pbNextClan.position : 'pronto para passar o TOP ' + pbNextClan.position;
+      clanMissingShow = ourClanXp < targetClanXp ? fmt(targetClanXp - ourClanXp) + ' XP' : 'Máximo';
+      var missPctTxt = (missOvertake > 0 && missOvertake < 0.05) ? '<0,1' : missOvertake.toFixed(1).replace('.', ',');
+      clanNextLineHtml = '<div class="clan-card__next" title="Ranking oficial de clãs do Point Blank">' + icon('trending-up') +
+        '<span>Próximo no ranking: <strong>TOP ' + esc(String(pbNextClan.position)) + ' ' + esc(String(pbNextClan.name || '')) + '</strong> • ' + fmt(targetClanXp) + ' XP' +
+        (ourClanXp < targetClanXp ? ' • faltam <strong>' + fmt(targetClanXp - ourClanXp) + ' XP (' + missPctTxt + '%)</strong>' : ' • você já está na frente!') + '</span></div>';
+    } else if (pbClanRank === 1) {
+      clanPctShow = 100;
+      clanNextTxt = 'líder do ranking oficial';
+      clanMissingShow = 'Máximo';
+      clanNextLineHtml = '<div class="clan-card__next">' + icon('crown') + '<span>O clã é o <strong>TOP 1</strong> no ranking oficial do Point Blank!</span></div>';
+    }
+    var clanPctLabel = (Math.abs(clanPctShow - Math.round(clanPctShow)) < 0.05 ? String(Math.round(clanPctShow)) : clanPctShow.toFixed(1).replace('.', ',')) + '%';
     var goldPrice = Number((D.products.filter(function (x) { return x.effect === 'fg-double' && x.active !== false; })[0] || {}).price) || 0;
     var pointsPrice = Number((D.products.filter(function (x) { return x.effect === 'points-double' && x.active !== false; })[0] || {}).price) || 0;
 
@@ -2166,15 +2192,16 @@
           '</div>' +
         '</div>' +
         '<div class="clan-card__xprow">' +
-          '<div class="clan-card__pct"><strong>' + Math.round(clanPctShow) + '%</strong><span>' + esc(clanNextTxt) + '</span></div>' +
+          '<div class="clan-card__pct"><strong>' + clanPctLabel + '</strong><span>' + esc(clanNextTxt) + '</span></div>' +
           '<span class="clan-card__total">' + fmt(clanState.xp) + ' <small>POP XP</small></span>' +
         '</div>' +
-        U.progress(clanPctShow, { gold: true, label: 'XP do clã' }) +
+        U.progress(clanPctShow, { gold: true, label: pbNextClan ? 'Progresso para ultrapassar o próximo clã do ranking' : 'XP do clã' }) +
         '<div class="clan-card__stats">' +
           '<div><span>Nível</span><strong>' + clanLevelShow + '</strong></div>' +
           '<div><span>Faltam</span><strong>' + esc(clanMissingShow) + '</strong></div>' +
-          '<div><span>Ranking</span><strong>' + (clanState.rank ? 'TOP ' + clanState.rank : '—') + '</strong></div>' +
+          '<div><span>Ranking</span><strong>' + esc(clanRankShow) + '</strong></div>' +
         '</div>' +
+        clanNextLineHtml +
         (pbClan ? '<div class="clan-card__sync" title="Atualização automática diária às 04:30 (horário de Brasília)">' + icon('check-circle') + '<span>Dados oficiais do Point Blank' + (pbClan.members ? ' • ' + pbClan.members + (pbClan.maxMembers ? '/' + pbClan.maxMembers : '') + ' membros' : '') + (pbSyncState.at ? ' • Atualizado ' + U.timeAgo(pbSyncState.at) : '') + ' • diária 04:30</span></div>' : '') +
       '</section>';
 
@@ -11274,7 +11301,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '10.4', date: '02/01/2027 17:10' };
+  var SITE_BUILD = { version: '10.5', date: '02/01/2027 17:30' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

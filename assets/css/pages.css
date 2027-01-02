@@ -3083,3 +3083,6 @@ button.feed-item:hover { border-color: rgba(22, 201, 0, .35); background: rgba(2
 .pb-side-goal__sync .ico { width: 12px; height: 12px; flex: none; color: var(--c-neon-hover); }
 .clan-card__sync { display: flex; align-items: center; gap: 5px; margin-top: 9px; font-size: 10.5px; line-height: 1.35; color: #9BD08F; }
 .clan-card__sync .ico { width: 12px; height: 12px; flex: none; color: var(--c-neon-hover); }
+.clan-card__next { display: flex; align-items: flex-start; gap: 5px; margin-top: 8px; font-size: 10.5px; line-height: 1.4; color: #E4D9B4; }
+.clan-card__next .ico { width: 12px; height: 12px; flex: none; color: var(--c-gold-light); margin-top: 1px; }
+.clan-card__next strong { color: var(--c-gold-light); font-weight: 700; }

@@ -89,6 +89,21 @@
        a sua no painel do membro e ela aparece junto do nick no ranking do site.
        Mais patentes podem ser adicionadas depois nesta lista. */
     pbPatents: [
+      { key: 'segundo-sargento-2', name: 'Segundo-Sargento 2', img: 'assets/img/patentes/segundo-sargento-2.png', stars: 0 },
+      { key: 'segundo-sargento-3', name: 'Segundo-Sargento 3', img: 'assets/img/patentes/segundo-sargento-3.png', stars: 0 },
+      { key: 'terceiro-sargento-3', name: 'Terceiro-Sargento 3', img: 'assets/img/patentes/terceiro-sargento-3.png', stars: 0 },
+      { key: 'primeiro-sargento-4', name: 'Primeiro-Sargento 4', img: 'assets/img/patentes/primeiro-sargento-4.png', stars: 0 },
+      { key: 'segundo-tenente-2', name: 'Segundo-Tenente 2', img: 'assets/img/patentes/segundo-tenente-2.png', stars: 0 },
+      { key: 'segundo-tenente-4', name: 'Segundo-Tenente 4', img: 'assets/img/patentes/segundo-tenente-4.png', stars: 0 },
+      { key: 'primeiro-tenente-1', name: 'Primeiro-Tenente 1', img: 'assets/img/patentes/primeiro-tenente-1.png', stars: 0 },
+      { key: 'primeiro-tenente-3', name: 'Primeiro-Tenente 3', img: 'assets/img/patentes/primeiro-tenente-3.png', stars: 0 },
+      { key: 'primeiro-tenente-5', name: 'Primeiro-Tenente 5', img: 'assets/img/patentes/primeiro-tenente-5.png', stars: 0 },
+      { key: 'capitao-3', name: 'Capitão 3', img: 'assets/img/patentes/capitao-3.png', stars: 0 },
+      { key: 'major-1', name: 'Major 1', img: 'assets/img/patentes/major-1.png', stars: 0 },
+      { key: 'major-2', name: 'Major 2', img: 'assets/img/patentes/major-2.png', stars: 0 },
+      { key: 'major-3', name: 'Major 3', img: 'assets/img/patentes/major-3.png', stars: 0 },
+      { key: 'major-4', name: 'Major 4', img: 'assets/img/patentes/major-4.png', stars: 0 },
+      { key: 'major-5', name: 'Major 5', img: 'assets/img/patentes/major-5.png', stars: 0 },
       { key: 'tenente-coronel-1', name: 'Tenente-Coronel 1', img: 'assets/img/patentes/tenente-coronel-1.png', stars: 0 },
       { key: 'tenente-coronel-2', name: 'Tenente-Coronel 2', img: 'assets/img/patentes/tenente-coronel-2.png', stars: 0 },
       { key: 'tenente-coronel-3', name: 'Tenente-Coronel 3', img: 'assets/img/patentes/tenente-coronel-3.png', stars: 0 },

@@ -9,7 +9,7 @@ const aiApprove = require('../server/lib/ai-approve');
 /* Versão publicada do site (manter igual ao SITE_BUILD.version de assets/js/app.js).
    Vai em todas as respostas de sincronização para o auto-update dos clientes:
    quem estiver com uma versão mais antiga aberta recarrega sozinho. */
-const APP_BUILD = '10.4';
+const APP_BUILD = '10.5';
 
 /* Estado compartilhado do site: leitura pública e escrita só do Master. */
 function canManage(acc) {
@@ -606,12 +606,12 @@ function mergePromoSold(serverMap, incomingMap) {
 const PB_BASE = 'https://pointblank-latam.zepetto.com';
 const PB_CLAN_ENV = 'c0g2TkxCOWZqMStTUDhHQWVCT3E1dnpTNnhsaHhIS1hsTlFwaFk3QVhJNFJMdld6NmkxSWJkUjFaOFdkendnbA%3D%3D';
 const PB_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
-const PB_SYNC_MAX_MEMBERS = 90;
-const PB_SYNC_CONCURRENCY = 5;
+const PB_SYNC_MAX_MEMBERS = 150;
+const PB_SYNC_CONCURRENCY = 8;
 const PB_SYNC_COOLDOWN_MS = 60000;
-const PB_SYNC_LOCK_MS = 30000;
-const PB_SYNC_TIMEOUT_MS = 4500;
-const PB_SYNC_BUDGET_MS = 8000;
+const PB_SYNC_LOCK_MS = 120000;
+const PB_SYNC_TIMEOUT_MS = 6000;
+const PB_SYNC_BUDGET_MS = 40000;
 const PB_SYNC_DAILY_MIN_GAP_MS = 6 * 60 * 60 * 1000;
 
 function pbNorm(s) {
@@ -635,15 +635,30 @@ function pbNum(s) {
   return Math.max(0, Math.round(Number(String(s == null ? '' : s).replace(/[^\d]/g, '')) || 0));
 }
 const PB_PATENT_NAMES = [
+  'Segundo-Sargento 2', 'Segundo-Sargento 3', 'Terceiro-Sargento 3', 'Primeiro-Sargento 4',
+  'Segundo-Tenente 2', 'Segundo-Tenente 4', 'Primeiro-Tenente 1', 'Primeiro-Tenente 3', 'Primeiro-Tenente 5',
+  'Capitão 3', 'Major 1', 'Major 2', 'Major 3', 'Major 4', 'Major 5',
   'Tenente-Coronel 1', 'Tenente-Coronel 2', 'Tenente-Coronel 3', 'Tenente-Coronel 4', 'Tenente-Coronel 5',
   'Coronel 1', 'Coronel 2', 'Coronel 3', 'Coronel 4', 'Coronel 5',
   'General de Brigada', 'General de Divisão', 'General de Exército', 'Marechal', 'Herói de Guerra', 'Lendário'
 ];
 const PB_PATENT_CODES = [
+  '', '', '', '',
+  '', '', '', '', '',
+  '', '', '', '', '', '',
   'pb-37', 'pb-38', 'pb-39', 'pb-40', 'pb-41',
   'pb-42', 'pb-43', 'pb-44', 'pb-45', 'pb-46',
   'pb-47', 'pb-48', 'pb-49', 'pb-50', 'pb-51', ''
 ];
+/* Número do ícone de patente no site oficial do PB -> nome da patente. */
+const PB_ICON_RANK_NAMES = {
+  9: 'Segundo-Sargento 2', 10: 'Segundo-Sargento 3', 14: 'Terceiro-Sargento 3', 15: 'Primeiro-Sargento 4',
+  18: 'Segundo-Tenente 2', 20: 'Segundo-Tenente 4', 21: 'Primeiro-Tenente 1', 23: 'Primeiro-Tenente 3', 25: 'Primeiro-Tenente 5',
+  28: 'Capitão 3', 31: 'Major 1', 32: 'Major 2', 33: 'Major 3', 34: 'Major 4', 35: 'Major 5',
+  36: 'Tenente-Coronel 1', 37: 'Tenente-Coronel 2', 38: 'Tenente-Coronel 3', 39: 'Tenente-Coronel 4', 40: 'Tenente-Coronel 5',
+  41: 'Coronel 1', 42: 'Coronel 2', 43: 'Coronel 3', 44: 'Coronel 4', 45: 'Coronel 5',
+  46: 'General de Brigada', 47: 'General de Divisão', 48: 'General de Exército', 49: 'Marechal', 50: 'Herói de Guerra', 51: 'Lendário'
+};
 const PB_RANK_NAME_TO_KEY = {};
 const PB_KEY_TO_LEGACY_CODE = {};
 PB_PATENT_NAMES.forEach(function (name, i) {
@@ -696,15 +711,61 @@ function pbParseClanInfo(json) {
 function pbParseClanMembers(html) {
   const out = {};
   if (!html) return out;
-  const re = /data-nick="([^"]+)"/g;
+  const re = /<a[^>]*data-nick="([^"]+)"[^>]*class="user"[^>]*>[\s\S]*?rank_0*(\d+)\.png[\s\S]*?<\/a>/g;
   let m;
   while ((m = re.exec(html))) {
     const nick = pbDecodeEntities(m[1]).replace(/\s+/g, ' ').trim();
     if (!nick || nick.length < 2 || nick.length > 40) continue;
+    const iconNum = Number(m[2]) || 0;
+    const rankName = PB_ICON_RANK_NAMES[iconNum] || '';
+    const rankKey = rankName ? (PB_RANK_NAME_TO_KEY[pbRankNorm(rankName)] || '') : '';
     const k = pbNorm(canonicalDisplayNick(nick));
-    if (!out[k]) out[k] = nick;
+    if (!out[k]) out[k] = { nick: nick, iconNum: iconNum, rankName: rankName, rankKey: rankKey };
   }
   return out;
+}
+
+function pbParseClanRankPage(html) {
+  const rows = [];
+  if (!html) return rows;
+  const chunks = String(html).split('<div class="r_tr').slice(1);
+  chunks.forEach(function (ch) {
+    const posM = /<div class="r_td win">\s*([\d.,]+)/.exec(ch);
+    const nameM = /clanInfo\('[^']+'\)[^>]*>\s*([^<]+?)\s*<\/a>/.exec(ch);
+    const expM = /<div class="r_td exp ml">[\s\S]*?<div class="txt">([^<]+)<\/div>/.exec(ch);
+    if (!posM || !nameM) return;
+    const pos = pbNum(posM[1]);
+    const name = pbDecodeEntities(nameM[1]).replace(/\s+/g, ' ').trim();
+    if (!pos || !name) return;
+    rows.push({ pos: pos, name: name, xp: expM ? pbNum(expM[1]) : 0 });
+  });
+  return rows;
+}
+
+async function pbFetchClanRankInfo(timeoutMs) {
+  const target = pbNorm('eQuipeeFANATIC');
+  let prevLast = null;
+  const maxPages = 30;
+  for (let page = 1; page <= maxPages; page++) {
+    const html = await pbFetchText(PB_BASE + '/br/ranking/clan/list?page=' + page + '&termtype=3', { 'Referer': PB_BASE + '/br/ranking/clan/list' }, timeoutMs);
+    if (!html) break;
+    const rows = pbParseClanRankPage(html);
+    if (!rows.length) break;
+    for (let i = 0; i < rows.length; i++) {
+      if (pbNorm(rows[i].name) === target) {
+        const above = i > 0 ? rows[i - 1] : (prevLast && rows[i].pos > 1 ? prevLast : null);
+        return {
+          position: rows[i].pos,
+          xp: rows[i].xp,
+          page: page,
+          above: above ? { position: above.pos, name: above.name, xp: above.xp } : null,
+          below: rows[i + 1] ? { position: rows[i + 1].pos, name: rows[i + 1].name, xp: rows[i + 1].xp } : null
+        };
+      }
+    }
+    prevLast = rows[rows.length - 1];
+  }
+  return null;
 }
 
 function pbParsePlayerRank(html, targetNick) {
@@ -754,22 +815,28 @@ async function pbSyncFetchBatch(siteData, now, opts) {
   const maxMembers = Math.max(1, Number(opts.maxMembers) || PB_SYNC_MAX_MEMBERS);
   const startedAt = Date.now();
   const admMembers = (siteData && siteData.adminData && siteData.adminData.members && typeof siteData.adminData.members === 'object') ? siteData.adminData.members : {};
-  const fetchedClan = await Promise.all([pbFetchClanInfo(timeoutMs), pbFetchClanMemberSet(timeoutMs)]);
+  const prevByNorm = {};
+  Object.keys(admMembers).forEach(function (k) {
+    const m = admMembers[k];
+    if (m && typeof m === 'object') prevByNorm[pbNorm(canonicalDisplayNick(m.nick || k))] = Number(m.pbSyncedAt) || 0;
+  });
+  const fetchedClan = await Promise.all([
+    pbFetchClanInfo(timeoutMs),
+    pbFetchClanMemberSet(timeoutMs),
+    pbFetchClanRankInfo(timeoutMs)
+  ]);
   const clanInfo = fetchedClan[0] || null;
   const clanSet = fetchedClan[1] || null;
+  const clanRank = fetchedClan[2] || null;
   const results = [];
   let candidatesTotal = 0;
   if (clanSet) {
-    const candidates = [];
-    Object.keys(admMembers).forEach(function (key) {
-      const m = admMembers[key];
-      if (!m || typeof m !== 'object') return;
-      if (String(m.role || '') === 'Banido') return;
-      const rawNick = String(m.nick || key || '').trim();
-      const nick = canonicalDisplayNick(rawNick);
-      if (!nick || nick.length < 2 || nick.length > 40) return;
-      if (!clanSet[pbNorm(nick)]) return;
-      candidates.push({ key: key, nick: nick, prevAt: Number(m.pbSyncedAt) || 0 });
+    const candidates = Object.keys(clanSet).map(function (k) {
+      const c = clanSet[k];
+      return {
+        key: '', nick: c.nick, prevAt: Number(prevByNorm[k]) || 0,
+        iconRankKey: c.rankKey || '', iconRankName: c.rankName || ''
+      };
     });
     candidates.sort(function (a, b) { return (a.prevAt || 0) - (b.prevAt || 0); });
     candidatesTotal = candidates.length;
@@ -779,12 +846,15 @@ async function pbSyncFetchBatch(siteData, now, opts) {
       const wave = batch.slice(i, i + concurrency);
       const waveRes = await Promise.all(wave.map(async function (cand) {
         const row = await pbFetchPlayerRank(cand.nick, timeoutMs);
-        return Object.assign({ key: cand.key, nick: cand.nick, found: false }, row || {});
+        return Object.assign({
+          key: cand.key, nick: cand.nick, found: false,
+          iconRankKey: cand.iconRankKey || '', iconRankName: cand.iconRankName || ''
+        }, row || {});
       }));
       waveRes.forEach(function (r) { results.push(r); });
     }
   }
-  return { clanInfo: clanInfo, clanMembersOk: !!clanSet, results: results, candidatesTotal: candidatesTotal };
+  return { clanInfo: clanInfo, clanRank: clanRank, clanMembersOk: !!clanSet, results: results, candidatesTotal: candidatesTotal };
 }
 
 /* Executa a sincronização oficial (clã + patente/XP dos membros) e grava no
@@ -815,7 +885,7 @@ async function performPbSync(sql, opts) {
       timeoutMs: PB_SYNC_TIMEOUT_MS
     });
   } catch (eSync) {
-    fetchedSync = { clanInfo: null, clanMembersOk: false, results: [], candidatesTotal: 0 };
+    fetchedSync = { clanInfo: null, clanRank: null, clanMembersOk: false, results: [], candidatesTotal: 0 };
   }
   // Relê o estado atual e aplica em cima (não sobrescreve alterações concorrentes).
   const rowSyncF = (await sql`select data from site_state where id = 1 limit 1`)[0];
@@ -823,47 +893,87 @@ async function performPbSync(sql, opts) {
   if (!dataSyncF.pbSync || typeof dataSyncF.pbSync !== 'object' || Array.isArray(dataSyncF.pbSync)) dataSyncF.pbSync = {};
   const ps = dataSyncF.pbSync;
   const appliedAt = Date.now();
+  const clanNow = (dataSyncF.clan && typeof dataSyncF.clan === 'object' && !Array.isArray(dataSyncF.clan)) ? Object.assign({}, dataSyncF.clan) : {};
   if (fetchedSync.clanInfo) {
     const ci = fetchedSync.clanInfo;
     ps.clanAt = appliedAt;
     ps.clan = Object.assign({}, ci, { at: appliedAt, source: 'Point Blank BR oficial' });
-    const clanNow = (dataSyncF.clan && typeof dataSyncF.clan === 'object' && !Array.isArray(dataSyncF.clan)) ? Object.assign({}, dataSyncF.clan) : {};
     clanNow.name = ci.name || clanNow.name || 'eQuipeeFANATIC';
     if (ci.rankName) clanNow.rankName = ci.rankName;
     if (ci.xp > 0) clanNow.xp = ci.xp;
-    clanNow.pb = { grade: ci.grade, title: ci.title, scale: ci.scale, expPer: ci.expPer, nextExp: ci.nextExp, members: ci.members, maxMembers: ci.maxMembers, leader: ci.leader, at: appliedAt };
-    dataSyncF.clan = clanNow;
+    const prevPbClan = (clanNow.pb && typeof clanNow.pb === 'object') ? clanNow.pb : {};
+    clanNow.pb = Object.assign({}, prevPbClan, { grade: ci.grade, title: ci.title, scale: ci.scale, expPer: ci.expPer, nextExp: ci.nextExp, members: ci.members, maxMembers: ci.maxMembers, leader: ci.leader, at: appliedAt });
   }
+  if (fetchedSync.clanRank) {
+    const cr = fetchedSync.clanRank;
+    ps.clan = Object.assign({}, ps.clan || {}, {
+      rankPosition: cr.position || null,
+      rankXp: cr.xp || 0,
+      above: cr.above || null,
+      below: cr.below || null,
+      rankAt: appliedAt
+    });
+    if (cr.position > 0) clanNow.rank = cr.position;
+    if (cr.xp > 0 && !fetchedSync.clanInfo) clanNow.xp = cr.xp;
+    if (!clanNow.name) clanNow.name = 'eQuipeeFANATIC';
+    const prevPbClan2 = (clanNow.pb && typeof clanNow.pb === 'object') ? Object.assign({}, clanNow.pb) : {};
+    prevPbClan2.rankPosition = cr.position || null;
+    prevPbClan2.above = cr.above || null;
+    prevPbClan2.below = cr.below || null;
+    prevPbClan2.rankAt = appliedAt;
+    clanNow.pb = prevPbClan2;
+  }
+  if (fetchedSync.clanInfo || fetchedSync.clanRank) dataSyncF.clan = clanNow;
   if (!dataSyncF.adminData || typeof dataSyncF.adminData !== 'object' || Array.isArray(dataSyncF.adminData)) dataSyncF.adminData = {};
   if (!dataSyncF.adminData.members || typeof dataSyncF.adminData.members !== 'object' || Array.isArray(dataSyncF.adminData.members)) dataSyncF.adminData.members = {};
   const admSync = dataSyncF.adminData.members;
   const byNormSync = {};
   Object.keys(admSync).forEach(function (k) {
     const mm = admSync[k];
-    if (mm && typeof mm === 'object') byNormSync[pbNorm(mm.nick || k)] = k;
+    if (mm && typeof mm === 'object') byNormSync[pbNorm(canonicalDisplayNick(mm.nick || k))] = k;
   });
   ps.members = (ps.members && typeof ps.members === 'object' && !Array.isArray(ps.members)) ? ps.members : {};
   (fetchedSync.results || []).forEach(function (r) {
-    const mk = byNormSync[pbNorm(r.nick)] || r.key;
+    const nk = pbNorm(canonicalDisplayNick(r.nick));
+    let mk = byNormSync[nk];
+    if (!mk) {
+      // Membro oficial do clã que ainda não existia no site: cria o cadastro
+      // para ele entrar no ranking da temporada com patente/XP sincronizados.
+      let newKey = canonicalDisplayNick(r.nick) || r.nick;
+      let suffix = 0;
+      while (admSync[newKey] && typeof admSync[newKey] === 'object') {
+        suffix++;
+        newKey = (canonicalDisplayNick(r.nick) || r.nick) + '_pb' + (suffix > 1 ? suffix : '');
+      }
+      admSync[newKey] = { nick: r.nick, role: 'Membro', status: 'Sem conta', points: 0, wins: 0, losses: 0, kills: 0, deaths: 0, assists: 0, pbClanMember: true };
+      byNormSync[nk] = newKey;
+      mk = newKey;
+    }
     const mm = admSync[mk];
     if (!mm || typeof mm !== 'object') return;
+    mm.pbClanMember = true;
     mm.pbSyncedAt = appliedAt;
-    if (r.found) {
-      if (r.xp > 0) { mm.pbXp = r.xp; mm.pbXpAt = appliedAt; }
-      if (r.rankName) mm.pbOfficialRank = r.rankName;
-      if (r.rankKey) {
-        mm.pbRank = r.rankKey;
-        mm.pbRankAt = appliedAt;
-        mm.patente = PB_KEY_TO_LEGACY_CODE[r.rankKey] || null;
-      }
-      ps.members[mk] = { nick: r.nick, rankName: r.rankName || '', rankKey: r.rankKey || '', xp: r.xp || 0, at: appliedAt, inClan: true, found: true };
-    } else {
-      mm.pbSyncMissAt = appliedAt;
-      ps.members[mk] = Object.assign({}, ps.members[mk] || { nick: r.nick }, { nick: r.nick, at: appliedAt, found: false });
+    const useRankKey = (r.found && r.rankKey) ? r.rankKey : (r.iconRankKey || '');
+    const useRankName = (r.found && r.rankName) ? r.rankName : (r.iconRankName || '');
+    if (r.found && r.xp > 0) { mm.pbXp = r.xp; mm.pbXpAt = appliedAt; }
+    if (useRankName) mm.pbOfficialRank = useRankName;
+    if (useRankKey) {
+      mm.pbRank = useRankKey;
+      mm.pbRankAt = appliedAt;
+      mm.patente = PB_KEY_TO_LEGACY_CODE[useRankKey] || null;
     }
+    ps.members[mk] = {
+      nick: r.nick,
+      rankName: useRankName || '',
+      rankKey: useRankKey || '',
+      xp: r.xp || 0,
+      at: appliedAt,
+      inClan: true,
+      found: !!r.found
+    };
   });
   const psKeys = Object.keys(ps.members);
-  if (psKeys.length > 120) psKeys.slice(0, psKeys.length - 120).forEach(function (k) { delete ps.members[k]; });
+  if (psKeys.length > 220) psKeys.slice(0, psKeys.length - 220).forEach(function (k) { delete ps.members[k]; });
   ps.at = appliedAt;
   ps.lockAt = 0;
   ps.lastCount = (fetchedSync.results || []).length;

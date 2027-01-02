@@ -2592,7 +2592,14 @@
       '</div>' +
       '<div class="stat-tiles stat-tiles--4 stat-tiles--dense anim-in" style="--i:2">' +
         U.statTile('wallet', U.fmt(S.fg) + ' FG', 'Saldo FG', { gold: true }) +
-        U.statTile('shield', u.patente ? '<span title="' + esc(U.patenteFull(u.patente)) + '">' + esc(U.patenteName(u.patente)) + '</span>' : '—', u.patente ? 'Patente ' + esc(String(u.patente).toUpperCase()) : 'Patente PB', { cls: 'stat-tile--patente' }) +
+        U.statTile('shield', (function () {
+          var pbSelfPat = u.pbRank ? U.pbPatentInfo(u.pbRank) : null;
+          if (pbSelfPat) return '<span title="' + esc(pbSelfPat.name) + '">' + esc(pbSelfPat.name) + '</span>';
+          return u.patente ? '<span title="' + esc(U.patenteFull(u.patente)) + '">' + esc(U.patenteName(u.patente)) + '</span>' : '—';
+        })(), (function () {
+          var pbSelfPat2 = u.pbRank ? U.pbPatentInfo(u.pbRank) : null;
+          return pbSelfPat2 ? 'Patente PB' : (u.patente ? 'Patente ' + esc(String(u.patente).toUpperCase()) : 'Patente PB');
+        })(), { cls: 'stat-tile--patente' }) +
         U.statTile('wheel', U.fmt(giros), 'Giros totais') +
         U.statTile('gift', U.fmt(S.bonusSpins), 'Giros bônus') +
       '</div>';
@@ -2989,6 +2996,8 @@
     };
 
     var patenteCell = function (u) {
+      var pbPat = u && u.pbRank ? U.pbPatentInfo(u.pbRank) : null;
+      if (pbPat) return '<span title="' + esc(pbPat.name) + '">' + esc(pbPat.name) + '</span>';
       if (!u.patente) return '<span class="muted">—</span>';
       return '<span title="' + esc(U.patenteFull(u.patente)) + '">' + esc(U.patenteName(u.patente)) + '</span>';
     };

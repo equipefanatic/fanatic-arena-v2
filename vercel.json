@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/site.js": {
+      "maxDuration": 60
+    }
+  },
   "crons": [
     {
       "path": "/api/site",
