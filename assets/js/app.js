@@ -2586,14 +2586,14 @@
       '<div class="promo-meta__hero">' +
         '<span class="promo-meta__badge">' + icon('sparkles') + 'Acompanhe seu XP</span>' +
         '<div class="promo-meta__rankrow">' +
-          '<img class="promo-meta__img" src="assets/img/patentes/general-de-divisao.png" alt="General de Divisão" width="52" height="52" loading="lazy" decoding="async">' +
+          '<img class="promo-meta__img" src="assets/img/patentes/general-de-divisao.png?v=2" alt="General de Divisão" width="52" height="52" loading="lazy" decoding="async">' +
           '<div class="promo-meta__rankinfo">' +
             '<span class="promo-meta__label">Sua patente PB</span>' +
             '<strong class="promo-meta__rank">General de Divisão</strong>' +
             '<span class="promo-meta__next">Meta: General de Exército</span>' +
           '</div>' +
           '<span class="promo-meta__arrow">' + icon('arrow-right') + '</span>' +
-          '<img class="promo-meta__img promo-meta__img--goal" src="assets/img/patentes/general-de-exercito.png" alt="General de Exército" width="44" height="44" loading="lazy" decoding="async">' +
+          '<img class="promo-meta__img promo-meta__img--goal" src="assets/img/patentes/general-de-exercito.png?v=2" alt="General de Exército" width="44" height="44" loading="lazy" decoding="async">' +
         '</div>' +
         '<div class="promo-meta__bar"><span style="width:28%"></span></div>' +
         '<div class="promo-meta__xp"><span>EXP TOTAL</span><strong>11.894.274 <small>/ 16.680.520</small></strong></div>' +
@@ -2641,7 +2641,7 @@
           '<span class="promo-profile__avatar">' + icon('user') + '</span>' +
           '<div class="promo-profile__who">' +
             '<strong class="promo-profile__nick">Seu nick no ranking</strong>' +
-            '<span class="promo-profile__rank"><img src="assets/img/patentes/general-de-divisao.png" alt="" width="22" height="22" loading="lazy" decoding="async">General de Divisão</span>' +
+            '<span class="promo-profile__rank"><img src="assets/img/patentes/general-de-divisao.png?v=2" alt="" width="22" height="22" loading="lazy" decoding="async">General de Divisão</span>' +
           '</div>' +
           '<span class="promo-profile__pos">TOP 10</span>' +
         '</div>' +
@@ -11301,7 +11301,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '10.5', date: '02/01/2027 17:30' };
+  var SITE_BUILD = { version: '10.6', date: '02/01/2027 18:00' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
