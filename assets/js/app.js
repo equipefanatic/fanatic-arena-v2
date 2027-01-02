@@ -6417,7 +6417,7 @@
         footLine = 'Você atingiu a patente máxima do Point Blank.';
       } else {
         status = { label: 'Meta automática', tone: 'online', icon: 'target' };
-        statItems.push({ label: 'Falta para ' + toName, val: fmt(remaining) + ' XP', wide: true });
+        statItems.push({ label: 'Falta para a próxima patente', val: fmt(remaining) + ' XP', wide: true });
         statItems.push({ label: 'Patente atual', val: fromName });
         statItems.push({ label: 'Próxima patente', val: toName });
         footLine = plan.xpEstimated
@@ -6437,7 +6437,7 @@
           '<span class="pb-side-goal__rank">' + esc(fromName) + '</span>' +
           '<span class="pb-side-goal__goal">' +
             ((toPat && toPat.img) ? '<img src="' + esc(toPat.img) + '" alt="" width="18" height="18" loading="lazy" decoding="async">' : '') +
-            '<span>' + (plan.auto ? 'Próxima patente: ' : 'Meta: ') + esc(toName) + '</span>' +
+            '<span>' + 'Meta: ' + esc(toName) + '</span>' +
           '</span>' +
         '</div>' +
       '</div>' +
@@ -11357,7 +11357,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '10.9', date: '02/01/2027 19:20' };
+  var SITE_BUILD = { version: '11.0', date: '02/01/2027 19:35' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;
