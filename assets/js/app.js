@@ -1124,6 +1124,17 @@
     // Conta logada (D.user) reflete a própria linha de membro + overrides de perfil.
     // Usa canonicalNick para que deeppfntc acerte em DéeppFNTC, HiggsFANATIC acerte em HiggSFANATIC, etc.
     D.user = Object.assign({}, BASE.user);
+    // Patente oficial sincronizada do Point Blank: adota no perfil do próprio membro.
+    try {
+      var selfAdminKey = Object.keys(A.members || {}).filter(function (k) {
+        var mm = A.members[k];
+        return mm && nickKeyOf(mm.nick || k) === nickKeyOf(SELF_NICK);
+      })[0];
+      var selfAdminOv = selfAdminKey ? A.members[selfAdminKey] : null;
+      if (selfAdminOv && selfAdminOv.pbSyncedAt && selfAdminOv.pbRank && String(selfAdminOv.pbRank).toLowerCase() !== String(S.pbRank || '').toLowerCase()) {
+        S.pbRank = String(selfAdminOv.pbRank).toLowerCase();
+      }
+    } catch (ePbSelf) { /* segue */ }
     var selfRow = D.members.filter(function (m) { return D.canonicalNick(m.nick) === SELF_NICK; })[0];
     if (selfRow) {
       ['nick', 'patente', 'pbRank', 'points', 'wins', 'losses', 'matches', 'kills', 'deaths', 'assists', 'spinsTotal', 'results', 'bonusSpins', 'fg'].forEach(function (k) {
@@ -1203,6 +1214,7 @@
       storeCategory: 'all',
       storeSales: 1560,
       promoSold: {},
+      pbSync: null,
       siteLogs: [],
       storeOrders: [],
       storeOrdersDeleted: [],
@@ -2026,8 +2038,30 @@
     var active = H.goldActive(S);
     var pointsOn = H.pointsActive(S);
     var u = getUser();
+    var pbSyncState = (S.pbSync && typeof S.pbSync === 'object' && !Array.isArray(S.pbSync)) ? S.pbSync : null;
+    var pbClan = (pbSyncState && pbSyncState.clan && typeof pbSyncState.clan === 'object') ? pbSyncState.clan : null;
     var clanState = S.clan || { xp: 0, rank: null };
+    if (pbClan) {
+      clanState = Object.assign({}, clanState, {
+        name: pbClan.name || clanState.name || D.clan.name,
+        rankName: pbClan.rankName || clanState.rankName || D.clan.rankName,
+        xp: pbClan.xp > 0 ? pbClan.xp : clanState.xp
+      });
+    }
     var clanLv = U.clanLevel(clanState.xp);
+    var clanPctShow = clanLv.pct;
+    var clanNextTxt = clanLv.next != null ? 'até o nível ' + (clanLv.level + 1) : 'nível máximo';
+    var clanLevelShow = clanLv.level;
+    var clanMissingShow = clanLv.next != null ? fmt(clanLv.toNext) + ' XP' : 'Máximo';
+    if (pbClan && Number(pbClan.grade) > 0) {
+      clanLevelShow = Math.round(Number(pbClan.grade) || 0);
+      clanPctShow = Math.max(0, Math.min(100, Number(pbClan.expPer) || 0));
+      clanNextTxt = clanPctShow >= 99.5 ? 'nível máximo' : 'até o nível ' + (clanLevelShow + 1);
+      var pbNextExp = Number(pbClan.nextExp) || 0;
+      clanMissingShow = (clanPctShow >= 99.5 || (pbNextExp > 0 && Number(clanState.xp) >= pbNextExp))
+        ? 'Máximo'
+        : (pbNextExp > Number(clanState.xp) ? fmt(pbNextExp - Number(clanState.xp)) + ' XP' : '—');
+    }
     var goldPrice = Number((D.products.filter(function (x) { return x.effect === 'fg-double' && x.active !== false; })[0] || {}).price) || 0;
     var pointsPrice = Number((D.products.filter(function (x) { return x.effect === 'points-double' && x.active !== false; })[0] || {}).price) || 0;
 
@@ -2132,15 +2166,16 @@
           '</div>' +
         '</div>' +
         '<div class="clan-card__xprow">' +
-          '<div class="clan-card__pct"><strong>' + Math.round(clanLv.pct) + '%</strong><span>' + (clanLv.next != null ? 'até o nível ' + (clanLv.level + 1) : 'nível máximo') + '</span></div>' +
+          '<div class="clan-card__pct"><strong>' + Math.round(clanPctShow) + '%</strong><span>' + esc(clanNextTxt) + '</span></div>' +
           '<span class="clan-card__total">' + fmt(clanState.xp) + ' <small>POP XP</small></span>' +
         '</div>' +
-        U.progress(clanLv.pct, { gold: true, label: 'XP do clã' }) +
+        U.progress(clanPctShow, { gold: true, label: 'XP do clã' }) +
         '<div class="clan-card__stats">' +
-          '<div><span>Nível</span><strong>' + clanLv.level + '</strong></div>' +
-          '<div><span>Faltam</span><strong>' + (clanLv.next != null ? fmt(clanLv.toNext) + ' XP' : 'Máximo') + '</strong></div>' +
+          '<div><span>Nível</span><strong>' + clanLevelShow + '</strong></div>' +
+          '<div><span>Faltam</span><strong>' + esc(clanMissingShow) + '</strong></div>' +
           '<div><span>Ranking</span><strong>' + (clanState.rank ? 'TOP ' + clanState.rank : '—') + '</strong></div>' +
         '</div>' +
+        (pbClan ? '<div class="clan-card__sync">' + icon('check-circle') + '<span>Dados oficiais do Point Blank' + (pbClan.members ? ' • ' + pbClan.members + (pbClan.maxMembers ? '/' + pbClan.maxMembers : '') + ' membros' : '') + (pbSyncState.at ? ' • ' + U.timeAgo(pbSyncState.at) : '') + '</span></div>' : '') +
       '</section>';
 
     var scoringCard = (route === 'temporada' && H.temporadaScoringCard) ? H.temporadaScoringCard(S) : '';
@@ -6164,6 +6199,23 @@
     return out;
   }
 
+  /* XP oficial do jogador sincronizado do site do Point Blank (se houver). */
+  function pbOfficialXpFor(nick) {
+    try {
+      var k = nickKeyOf(nick || '');
+      if (!k) return 0;
+      var A = (S && S.adminData && S.adminData.members) || {};
+      var key = Object.keys(A).filter(function (x) {
+        var mm = A[x];
+        return mm && nickKeyOf(mm.nick || x) === k;
+      })[0];
+      if (key && A[key] && Number(A[key].pbXp) > 0) return Math.round(Number(A[key].pbXp));
+      var m = (D.members || []).filter(function (x) { return x && nickKeyOf(x.nick) === k; })[0];
+      if (m && Number(m.pbXp) > 0) return Math.round(Number(m.pbXp));
+    } catch (ePbXp) { /* segue sem XP oficial */ }
+    return 0;
+  }
+
   /* Card da Meta de Patente PB na barra lateral (ao lado de "Meta do Clã"). */
   function pbSideGoalCard() {
     var plan = getPbGoalPlan();
@@ -6185,7 +6237,9 @@
     var sumEntries = entries.reduce(function (s, e) { return s + (Number(e.xp) || 0); }, 0);
     var baseXp = Math.max(0, Number(plan.baseXp) || 0);
     var targetXp = Math.max(0, Number(plan.targetXp) || 0);
-    var currentXp = baseXp + sumEntries;
+    var manualXp = baseXp + sumEntries;
+    var officialPbXp = pbOfficialXpFor((S.session && S.session.nick) || (D.user && D.user.nick) || SELF_NICK || '');
+    var currentXp = Math.max(manualXp, officialPbXp);
     var remaining = Math.max(0, targetXp - currentXp);
     var journey = Math.max(1, targetXp - baseXp);
     var pct = remaining <= 0 ? 100 : Math.max(0, Math.min(100, ((currentXp - baseXp) / journey) * 100));
@@ -6321,6 +6375,7 @@
         }).join('') +
       '</div>' +
       '<p class="pb-side-goal__hint">' + esc(footLine) + '</p>' +
+      (officialPbXp > 0 ? '<span class="pb-side-goal__sync">' + icon('check-circle') + ' XP sincronizado do Point Blank oficial</span>' : '') +
       '<button class="btn btn--gold btn--sm btn--block" type="button" data-action="pbgoal-log">' + icon('plus') + 'Registrar XP de hoje</button>' +
       '<div class="pb-side-goal__actions">' +
         '<button class="btn btn--ghost btn--sm" type="button" data-action="pbgoal-edit">' + icon('settings') + 'Editar meta</button>' +
@@ -6347,7 +6402,7 @@
 
   /* Campos COMPARTILHADOS do site (todos os visitantes veem o mesmo):
      configuração do ADM, ranking, loja, bingo, sorteios, XP do clã, etc. */
-  var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'auxGiven', 'drawResults', 'bingo', 'storeSales', 'promoSold', 'storeOrders', 'storeOrdersDeleted', 'siteLogs', 'seasonPayout', 'newPlayers', 'learning', 'deadlines', 'matchPrints', 'reactions', 'mascots'];
+  var SHARED_FIELDS = ['adminData', 'clan', 'auxWallets', 'auxGrants', 'auxGiven', 'drawResults', 'bingo', 'storeSales', 'promoSold', 'pbSync', 'storeOrders', 'storeOrdersDeleted', 'siteLogs', 'seasonPayout', 'newPlayers', 'learning', 'deadlines', 'matchPrints', 'reactions', 'mascots'];
 
   function accountKey(nick) {
     return D.nickKey ? D.nickKey(nick) : String(nick == null ? '' : nick).toLowerCase();
@@ -6722,8 +6777,37 @@
       }).catch(function () { try { applyAdminData(); refresh(); } catch (e) {} });
   }
 
+  /* Sincronização automática com o site oficial do Point Blank BR.
+     Roda em lotes no servidor (clã + patente/XP dos membros) e é acionada
+     sozinha enquanto houver alguém logado no site. */
+  var pbAutoSyncBusy = false;
+  var pbAutoSyncLastTry = 0;
+  function maybePbAutoSync() {
+    if (pbAutoSyncBusy || !isLoggedIn()) return;
+    var now = Date.now();
+    if (now - pbAutoSyncLastTry < 75000) return;
+    var ps = (S.pbSync && typeof S.pbSync === 'object' && !Array.isArray(S.pbSync)) ? S.pbSync : null;
+    if (ps && ps.at && now - Number(ps.at) < 70000) return;
+    if (ps && ps.lockAt && now - Number(ps.lockAt) < 30000) { pbAutoSyncLastTry = now - 55000; return; }
+    pbAutoSyncBusy = true;
+    pbAutoSyncLastTry = now;
+    fetch('/api/site', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'pb-sync' })
+    }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (out) {
+        pbAutoSyncBusy = false;
+        if (out && out.ok && !out.skipped) {
+          try { pollSharedSite(); } catch (ePoll) { /* segue */ }
+        }
+      }).catch(function () { pbAutoSyncBusy = false; });
+  }
+
   function pollSharedSite() {
     if (!apiEnabled()) return;
+    try { maybePbAutoSync(); } catch (eSync) { /* segue */ }
     fetch('/api/site?meta=1&_=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (meta) {
@@ -11219,7 +11303,7 @@ function openPrintImageModal(id) {
      Quando uma nova versão entra no ar, recarrega a página com segurança.
      ========================================================================== */
   var assetVersion = null;
-  var SITE_BUILD = { version: '9.9', date: '01/01/2027 05:20' };
+  var SITE_BUILD = { version: '10.0', date: '02/01/2027 16:00' };
   var VERSION_FILES = ['index.html', 'assets/js/app.js', 'assets/js/views.js', 'assets/css/pages.css', 'assets/css/layout.css', 'assets/css/components.css'];
   var autoReloadScheduled = false;
   var autoReloadDone = false;

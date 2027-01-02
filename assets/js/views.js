@@ -2232,6 +2232,28 @@
     var n = Math.max(1, Math.min(5, parseInt(stars, 10) || 1));
     return PB_STAR_RANKS[n] || (n + ' estrela' + (n > 1 ? 's' : ''));
   }
+  function pbOfficialXpV(S, nick) {
+    try {
+      var canon = D.canonicalNick ? D.canonicalNick(nick) : nick;
+      var nk = String(nick || '').trim().toLowerCase();
+      var A = (S && S.adminData && S.adminData.members) || {};
+      var key = Object.keys(A).filter(function (k) {
+        var mm = A[k];
+        var mn = mm && mm.nick ? mm.nick : k;
+        var c = D.canonicalNick ? D.canonicalNick(mn) : mn;
+        return mn === nick || c === canon || String(mn).toLowerCase() === nk;
+      })[0];
+      if (key && A[key] && Number(A[key].pbXp) > 0) return Math.round(Number(A[key].pbXp));
+      var m = (D.members || []).filter(function (x) {
+        if (!x || !x.nick) return false;
+        var c = D.canonicalNick ? D.canonicalNick(x.nick) : x.nick;
+        return x.nick === nick || c === canon || String(x.nick).toLowerCase() === nk;
+      })[0];
+      if (m && Number(m.pbXp) > 0) return Math.round(Number(m.pbXp));
+    } catch (ePbXpV) { /* segue sem XP oficial */ }
+    return 0;
+  }
+
   function pbGoalCard(S) {
     var plan = (S.pbGoal && typeof S.pbGoal === 'object' && !S.pbGoal.cleared) ? S.pbGoal : null;
     var todayKey = pbVDateKey(Date.now());
@@ -2310,7 +2332,10 @@
     var sumEntries = entries.reduce(function (s, e) { return s + (Number(e.xp) || 0); }, 0);
     var baseXp = Math.max(0, Number(plan.baseXp) || 0);
     var targetXp = Math.max(0, Number(plan.targetXp) || 0);
-    var currentXp = baseXp + sumEntries;
+    var selfNickPb = (S.session && S.session.nick) || (D.user && D.user.nick) || '';
+    var officialPbXp = pbOfficialXpV(S, selfNickPb);
+    var manualXp = baseXp + sumEntries;
+    var currentXp = Math.max(manualXp, officialPbXp);
     var remaining = Math.max(0, targetXp - currentXp);
     var journey = Math.max(1, targetXp - baseXp);
     var pct = remaining <= 0 ? 100 : Math.max(0, Math.min(100, ((currentXp - baseXp) / journey) * 100));
@@ -2337,6 +2362,7 @@
     var toStarsShown = toPat ? (Number(toPat.stars) || 0) : stars.to;
     var status = { label: 'Comece hoje', tone: 'muted', icon: 'flag' };
     var info = [];
+    if (officialPbXp > 0) info.push('XP oficial do Point Blank: <strong>' + U.fmt(officialPbXp) + ' XP</strong> (sincronizado automaticamente)');
     var daysLeft = 0, needPerDay = 0, daysNeed = 0, plannedPerDay = 0;
     var hasActualPace = loggedDays > 0 && avgLogged > 0;
     var avgRounded = hasActualPace ? Math.round(avgLogged) : 0;
@@ -2982,6 +3008,7 @@
       var meta = [];
       if (opts.entry !== false) meta.push(admMeta('Entrada', esc(U.dateTime(u.createdAt))));
       if (opts.patente !== false) meta.push(admMeta('Patente', patenteCell(u)));
+      if (opts.pbOfficial && Number(u.pbXp) > 0) meta.push(admMeta('PB oficial', (u.pbOfficialRank ? esc(u.pbOfficialRank) + ' • ' : '') + U.fmt(u.pbXp) + ' XP'));
       if (opts.fg) meta.push(admMeta('FG', '<span class="fg-value">' + U.fmt(u.fg) + '<span class="fg-mark" aria-hidden="true">FG</span></span>'));
       if (opts.spins) meta.push(admMeta('Giros bônus', '<strong class="gold-value">' + U.fmt(u.bonusSpins) + '</strong>'));
       var avatarTone = u.tone || (u.role === 'Master' ? 'gold' : 'green');
@@ -3036,7 +3063,7 @@
 
     var usersTable = function (list, withActions) {
       return list.map(function (u) {
-        return admMemberRow(u, { entry: true, patente: true, fg: true, spins: false, actions: withActions });
+        return admMemberRow(u, { entry: true, patente: true, fg: true, spins: false, actions: withActions, pbOfficial: true });
       }).join('');
     };
 
