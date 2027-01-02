@@ -9,7 +9,7 @@ const aiApprove = require('../server/lib/ai-approve');
 /* Versão publicada do site (manter igual ao SITE_BUILD.version de assets/js/app.js).
    Vai em todas as respostas de sincronização para o auto-update dos clientes:
    quem estiver com uma versão mais antiga aberta recarrega sozinho. */
-const APP_BUILD = '10.0';
+const APP_BUILD = '10.1';
 
 /* Estado compartilhado do site: leitura pública e escrita só do Master. */
 function canManage(acc) {
@@ -718,7 +718,7 @@ function pbParsePlayerRank(html, targetNick) {
     const rankName = rankM ? pbDecodeEntities(rankM[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim() : '';
     const xp = expM ? pbNum(expM[1]) : 0;
     if (!rankName && !xp) continue;
-    return { nick: nick, rankName: rankName, rankKey: PB_RANK_NAME_TO_KEY[pbNorm(rankName)] || '', xp: xp };
+    return { nick: nick, rankName: rankName, rankKey: PB_RANK_NAME_TO_KEY[pbNorm(rankName)] || '', xp: xp, found: true };
   }
   return null;
 }
@@ -770,7 +770,7 @@ async function pbSyncFetchBatch(siteData, now) {
       const wave = batch.slice(i, i + 3);
       const waveRes = await Promise.all(wave.map(async function (cand) {
         const row = await pbFetchPlayerRank(cand.nick);
-        return Object.assign({ key: cand.key, nick: cand.nick }, row || { found: false });
+        return Object.assign({ key: cand.key, nick: cand.nick, found: false }, row || {});
       }));
       waveRes.forEach(function (r) { results.push(r); });
     }
